@@ -24,7 +24,7 @@ class Check {
         return BrowserBridge.Receive(frame,new MemoryStream(),channel,false);
     }
     static void Main(string[] args) {
-        string root=args[0],url=args[1];
+        string root=Path.GetFullPath(args[0]),url=args[1];
         byte[] data=File.ReadAllBytes(Path.Combine(root,"fixture"));
         var e=new Engine(root);
         var inspect=e.Inspect(url+"/check");var plain=e.Inspect(url+"/plain");
