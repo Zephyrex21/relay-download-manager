@@ -3,16 +3,6 @@ const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
 const onClick = (selector, fn) => all(selector).forEach(el => el.addEventListener('click', () => fn(el)));
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const imageAnimations = new WeakMap();
-function animateImage(image) {
-  imageAnimations.get(image)?.cancel();
-  if (reducedMotion.matches || document.documentElement.hasAttribute('data-paused') || !image.animate) return;
-  const animation = image.animate([
-    {opacity: .3, transform: 'translateY(5px) scale(.99)'},
-    {opacity: 1, transform: 'translateY(0) scale(1)'}
-  ], {duration: 370, easing: 'cubic-bezier(.2,.8,.2,1)'});
-  imageAnimations.set(image, animation);
-}
 const shots = [
   ['active','Downloads dashboard','Follow transfer speeds, check available storage and select a file to see which parts have arrived.'],
   ['add','Add a download','Paste a direct URL, check whether it supports resume and choose a destination.'],
@@ -65,111 +55,166 @@ onClick('.copy', async el => {
     $('.status').textContent = 'Checksum selected. Use your device’s Copy command.';
   }
 });
-let view = 'dark', index = 0;
-const lookup = key => shots.find(row => row[0] === key);
-function selectView(key) {
-  view = key;
-  const img = $('#frame img'), small = $('#frame source');
-  small.srcset = 'assets/'+(key==='active'?'narrow':key)+'.png';
-  img.src = 'assets/'+key+'.png';
-  img.alt = lookup(key)[1]+' in Relay with example data';
-  $('#caption-text').textContent = lookup(key)[2];
-  animateImage(img);
-  $('#frame').setAttribute('aria-label', 'Enlarge '+lookup(key)[1]);
-  all('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === key)));
-}
-onClick('[data-view]', el => selectView(el.dataset.view));
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   $('.theme use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
   $('.theme').setAttribute('aria-label',dark ? 'Switch to light theme' : 'Switch to dark theme');
-  if(view==='dark' || view==='active') selectView(dark?'dark':'active');
 }
 try { if (localStorage.getItem('relay-theme') === 'light') setTheme(false) } catch {}
 onClick('.theme', () => {
   setTheme(document.documentElement.dataset.theme!=='dark');
   try { localStorage.setItem('relay-theme',document.documentElement.dataset.theme) } catch {}
 });
-const viewer = $('#viewer');
-const timeline = $('#timeline');
-const playback = $('#playback');
-let advance;
-for (const shot of shots) timeline.append(document.createElement('i'));
-function playTour(playing) {
-  clearTimeout(advance);
-  viewer.classList.toggle('playing',playing);
-  const label = playing ? 'Pause tour' : 'Play tour';
-  playback.title = label;
-  playback.setAttribute('aria-label',label);
-  playback.querySelector('use').setAttribute('href',playing?'#i-pause':'#i-play');
-  if (playing) {
-    advance = setTimeout(()=>{
-      if (index === shots.length-1) playTour(false);
-      else slide(index+1, true);
-    },6500);
-  }
-}
-playback.addEventListener('click',()=>{
-  if(viewer.classList.contains('playing')) playTour(false);
-  else slide(index === shots.length-1 ? 0 : index,true);
-});
-viewer.addEventListener('close',()=>playTour(false));
-document.addEventListener('visibilitychange',()=>{if(document.hidden) playTour(false)});
-function slide(i, autoplay=false) {
-  index = (i + shots.length) % shots.length;
-  const [key, title, description] = shots[index];
-  $('.slide').scrollTo(0,0);
-  const picture = $('.slide img');
-  picture.classList.remove('zoom');
-  picture.src = 'assets/'+key+'.png';
-  picture.alt = title + ' in Relay';
-  $('#view-title').textContent = title;
-  $('.description').textContent = description;
-  $('#position').textContent = (index+1)+' / '+shots.length;
-  Array.from(timeline.children).forEach((segment,n)=>{
-    segment.className = n===index ? 'current' : n<index ? 'past' : '';
-  });
-  show(viewer);
-  playTour(autoplay);
-  animateImage(picture);
-}
-onClick('.actions [data-tour]',()=>slide(0,motionAllowed()));
-onClick('.caption [data-tour]',()=>slide(0));
-onClick('#frame',()=>slide(shots.indexOf(lookup(view))));
-onClick('#prev',()=>slide(index-1));
-onClick('#next',()=>slide(index+1));
-onClick('.slide img', el => {playTour(false);el.classList.toggle('zoom')});
-document.addEventListener('keydown',event => {
-  if(event.key==='Escape') closeMenu();
-  if(!viewer.open) return;
-  if(event.key==='ArrowRight') slide(index+1);
-  if(event.key==='ArrowLeft') slide(index-1);
-});
-let start;
-$('.slide').addEventListener('touchstart',e=>{start=e.touches[0].clientX},{passive:true});
-$('.slide').addEventListener('touchend', e=>{
-  if($('.slide .zoom')) return;
-  const delta = e.changedTouches[0].clientX-start;
-  if(Math.abs(delta)>65) slide(index+(delta<0?1:-1));
-},{passive:true});
-
-// Scroll effects only update on an animation frame. All page content is usable
-// when scripting or motion are disabled.
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
 const stage = $('#frame');
 const root = document.documentElement;
-const motionButton = $('.motion');
-let paused = false;
-try { paused = localStorage.getItem('relay-paused') === 'true'; } catch {}
-const motionAllowed = () => !paused && !reducedMotion.matches;
-function updateMotion() {
-  root.toggleAttribute('data-paused',paused);
-  const label = paused ? 'Play animation' : 'Pause animation';
-  motionButton.title = label;
-  motionButton.setAttribute('aria-label',label);
-  document.dispatchEvent(new Event('relay-motion'));
-  motionButton.querySelector('use').setAttribute('href',paused?'#i-play':'#i-pause');
+const motionAllowed = () => !reducedMotion.matches;
+
+// Advance only while the scene is visible. Tapping the surface or pressing
+// Space freezes its clock without overlaying controls on the artwork.
+function scene(element, draw, interval=33, onState=()=>{}) {
+  let time=0, previous=0, frame, visible=false, held=false;
+  function step(now) {
+    if(now-previous>=interval){
+      const dt=Math.min(interval+80,now-previous);
+      previous=now;
+      time+=dt;
+      draw(time,dt);
+    }
+    frame=requestAnimationFrame(step);
+  }
+  function sync() {
+    cancelAnimationFrame(frame);
+    const running=visible && !document.hidden && !$('dialog[open]') && !held && motionAllowed();
+    element.dataset.running=String(running);
+    onState(running,held);
+    if(!running)return;
+    previous=performance.now();
+    frame=requestAnimationFrame(step);
+  }
+  function toggle() {
+    if(!motionAllowed())return;
+    held=!held;
+    sync();
+  }
+  element.tabIndex=0;
+  element.setAttribute('role','group');
+  element.setAttribute('aria-description','Tap or press Space to pause or resume animation.');
+  element.addEventListener('click',e=>{
+    if(!e.target.closest('button, input, a, label, fieldset') && !getSelection()?.toString()) toggle();
+  });
+  element.addEventListener('keydown',e=>{
+    if(e.target===element && (e.key===' ' || e.key==='Enter')){
+      e.preventDefault();
+      if(!e.repeat)toggle();
+    }
+  });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry])=>{
+      visible=entry.isIntersecting && entry.intersectionRatio>=.1;
+      sync();
+    },{threshold:[0,.1]}).observe(element);
+  } else visible=true;
+  new MutationObserver(sync).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+  document.addEventListener('visibilitychange',sync);
+  reducedMotion.addEventListener('change',sync);
+  sync();
 }
-updateMotion();
+
+function setupHeadline() {
+  const lines=['under control.','on schedule.','in parallel.','sorted.'];
+  const slot=$('.words');
+  let current=0;
+  return ms=>{
+    const next=Math.floor(ms/3600)%lines.length;
+    if(next===current)return;
+    current=next;
+    const old=slot.firstElementChild;
+    const word=document.createElement('em');
+    word.textContent=lines[next];
+    slot.prepend(word);
+    const timing={duration:560,easing:'cubic-bezier(.22,.75,.18,1)'};
+    old.animate([{opacity:1},{opacity:0,transform:'translateY(-62%)',filter:'blur(5px)'}],timing).onfinish=()=>old.remove();
+    word.animate([{opacity:0,transform:'translateY(68%)',filter:'blur(5px)'},{opacity:1,transform:'none',filter:'blur(0)'}],timing);
+  };
+}
+
+function setupPreview() {
+  const title=$('#screen-title');
+  const track=$('.reel-track');
+  const bars=shots.map(()=>track.appendChild(document.createElement('i')));
+  let index=0, elapsed=0, request=0;
+  const duration=5400;
+  function sequence(){
+    const first=root.dataset.theme==='dark'?6:0;
+    return [shots[first],...shots.filter((_,i)=>i!==first)];
+  }
+  async function showScreen() {
+    const id=++request;
+    const [key,name,description]=sequence()[index];
+    const img=new Image();
+    img.src='assets/'+(key==='active' && innerWidth<650?'narrow':key)+'.png';
+    img.alt=name+' in Relay';
+    try {await img.decode()} catch {return}
+    if(id!==request)return;
+    const old=stage.querySelector('img');
+    if(old.src!==img.src){
+      stage.replaceChildren(img);
+      if(motionAllowed())img.animate(
+        [{opacity:0,transform:'scale(.972) translateY(10px)'},{opacity:1,transform:'none'}],
+        {duration:530,easing:'cubic-bezier(.16,1,.3,1)'});
+    }
+    title.textContent=name;
+    $('#caption-text').textContent=description;
+    $('#screen-number').textContent=String(index+1).padStart(2,'0')+' / '+shots.length;
+    bars.forEach((bar,i)=>bar.style.setProperty('--fill',i<index?1:0));
+  }
+  function move(n) {
+    index=(n+shots.length)%shots.length;
+    elapsed=0;
+    showScreen();
+  }
+  stage.addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      e.preventDefault();
+      move(index+(e.key==='ArrowRight'?1:-1));
+    }
+  });
+  $('.theme').addEventListener('click',()=>move(0));
+  showScreen();
+  scene(stage,(_,dt)=>{
+    elapsed+=dt;
+    if(elapsed>=duration)move(index+1);
+    bars[index].style.setProperty('--fill',elapsed/duration);
+  },50);
+}
+
+function setupSorting(){
+  const paths=all('.paths path');
+  const bins=all('.destination');
+  const files=all('.sheet');
+  const lengths=paths.map(path=>path.getTotalLength());
+  function render(ms) {
+    paths.forEach((path,i)=>{
+      const phase=(ms/5800+i*.25)%1;
+      const distance=Math.min(1,phase/.58);
+      const pos=path.getPointAtLength(lengths[i]*distance);
+      const file=files[i];
+      file.style.left=pos.x/8+'%';
+      file.style.top=pos.y/1.8+'%';
+      const land=Math.max(0,Math.min(1,(phase-.58)*6));
+      const size=Math.min(1,phase*9)*(1-land*.45);
+      file.style.transform='translate(-50%,-50%) translateY('+land*110+'%) rotate('+(1-distance)*(i%2?10:-10)+'deg) scale('+size+')';
+      file.style.opacity=String(Math.min(1,phase*10)*(1-land));
+      const pulse=Math.sin(land*Math.PI);
+      bins[i].style.setProperty('--bounce',pulse);
+      path.style.strokeDashoffset=String(-phase*160);
+    });
+  }
+  render(1300);
+  scene($('.sort-scene'),ms=>render(ms+1300));
+}
+
 const readLine = $('.read-line');
 let pendingScroll = false;
 function updateScroll() {
@@ -222,8 +267,6 @@ if ('IntersectionObserver' in window) {
 const consoleBox = $('.transfer-console');
 
 const statusText = $('#sim-status');
-const toggle = $('#sim-toggle');
-const reset = $('#sim-reset');
 const progressTrack = $('#sim-track');
 const progressFill = $('#sim-track > div');
 const percentText = $('#sim-percent');
@@ -240,11 +283,7 @@ let connections = 8;
 let downloaded = 0;
 let rate = 0;
 let elapsed = 0;
-let lastTick = 0;
 let simState = 'ready';
-let demoVisible = false;
-let started = false;
-let ticker = null;
 let ranges = [];
 
 // One animated SVG path per selected connection, independent of the chart clock.
@@ -332,21 +371,20 @@ function setSimState(state) {
   $('#channels').dataset.state=state;
   consoleBox.classList.toggle('running',state==='running');
   consoleBox.classList.toggle('finished',state==='complete');
-  statusText.textContent={ready:'Ready',running:'Downloading',paused:'Paused',complete:'Complete'}[state];
-  toggle.textContent={ready:'Start',running:'Pause',paused:'Resume',complete:'Replay'}[state];
-  statusText.setAttribute('aria-live','polite');
-  if(state!=='running') {
-    rate=0;
-    samples.push(0);
-    samples.shift();
-  }
-  syncTicker();
+  statusText.textContent={ready:'Preview',running:'Downloading',paused:'Paused',complete:'Complete'}[state];
+  if(state!=='running') rate=0;
   renderTransfer();
 }
-function tickTransfer() {
-  const now=performance.now();
-  const dt=Math.min(.4, Math.max(0,(now-lastTick)/1000));
-  lastTick=now;
+let completedFor=0;
+function tickTransfer(ms,delta) {
+  if(simState==='complete'){
+    completedFor+=delta;
+    if(completedFor<1900)return;
+    completedFor=downloaded=elapsed=0;
+    samples.fill(0);
+    setSimState('running');
+  }
+  const dt=delta/1000;
   elapsed+=dt;
   const base=1.5+2.2*Math.sqrt(connections);
   const fluctuation=1+.12*Math.sin(elapsed*2.3)+.06*Math.cos(elapsed*5.4);
@@ -357,94 +395,34 @@ function tickTransfer() {
   if(downloaded>=fileSize) setSimState('complete');
   else renderTransfer();
 }
-function syncTicker() {
-  const shouldRun=simState==='running' && demoVisible && !document.hidden && !$('dialog[open]');
-  if(shouldRun && ticker===null) {
-    lastTick=performance.now();
-    ticker=setInterval(tickTransfer,160);
-  } else if(!shouldRun && ticker!==null) {
-    clearInterval(ticker);
-    ticker=null;
-  }
-}
-function restartTransfer() {
-  started=true;
-  downloaded=0;
-  elapsed=0;
-  rate=0;
-  samples.fill(0);
-  setSimState('running');
-}
 onClick('[data-count]',button => {
   connections=Number(button.dataset.count);
   all('[data-count]').forEach(item => item.setAttribute('aria-pressed',String(item===button)));
   buildRangeMap();
   renderTransfer();
 });
-toggle.addEventListener('click',() => {
-  started=true;
-  if(simState==='running') setSimState('paused');
-  else if(simState==='complete') restartTransfer();
-  else setSimState('running');
-});
-reset.addEventListener('click',restartTransfer);
-document.addEventListener('visibilitychange',syncTicker);
 addEventListener('resize',drawChart,{passive:true});
 buildRangeMap();
+if(reducedMotion.matches)downloaded=48;
 renderTransfer();
-if('IntersectionObserver' in window) {
-  const demoObserver = new IntersectionObserver(([entry]) => {
-    demoVisible=entry.isIntersecting;
-    if(demoVisible && !started && motionAllowed()) {
-      started=true;
-      setSimState('running');
-    }
-    syncTicker();
-  },{threshold:.25});
-  demoObserver.observe(consoleBox);
-} else {
-  demoVisible=true;
-}
+scene(consoleBox,tickTransfer,150,(running,held)=>{
+  if(simState!=='complete') setSimState(running?'running':held?'paused':'ready');
+});
 
-// Freeze the scene at its current frame when motion is paused or off screen.
-function setupGlobe() {
-  const surface = $('#globe');
-  const draw = createGlobe(surface);
-  if(!draw) return;
-  let frame, visible=true, last=0, clock=0;
-  function render() {
-    draw(clock,root.dataset.theme==='light');
-  }
-  function animate(now) {
-    if (now-last>=30) {
-      clock+=Math.min(now-last,80)/1000;
-      last=now;
-      render();
-    }
-    frame=requestAnimationFrame(animate);
-  }
-  function sync() {
-    cancelAnimationFrame(frame);
-    requestScrollUpdate();
-    if(!visible || document.hidden || $('dialog[open]')) return;
-    render();
-    if(motionAllowed()) frame=requestAnimationFrame(animate);
-  }
-  motionButton.addEventListener('click',()=>{
-    paused = !paused;
-    try { localStorage.setItem('relay-paused', String(paused)) } catch {}
-    updateMotion();
-    sync();
-  });
-  if('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(surface);
-  }
-  new MutationObserver(()=>{sync();syncTicker()}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
-  reducedMotion.addEventListener('change',sync);
-  document.addEventListener('visibilitychange',sync);
-  $('.theme').addEventListener('click',sync);
-  addEventListener('resize',sync,{passive:true});
-  document.fonts.ready.then(sync);
-  sync();
+const surface=$('#globe');
+const drawGlobe=createGlobe(surface);
+const updateHeadline=setupHeadline();
+let clock=0;
+function refreshGlobe() {
+  drawGlobe?.(clock,root.dataset.theme==='light');
 }
-setupGlobe();
+refreshGlobe();
+scene($('.art'),ms=>{
+  clock=ms/1000;
+  refreshGlobe();
+  updateHeadline(ms);
+});
+$('.theme').addEventListener('click',refreshGlobe);
+addEventListener('resize',refreshGlobe,{passive:true});
+setupPreview();
+setupSorting();

@@ -88,11 +88,8 @@
 .result mark{color:var(--accent);background:var(--tint);border-radius:3px}
 .example-controls{margin-top:16px;color:var(--sub)}
 .example-controls>span{letter-spacing:.02em}
-.example-controls .round{color:var(--ink)}
-#example-back svg{transform:rotate(180deg)}
 .story-meter{flex:1;grid-template-columns:repeat(4,1fr);margin:0 16px}
 .story-meter i{height:4px;background:var(--border)}
-html[data-paused] .example{animation:none}
 @media (min-width:881px){
   .steps{min-height:450px}
   .step p{margin-right:0}
@@ -100,15 +97,10 @@ html[data-paused] .example{animation:none}
 @media(max-width:880px){
   .split{position:relative}
   .showcase{padding:34px 5% 9px;border-radius:19px}
-  .example-controls .round{width:35px}
   .story-meter{margin-inline:10px}
 }
 @container(max-width:315px){
   .example{padding:14px;height:265px;font-size:.81rem}
-  .example-controls .round{width:32px}
   .file-line strong{font-size:1.08em}
   .frames{gap:3px}
-}
-@media(prefers-reduced-motion:reduce){
-  #example-pause{display:none}
 }

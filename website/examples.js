@@ -7,15 +7,14 @@
   const panels = all('[data-panel]');
   const meter = all('.story-meter i');
   const query = $('#example-query');
-  const toggle = $('#example-pause');
   const parts = all('.parts i');
   const frames = all('.frames i');
   const days = all('.week span');
   const files = [['Design-kit.zip','256 MB'], ['Design-notes.pdf','3 MB'], ['Forest.wav','42 MB']];
   const clamp = x => Math.max(0, Math.min(1,x));
   const duration = 10000;
-  let index = 0, elapsed = 0, previous = 0;
-  let timer, inView = false, manual = false, frozen = false, editing = false;
+  let index = 0, elapsed = 0;
+  let editing = false;
 
   function transfer(p) {
     const done = clamp(.08+p*1.03);
@@ -92,7 +91,7 @@
   }
   function select(n) {
     index = (n+buttons.length)%buttons.length;
-    elapsed = motionAllowed() && !frozen ? 0 : duration*.56;
+    elapsed = motionAllowed() ? 0 : duration*.56;
     stage.dataset.scene=buttons[index].dataset.feature;
     buttons.forEach((button,i)=>{
       button.setAttribute('aria-expanded',String(i===index));
@@ -101,70 +100,28 @@
     });
     render();
   }
-  function tick() {
-    const now=performance.now();
-    elapsed+=Math.min(180,now-previous);
-    previous=now;
-    if (elapsed>=duration) {
-      if(manual || buttons.includes(document.activeElement)) elapsed=0;
-      else {select(index+1);return}
-    }
-    render();
-  }
-  function sync() {
-    clearInterval(timer);
-    const playing=motionAllowed() && !frozen && !editing;
-    toggle.hidden=!motionAllowed();
-    toggle.title=playing?'Pause examples':'Play examples';
-    toggle.setAttribute('aria-label',toggle.title);
-    toggle.querySelector('use').setAttribute('href',playing?'#i-pause':'#i-play');
-    if(!playing || !inView || document.hidden || $('dialog[open]')) return;
-    previous=performance.now();
-    timer=setInterval(tick,50);
-  }
-  function visit(n) {
-    manual=true;
-    editing=false;
-    select(n);
-    sync();
-  }
   buttons.forEach((button,i)=>button.addEventListener('click',()=>{
-    visit(i);
+    editing=false;
+    select(i);
     if (innerWidth <= 880 && stage.getBoundingClientRect().bottom > innerHeight) {
       stage.scrollIntoView({block:'nearest',behavior:motionAllowed()?'smooth':'instant'});
     }
   }));
-  onClick('#example-back',()=>visit(index-1));
-  onClick('#example-next',()=>visit(index+1));
-  toggle.addEventListener('click',()=>{
-    if(editing) {
-      editing=false;
-      frozen=false;
-      elapsed=0;
-    } else frozen=!frozen;
-    if(!frozen) manual=false;
-    sync();
-  });
   query.addEventListener('focus',()=>{
-    manual=true;
-    if(!editing) query.value='';
     editing=true;
+    query.value='';
     search();
-    sync();
+  });
+  query.addEventListener('blur',()=>{
+    editing=false;
+    elapsed=0;
   });
   query.addEventListener('input',search);
-  document.addEventListener('relay-motion',sync);
-  document.addEventListener('visibilitychange',sync);
-  reducedMotion.addEventListener('change',sync);
-  new MutationObserver(sync).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
   select(0);
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry])=>{
-      inView=entry.isIntersecting;
-      sync();
-    },{threshold:.15}).observe(stage);
-  } else {
-    inView=true;
-    sync();
-  }
+  scene($('.examples'),(_,dt)=>{
+    if(editing)return;
+    elapsed+=dt;
+    if(elapsed>=duration)select(index+1);
+    else render();
+  },50);
 })();
