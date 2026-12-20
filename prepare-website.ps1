@@ -19,8 +19,10 @@ $portable = Get-Item (Join-Path $downloads 'Relay.exe')
 $formatSize = { param($file) ($file.Length / 1000000).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture) + ' MB' }
 $setupSize = & $formatSize $setup
 $portableSize = & $formatSize $portable
+$html = $html.Replace('https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/', 'downloads/')
 $html = $html.Replace('13.31 MB', $setupSize).Replace('13.24 MB', $portableSize)
-$html = $html.Replace('D5856490C5E86010F059EAE9DD6B9D022B2069770F728B3B757C84032D4B23E3', (Get-FileHash $setup.FullName).Hash)
-$html = $html.Replace('88EA82A30A4AD62594B3418194093487992E474A46EEC141C68C00B76DC853B2', (Get-FileHash $portable.FullName).Hash)
+$html = $html.Replace('B9D7FE48409746E3FA75D1276960F39BDA94794DB02B5E1E11AA923CBC804349', (Get-FileHash $setup.FullName).Hash)
+$html = $html.Replace('14F2F4E5567862C253B1D552E2B5E9813816EF8B1C72AE450207248652E9F391', (Get-FileHash $portable.FullName).Hash)
 Set-Content -LiteralPath $htmlPath -Value $html -Encoding utf8
 Write-Host "Website ready in $output"
+
