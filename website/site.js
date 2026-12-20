@@ -143,20 +143,34 @@ function setupPreview() {
   const title=$('#screen-title');
   const track=$('.reel-track');
   const bars=shots.map(()=>track.appendChild(document.createElement('i')));
-  let index=0, elapsed=0, request=0;
+  let index=0, elapsed=0, request=0, loading=false, ahead;
   const duration=5400;
   function sequence(){
     const first=root.dataset.theme==='dark'?6:0;
     return [shots[first],...shots.filter((_,i)=>i!==first)];
   }
-  async function showScreen() {
-    const id=++request;
-    const [key,name,description]=sequence()[index];
+  function imageFor(key) {
     const img=new Image();
     img.src='assets/'+(key==='active' && innerWidth<650?'narrow':key)+'.png';
+    return img;
+  }
+  async function showScreen() {
+    loading=true;
+    const id=++request;
+    const list=sequence();
+    const [key,name,description]=list[index];
+    const img=ahead?.key===key ? ahead.img : imageFor(key);
+    ahead=null;
     img.alt=name+' in Relay';
-    try {await img.decode()} catch {return}
+    try {
+      await img.decode();
+    } catch {
+      // Leave the last good frame visible and retry this slot next cycle.
+      if(id===request) loading=false;
+      return;
+    }
     if(id!==request)return;
+    loading=false;
     const old=stage.querySelector('img');
     if(old.src!==img.src){
       stage.replaceChildren(img);
@@ -183,6 +197,11 @@ function setupPreview() {
   $('.theme').addEventListener('click',()=>move(0));
   showScreen();
   scene(stage,(_,dt)=>{
+    if(loading)return;
+    if(!ahead){
+      const key=sequence()[(index+1)%shots.length][0];
+      ahead={key,img:imageFor(key)};
+    }
     elapsed+=dt;
     if(elapsed>=duration)move(index+1);
     bars[index].style.setProperty('--fill',elapsed/duration);
