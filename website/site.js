@@ -65,7 +65,7 @@ onClick('.copy', async el => {
     $('.status').textContent = 'Checksum selected. Use your device’s Copy command.';
   }
 });
-let view = 'dark', feature = 'details', index = 0;
+let view = 'dark', index = 0;
 const lookup = key => shots.find(row => row[0] === key);
 function selectView(key) {
   view = key;
@@ -89,19 +89,6 @@ try { if (localStorage.getItem('relay-theme') === 'light') setTheme(false) } cat
 onClick('.theme', () => {
   setTheme(document.documentElement.dataset.theme!=='dark');
   try { localStorage.setItem('relay-theme',document.documentElement.dataset.theme) } catch {}
-});
-onClick('[data-feature]', el => {
-  const wasOpen = el.getAttribute('aria-expanded') === 'true';
-  all('[data-feature]').forEach(button => {
-    const active = button===el && !wasOpen;
-    button.setAttribute('aria-expanded',String(active));
-    document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
-  });
-  feature = el.dataset.feature;
-  $('.showcase img').src = 'assets/'+feature+'.png';
-  $('.showcase img').alt = lookup(feature)[1]+' in Relay';
-  animateImage($('.showcase img'));
-  $('.showcase').setAttribute('aria-label','Enlarge '+lookup(feature)[1]);
 });
 const viewer = $('#viewer');
 const timeline = $('#timeline');
@@ -149,7 +136,6 @@ function slide(i, autoplay=false) {
 onClick('.actions [data-tour]',()=>slide(0,motionAllowed()));
 onClick('.caption [data-tour]',()=>slide(0));
 onClick('#frame',()=>slide(shots.indexOf(lookup(view))));
-onClick('.showcase',()=>slide(shots.indexOf(lookup(feature))));
 onClick('#prev',()=>slide(index-1));
 onClick('#next',()=>slide(index+1));
 onClick('.slide img', el => {playTour(false);el.classList.toggle('zoom')});
@@ -180,6 +166,7 @@ function updateMotion() {
   const label = paused ? 'Play animation' : 'Pause animation';
   motionButton.title = label;
   motionButton.setAttribute('aria-label',label);
+  document.dispatchEvent(new Event('relay-motion'));
   motionButton.querySelector('use').setAttribute('href',paused?'#i-play':'#i-pause');
 }
 updateMotion();
@@ -419,99 +406,20 @@ if('IntersectionObserver' in window) {
   demoVisible=true;
 }
 
-// Light trails follow the receiving plate, including when the hero stacks on phones.
-function createStreams() {
-  const surface = $('#streams');
-  const ctx = surface.getContext('2d');
-  if (!ctx) return;
-  let frame, visible = true, last = 0, clock = 0;
-  let width, height, x, y, size, trails;
-  const random = n => Math.abs(Math.sin(n * 373.5) * 9328) % 1;
-  const sparks = Array.from({length: 94}, (_, i) => ({
-    x: (i%2 ? 1 : -1) * (.148 + random(i+4) * .57),
-    end: .16 + random(i+24) * .53,
-    length: .025 + random(i+6) * .17,
-    speed: .11 + random(i+28) * .28,
-    offset: random(i+34)
-  }));
-  function layout() {
-    const bounds = surface.getBoundingClientRect();
-    const art = $('.art').getBoundingClientRect();
-    const ratio = Math.min(1.6, devicePixelRatio || 1);
-    width = bounds.width;
-    height = bounds.height;
-    surface.width = Math.round(width * ratio);
-    surface.height = Math.round(height * ratio);
-    ctx.setTransform(ratio,0,0,ratio,0,0);
-    size = art.width;
-    x = art.left - bounds.left + size/2;
-    y = (width > 740 ? (height - size)/2 : height - 16 - size);
-    trails = [];
-    for (let i=0; i<24; i++) {
-      const line = new Path2D();
-      const gap = i / 23;
-      const start = y + size * (.71 + gap * .44);
-      const dock = y + size * (.73 + gap * .115);
-      const left = x - size * .33;
-      const right = x + size * .33;
-      const bend = Math.max(40,left*.25);
-      const far = width + 100;
-      line.moveTo(-10,start);
-      line.bezierCurveTo(left*.38,start+size*.24,left-bend,dock+size*.11,left,dock);
-      line.moveTo(right,dock);
-      line.bezierCurveTo(right+size*.14,dock-size*.04,far-size*.1,dock-size*(.16+gap*.42),far,dock-size*(.24+gap*.42));
-      trails.push(line);
-    }
-    draw();
-  }
-  function draw() {
-    const light = root.dataset.theme==='light';
-    ctx.clearRect(0,0,width,height);
-    ctx.save();
-    ctx.globalCompositeOperation=light?'source-over':'lighter';
-    const fade = ctx.createLinearGradient(0,0,width,0);
-    fade.addColorStop(0,'#417dff88');
-    fade.addColorStop(.25,'#2664e420');
-    fade.addColorStop(.64,'#356dfbba');
-    fade.addColorStop(1,'#588cffa0');
-    ctx.strokeStyle=fade;
-    trails.forEach((line,i)=>{
-      ctx.globalAlpha=.16+.26*random(i);
-      ctx.lineWidth=i%9===0?1.5:.7;
-      ctx.stroke(line);
-      if (i%3===0) {
-        ctx.globalAlpha= .75;
-        ctx.setLineDash([size*.09, size*.52]);
-        ctx.lineDashOffset=clock*size*(.12+random(i)*.18)+i*60;
-        ctx.stroke(line);
-        ctx.setLineDash([]);
-      }
-    });
-    for (const spark of sparks) {
-      const phase = (clock * spark.speed + spark.offset)%1;
-      const dx = x + spark.x*size;
-      if (width > 740 && dx < width*.48) continue;
-      const end = Math.abs(spark.x) < .26 ? .34 : spark.end;
-      const dy = y + end*size*phase;
-      const len = size*spark.length;
-      ctx.globalAlpha = Math.sin(phase*Math.PI)*.77;
-      const gradient=ctx.createLinearGradient(dx,dy-len,dx,dy);
-      gradient.addColorStop(0,'#2357ff00');
-      gradient.addColorStop(1,light?'#1863ff99':'#417fffaa');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(dx,dy-len,.9,len);
-      ctx.fillStyle = light ? '#1547e0':'#81caff';
-      ctx.beginPath();
-      ctx.arc(dx,dy,Math.max(1,spark.length*7.5),0,Math.PI*2);
-      ctx.fill();
-    }
-    ctx.restore();
+// Freeze the scene at its current frame when motion is paused or off screen.
+function setupGlobe() {
+  const surface = $('#globe');
+  const draw = createGlobe(surface);
+  if(!draw) return;
+  let frame, visible=true, last=0, clock=0;
+  function render() {
+    draw(clock,root.dataset.theme==='light');
   }
   function animate(now) {
-    if(now-last>30) {
-      clock += Math.min(60,now-last)/1000;
-      draw();
+    if (now-last>=30) {
+      clock+=Math.min(now-last,80)/1000;
       last=now;
+      render();
     }
     frame=requestAnimationFrame(animate);
   }
@@ -519,7 +427,7 @@ function createStreams() {
     cancelAnimationFrame(frame);
     requestScrollUpdate();
     if(!visible || document.hidden || $('dialog[open]')) return;
-    layout();
+    render();
     if(motionAllowed()) frame=requestAnimationFrame(animate);
   }
   motionButton.addEventListener('click',()=>{
@@ -539,4 +447,4 @@ function createStreams() {
   document.fonts.ready.then(sync);
   sync();
 }
-createStreams();
+setupGlobe();

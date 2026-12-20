@@ -66,10 +66,8 @@ h1 em{word-spacing:.04em;font-style:normal;color:transparent;background:linear-g
 .meta b{font-weight:500;margin:0 6px;opacity:.65}
 .art{position:absolute;width:min(47vw,660px);aspect-ratio:1;top:50%;right:-2%;translate:0 -50%;pointer-events:none}
 .art:before{content:"";position:absolute;inset:-30%;background:radial-gradient(ellipse,#113fcf2e,transparent 64%)}
-.art img{position:relative;width:100%;height:auto;mask-image:radial-gradient(ellipse,black 62%,transparent 73%);mix-blend-mode:screen}
-[data-theme=light] .art img{mix-blend-mode:multiply;filter:invert(1) hue-rotate(180deg) saturate(1.45)}
+#globe{position:absolute;inset:0 -10%;height:100%;width:120%}
 [data-theme=light] .art{filter:drop-shadow(0 22px 28px #345ffa4a)}
-#streams{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .motion{position:absolute;bottom:36px;right:0;z-index:2;width:35px;height:35px;font-size:.8rem}
 
 /* Screen gallery */
@@ -83,12 +81,12 @@ h1 em{word-spacing:.04em;font-style:normal;color:transparent;background:linear-g
 .views button[aria-pressed=true]{background:var(--soft);color:var(--ink);border-color:var(--border)}
 .product-stage{position:relative;perspective:1600px}
 .product-stage:before{content:"";position:absolute;inset:-16% -4%;background:radial-gradient(ellipse at center,var(--wash) 30%,transparent 69%);pointer-events:none}
-#frame,.showcase{display:grid;place-items:center;position:relative;width:100%;border-radius:24px;overflow:hidden;background:linear-gradient(128deg,#689bff42,transparent 30%,transparent 75%,#849bff27),var(--panel);border:1px solid var(--border)}
+#frame{display:grid;place-items:center;position:relative;width:100%;border-radius:24px;overflow:hidden;background:linear-gradient(128deg,#689bff42,transparent 30%,transparent 75%,#849bff27),var(--panel);border:1px solid var(--border)}
 #frame{aspect-ratio:1.68;padding:10px;box-shadow:0 32px 80px -24px var(--shade),0 -14px 60px -16px var(--wash);transform-origin:50% 0}
 #frame picture{display:contents}
-#frame img,.showcase img{width:100%;height:100%;object-fit:contain;min-height:0;border-radius:15px}
-#frame span,.showcase span{position:absolute;right:22px;bottom:22px;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:#0b1225d9;color:white;border:1px solid #fff3;transition:scale .3s}
-#frame:hover span,.showcase:hover span{scale:1.09}
+#frame img{width:100%;height:100%;object-fit:contain;min-height:0;border-radius:15px}
+#frame span{position:absolute;right:22px;bottom:22px;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:#0b1225d9;color:white;border:1px solid #fff3;transition:scale .3s}
+#frame:hover span{scale:1.09}
 .caption{color:var(--sub);font-size:.95rem;margin-top:24px;position:relative}
 
 /* Features, demo and FAQ */
@@ -96,9 +94,6 @@ h1 em{word-spacing:.04em;font-style:normal;color:transparent;background:linear-g
 h2{font-size:clamp(2.55rem,4.6vw,4.25rem);margin-top:22px}
 .split,.demo-section,.faq{display:grid;align-items:center;grid-template-columns:39% 55%;gap:6%}
 .split{margin-top:50px}
-.showcase{aspect-ratio:1.35;padding:8%;background:radial-gradient(ellipse at 80% 95%,#5562f433,transparent 65%),radial-gradient(ellipse at 10% 4%,#1b93f729,transparent 70%),var(--soft)}
-.showcase img{width:auto;height:auto;max-height:100%;filter:drop-shadow(0 15px 22px var(--shade))}
-.showcase{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
 .step,.faq details{border-bottom:1px solid var(--border)}
 .step h3 button,summary{display:flex;align-items:center;text-align:left;font-size:1.22rem;font-weight:575;letter-spacing:-.035em;gap:13px;padding:24px 0;width:100%}
 .step .ic:first-child{color:var(--blue);width:25px;height:25px}
@@ -198,8 +193,8 @@ dialog .btn{width:fit-content}
   .views button{font-size:.85rem;padding:9px}
   .views .ic{display:none}
   #frame{padding:4px;border-radius:13px}
-  #frame img,.showcase img{border-radius:9px}
-  #frame span,.showcase span{width:32px;height:32px;bottom:10px;right:10px;font-size:.85rem}
+  #frame img{border-radius:9px}
+  #frame span{width:32px;height:32px;bottom:10px;right:10px;font-size:.85rem}
   .brand{gap:7px;font-size:1.35rem}
   .brand img{width:30px;height:30px}
   .header-actions{gap:2px}
