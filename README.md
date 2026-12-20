@@ -4,6 +4,10 @@
 <h1 align="center">Relay Download Manager</h1>
 <p align="center">Manage, accelerate and organize your downloads on Windows.</p>
 <p align="center">
+  <a href="https://relay-download-manager.vercel.app"><strong>Official website</strong></a>
+  · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/latest"><strong>Download Relay</strong></a>
+</p>
+<p align="center">
   <img alt="Platform: Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-1473EF">
   <img alt="Version 8.0" src="https://img.shields.io/badge/version-8.0-1473EF">
   <img alt="Runtime: .NET Framework 4.8" src="https://img.shields.io/badge/runtime-.NET%20Framework%204.8-512BD4">
@@ -33,6 +37,12 @@ Relay is a native Windows download manager with parallel connections, a flexible
 ## Download
 
 Visit [Releases](https://github.com/Zephyrex21/relay-download-manager/releases) for published builds, or build locally using the instructions below. Relay requires 64-bit Windows and .NET Framework 4.8. Current builds are unsigned.
+
+**Version 8.0.0**
+
+- [Windows installer](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/Relay-Setup.exe)
+- [Standalone executable](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/Relay.exe)
+- [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/SHA256SUMS.txt)
 
 ## Build from source
 
