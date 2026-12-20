@@ -1,0 +1,225 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+using System.Reflection;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using Microsoft.Win32;
+[assembly: AssemblyTitle("Relay Setup")]
+[assembly: AssemblyProduct("Relay Download Manager")]
+[assembly: AssemblyVersion("8.0.0.0")]
+
+class RelaySetup {
+    static string app, setup, desktop, menu, key, root;
+    static string self = Application.ExecutablePath;
+    static bool test;
+    static string Hash(byte[] data) {
+        using(var sha=SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(data));
+    }
+    static string Folder(Environment.SpecialFolder location) {
+        string path=Environment.GetFolderPath(location);
+        if(String.IsNullOrEmpty(path)) throw new IOException("Unable to locate "+location);
+        return path;
+    }
+    static void Paths() {
+        string uid="RelayTest-"+Guid.NewGuid().ToString("N");
+        root=test?Path.Combine(Path.GetTempPath(),uid):Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),"Programs","RelayDownloads");
+        app=Path.Combine(root,"Relay.exe");
+        setup=Path.Combine(root,"RelaySetup.exe");
+        desktop=Path.Combine(test?root:Folder(Environment.SpecialFolder.DesktopDirectory),"Relay.lnk");
+        menu=Path.Combine(test?root:Folder(Environment.SpecialFolder.Programs),"Relay Download Manager.lnk");
+        key=test?@"Software\"+uid:@"Software\Microsoft\Windows\CurrentVersion\Uninstall\RelayDownloads";
+    }
+    static dynamic Link(string path) {
+        dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+        return shell.CreateShortcut(path);
+    }
+    static bool Owned(string path) {
+        return File.Exists(path) && String.Equals((string)Link(path).TargetPath,app,StringComparison.OrdinalIgnoreCase);
+    }
+    static void Shortcut(string path) {
+        if(File.Exists(path))return;
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        dynamic link=Link(path);
+        link.TargetPath=app;
+        link.WorkingDirectory=root;
+        link.IconLocation=app+",0";
+        link.Description="Relay Download Manager";
+        link.Save();
+    }
+    static byte[] Payload() {
+        using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Relay.payload"))
+        using(var buffer=new MemoryStream()) {
+            stream.CopyTo(buffer);
+            return buffer.ToArray();
+        }
+    }
+    static void Verify(string path,byte[] data) {
+        if(File.Exists(path) && Hash(File.ReadAllBytes(path))!=Hash(data))
+            throw new IOException("A different file already exists at "+path+". No replacement was made.");
+    }
+    static void Write(string path,byte[] data) {
+        if(File.Exists(path))return;
+        using(var f=new FileStream(path,FileMode.CreateNew,FileAccess.Write)) f.Write(data,0,data.Length);
+    }
+    static bool Upgradeable(string path,byte[] current,string v1Hash) {
+        if(!File.Exists(path))return false;
+        var bytes=File.ReadAllBytes(path);
+        if(Hash(bytes)==Hash(current))return false;
+        string actual=BitConverter.ToString(Convert.FromBase64String(Hash(bytes))).Replace("-","");
+        string v11=path==app?"3475DF3E45B20DFE0E056FB694D885B9D5A0255F70074826BBC7584FFFBAE793":"414BEF11399EDA481F335B5FD35F9ACAACCEDEAF38AF0662451F6EF4D6D2801E";
+        string v20=path==app?"C1D2854782AB0461C9AA128E8B756716782D5D4F1F5E46A503085D857DD66EA3":"CCC6789E69892949DFF30910BA868C5707C962E3FE93109031FE066C6677F6F3";
+        string v30=path==app?"BB47AE1A0A3B3CEF1DD70A5E7B8A28DA7C7639DEFD06BAC7702CB88B63DDE414":"377C6AE0918317E50844C3146F28831A1684C638031A05FDECB73C5757E32140";
+        string v40=path==app?"9164ACB26EAB1B8EAE4F834E52F7D9D78C73629B0973ABD39591A4F1DD1995E7":"73AD35D16FB6459788EAA76B96CB0590F8C1F7FA198F0DA3492819232045C158";
+        string v50=path==app?"2AA0A8E4046030C1A7B3543A3A9597038A7B0908E4AE64F7A167AC4421DF35A6":"AAF4E8AF66819A8D4BDFA536E0665150F6A7E7D4B4B6B59C3073F59B7CA9A0E2";
+        string v51=path==app?"258C174D4ADD19C2C86EF7673E05DFC58982452DD29B1C835AF9FFE24F21FDCC":"63F5878D20B7EE181B1A5C350884D303C706E339C3969D14432E562387FA7423";
+        string v60=path==app?"15477E0C23B85C860FD7207612616C914991B3031BA11ABCE86BF461ED4AB9E8":"9416071040EF2709CD6495516D7A39A42D2C80A8B115CA99419CDF633A5E2CBB";
+        string v70=path==app?"C9A6375C82B6B315EF446F60494C54CC04D839478C5D4D2D95FF0FD71E1635C4":"53F11F2A3EC029C7B7F674BAB2BB0CBF846F406B977409B62167930668A12401";
+        if(actual!=v70 && actual!=v60 && actual!=v51 && actual!=v1Hash && actual!=v11 && actual!=v20 && actual!=v30 && actual!=v40 && actual!=v50)throw new IOException("Unknown version at "+path+". Existing files were preserved.");
+        return true;
+    }
+    static void Replace(string path,byte[] bytes,string backup){
+        string next=backup+".new";
+        try {
+            Write(next,bytes);
+            File.Replace(next,path,backup);
+        } finally {if(File.Exists(next))File.Delete(next);}
+    }
+    static void Install(bool addDesktop) {
+        var bytes=Payload();
+        var launcher=File.ReadAllBytes(self);
+        Directory.CreateDirectory(root);
+        if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)throw new IOException("The installation folder is a link.");
+        bool replaceApp=Upgradeable(app,bytes,"00B5236CAD2C1C5AE02B44DA535B24BAEAF23F7ECA4C786643C0C16D9113708B");
+        bool replaceSetup=Upgradeable(setup,launcher,"44F6F8C9F6CC24BB9D2877B274F27E54DB5BB5523B7F5B8CFB90C2F11746320C");
+        var suffix="."+Guid.NewGuid().ToString("N")+".bak";
+        if(replaceApp) {
+            using(var probe=new FileStream(app,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){}
+        }
+        using(var old=Registry.CurrentUser.OpenSubKey(key)) {
+            if(old!=null && (string)old.GetValue("InstallLocation")!=root)throw new IOException("Another installation uses the same registration.");
+        }
+        bool hadApp=File.Exists(app),hadSetup=File.Exists(setup),hadMenu=File.Exists(menu),hadDesktop=File.Exists(desktop);
+        try {
+            if(replaceApp)Replace(app,bytes,app+suffix);else Write(app,bytes);
+            if(replaceSetup)Replace(setup,launcher,setup+suffix);else Write(setup,launcher);
+            Shortcut(menu);
+            if(addDesktop)Shortcut(desktop);
+            using(var k=Registry.CurrentUser.CreateSubKey(key)){
+                k.SetValue("DisplayName","Relay Download Manager");
+                k.SetValue("DisplayVersion","8.0.0");
+                k.SetValue("DisplayIcon",app);
+                k.SetValue("InstallLocation",root);
+                k.SetValue("UninstallString","\""+setup+"\" /remove");
+                k.SetValue("NoModify",1); k.SetValue("NoRepair",1);
+                k.SetValue("EstimatedSize",(bytes.Length+launcher.Length+1023)/1024);
+            }
+        } catch {
+            if(File.Exists(app+suffix))File.Replace(app+suffix,app,null);
+            if(File.Exists(setup+suffix))File.Replace(setup+suffix,setup,null);
+            if(!hadDesktop && Owned(desktop))File.Delete(desktop);
+            if(!hadMenu && Owned(menu))File.Delete(menu);
+            if(!hadSetup && File.Exists(setup) && Hash(File.ReadAllBytes(setup))==Hash(launcher))File.Delete(setup);
+            if(!hadApp && File.Exists(app) && Hash(File.ReadAllBytes(app))==Hash(bytes))File.Delete(app);
+            throw;
+        }
+        if(File.Exists(app+suffix))File.Delete(app+suffix);
+        if(File.Exists(setup+suffix))File.Delete(setup+suffix);
+    }
+    static void Remove() {
+        using(var k=Registry.CurrentUser.OpenSubKey(key)) {
+            if(k==null || (string)k.GetValue("InstallLocation")!=root)throw new IOException("No matching installation was found.");
+        }
+        if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)throw new IOException("Unexpected installation folder link.");
+        Verify(app,Payload()); Verify(setup,File.ReadAllBytes(self));
+        File.Delete(app);
+        if(!test){
+            string manifest=Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),"RelayDownloads","native-host.json");
+            foreach(var browser in new[]{@"Google\Chrome",@"Microsoft\Edge"}){
+                string branch=@"Software\"+browser+@"\NativeMessagingHosts\com.relaydownloads.desktop";
+                if((string)Registry.GetValue(@"HKEY_CURRENT_USER\"+branch,"",null)==manifest)
+                    Registry.CurrentUser.DeleteSubKey(branch,false);
+            }
+        }
+        if(Owned(menu))File.Delete(menu);
+        if(Owned(desktop))File.Delete(desktop);
+        if(String.Equals(self,setup,StringComparison.OrdinalIgnoreCase)) {
+            // The running image stays locked until exit. Move it out of the program folder.
+            File.Move(setup,Path.Combine(Path.GetTempPath(),"Relay-"+Guid.NewGuid().ToString("N")+".tmp"));
+        } else File.Delete(setup);
+        Registry.CurrentUser.DeleteSubKey(key,false);
+        if(Directory.GetFileSystemEntries(root).Length==0)Directory.Delete(root);
+    }
+    static int Check(string fixture) {
+        if(fixture!=null){
+            Directory.CreateDirectory(root);
+            File.Copy(Path.Combine(fixture,"Relay.exe"),app);
+            File.Copy(Path.Combine(fixture,"Relay-Setup.exe"),setup);
+        }
+        try {
+            Install(true);
+            Install(true);
+            using(var k=Registry.CurrentUser.OpenSubKey(key)){
+                if(!Owned(menu)||!Owned(desktop)||Hash(Payload())!=Hash(File.ReadAllBytes(app)) ||
+                   (string)k.GetValue("DisplayVersion")!="8.0.0" || Hash(File.ReadAllBytes(setup))!=Hash(File.ReadAllBytes(self)) ||
+                   (string)k.GetValue("UninstallString")!="\""+setup+"\" /remove")return 3;
+            }
+            Remove();
+            if(Directory.Exists(root)||Registry.CurrentUser.OpenSubKey(key)!=null)return 4;
+            return 0;
+        } finally { Registry.CurrentUser.DeleteSubKey(key,false); }
+    }
+    [STAThread]
+    static int Main(string[] args) {
+        test=args.Length>=1 && args[0]=="/test";
+        try {
+            Paths();
+            if(test)return Check(args.Length==2?args[1]:null);
+            Application.EnableVisualStyles();
+            if(args.Length==1 && args[0]=="/remove") {
+                if(MessageBox.Show("Remove Relay? Your downloads, partial files and queue will be kept.","Uninstall Relay",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes) {
+                    Remove();MessageBox.Show("Relay was removed.","Uninstall Relay");
+                }
+                return 0;
+            }
+            using(var f=new Form()){
+                f.Text="Relay Setup"; f.Icon=Icon.ExtractAssociatedIcon(self);
+                f.StartPosition=FormStartPosition.CenterScreen; f.FormBorderStyle=FormBorderStyle.FixedDialog;
+                f.MaximizeBox=false; f.MinimizeBox=false; f.BackColor=Color.White;
+                f.Font=new Font("Segoe UI",10); f.ClientSize=new Size(530,326);
+                f.AutoScaleDimensions=new SizeF(96,96); f.AutoScaleMode=AutoScaleMode.Dpi;
+                var mark=new PictureBox{Image=f.Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(30,23,44,44)};
+                var title=new Label{Text="Install Relay",Font=new Font("Segoe UI",19,FontStyle.Bold),ForeColor=Color.FromArgb(23,33,58),Bounds=new Rectangle(83,26,423,44)};
+                var info=new Label{Text="Manage downloads, organize queues and track transfers in one place. Your existing library and download folders are kept.",Bounds=new Rectangle(29,87,471,51)};
+                var path=new Label{Text=root,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,8,0),Bounds=new Rectangle(31,141,467,44),AutoEllipsis=true,ForeColor=Color.FromArgb(68,87,115),BackColor=Color.FromArgb(243,247,254),Font=new Font("Segoe UI",9)};
+                var box=new CheckBox{Text="Create a desktop shortcut",Checked=true,Bounds=new Rectangle(32,198,430,30)};
+                var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Bounds=new Rectangle(253,259,104,40)};
+                var go=new Button{Text="Install",BackColor=Color.FromArgb(22,99,218),ForeColor=Color.White,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(369,259,129,40)};
+                cancel.FlatStyle=FlatStyle.Flat;cancel.FlatAppearance.BorderColor=Color.FromArgb(216,225,239);
+                go.FlatAppearance.BorderSize=0;go.Font=new Font("Segoe UI",10,FontStyle.Bold);
+                if(File.Exists(app)){
+                    title.Text="Update Relay to 8.0";
+                    info.Text="Close Relay before updating. Your queue, settings and partial downloads will be kept.";
+                    go.Text="Update";
+                } else title.Text="Install Relay 8.0";
+                bool ready=false;
+                go.Click+=(s,e)=>{
+                    try {
+                        if(ready){Process.Start(app); f.Close();return;}
+                        Install(box.Checked);
+                        ready=true; title.Text="Relay is ready";info.Text="Find Relay Download Manager in your Start menu.";
+                        box.Visible=false;cancel.Text="Close";go.Text="Open Relay";
+                    } catch(Exception ex) { MessageBox.Show(f,ex.Message,"Relay Setup",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
+                };
+                f.Controls.AddRange(new Control[]{mark,title,info,path,box,cancel,go});
+                f.AcceptButton=go;f.CancelButton=cancel;
+                Application.Run(f);
+            }
+            return 0;
+        } catch(Exception ex){
+            if(!test)MessageBox.Show(ex.Message,"Relay Setup",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            return 1;
+        }
+    }
+}

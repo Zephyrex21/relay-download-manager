@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Relay</title>
+<style>
+@media(forced-colors:none){
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+  ::-webkit-scrollbar-thumb{background:transparent;border:4px solid transparent;background-clip:padding-box;border-radius:8px}
+  :hover::-webkit-scrollbar-thumb{background-color:#8392a566}
+  :hover::-webkit-scrollbar-thumb:hover{background-color:#7a8aa1cc}
+}
+:root{color-scheme:light dark;--panel:#fff;--bg:#f7f7fa;--fg:#212230;--muted:#606479;--edge:#dedfe8;--rose:#245bdd}
+@media(prefers-color-scheme:dark){:root{--panel:#242530;--bg:#191a23;--edge:#393b4d;--fg:#fafbff;--muted:#bcbed0}}
+*{box-sizing:border-box}body{width:380px;margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 "Segoe UI",sans-serif}
+header{padding:15px 18px 12px;border-bottom:1px solid var(--edge);background:linear-gradient(100deg,#2678ef18,transparent)}
+h1{font-size:19px;margin:0 0 4px}h1 b{display:inline-block;color:#fff;padding:0 7px;border-radius:8px;background:linear-gradient(#38b9ff,#4654e9)}
+main{padding:14px 16px}button,input,select,textarea{font:inherit;color:inherit}
+button,select,input[type=search],input[type=number],textarea{background:var(--panel);padding:8px;border-radius:8px;border:1px solid var(--edge)}
+button,summary{cursor:pointer;font-weight:600}button.primary{color:white;background:var(--rose);width:100%;border:none;padding:10px}
+button:disabled{opacity:.55}input{accent-color:var(--rose)}.row{display:flex;gap:6px;margin:8px 0;align-items:center}
+.row>*{flex:1;min-width:0}label{display:flex;gap:7px;padding:6px 0;align-items:center;font-weight:600}
+small{display:block;color:var(--muted);font-size:12px}#list{max-height:155px;overflow:auto}#list label{background:var(--panel);margin:4px 0;border-radius:6px;padding:6px}
+span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#last{margin:9px 0;font-weight:600}details{padding:10px 12px;margin-top:12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel)}
+.grid{display:grid;grid-template-columns:1fr 1fr;margin:6px 0}textarea{resize:vertical;width:100%;margin:5px 0}#minKB{width:110px;margin-left:auto}
+</style>
+<header><h1><b>↓</b> Relay</h1><small>Send direct download links to your desktop.</small></header>
+<main><button id="scan" class="primary">Find files on this page</button>
+<section hidden id="panel">
+<div class="row"><input id="query" type="search" placeholder="Filter by name"><select id="type"><option>All files</option><option>Media</option><option>Images</option><option>Documents</option><option>Other</option></select></div>
+<div class="row"><button id="all">Select visible</button><button id="none">Clear</button></div>
+<div id="list"></div><button id="send" class="primary">Send to Relay</button>
+</section>
+<small id="last"></small>
+<label><input id="auto" type="checkbox"> Automatic download capture</label>
+<small>Pauses supported browser downloads and sends the URL to Relay. Keep the browser copy until Relay finishes. Login cookies stay in your browser.</small>
+<details><summary>Capture rules</summary>
+<div class="grid"><label><input type="checkbox" id="documents" checked>Documents</label><label><input type="checkbox" id="archives" checked>Archives</label><label><input type="checkbox" id="media" checked>Audio &amp; video</label><label><input type="checkbox" id="images" checked>Images</label></div>
+<label>Minimum size in KB<input id="minKB" type="number" min="0" max="100000000" value="0"></label>
+<small>Use 0 to include unknown sizes. Larger minimums skip them.</small>
+<label for="ignored">Ignore these domains and their subdomains</label>
+<textarea id="ignored" rows="2" placeholder="example.org, files.example.net"></textarea>
+<button class="primary" id="saveRules">Save capture rules</button>
+<small id="feedback" role="status"></small>
+</details>
+</main><script src="popup.js"></script></html>

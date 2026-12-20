@@ -1,0 +1,561 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Linq;
+using System.Threading;
+using System.Collections.Generic;
+using System.Xml.Serialization;
+using System.Text.RegularExpressions;
+using System.Diagnostics;
+
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+namespace Relay {
+public class Job {
+    public string Id = Guid.NewGuid().ToString("N");
+    public string Url, Folder, Name, Validator, Source, Error;
+    public volatile string State = "Queued";
+    public long Total = -1, Done;
+    public int Parts;
+    public string Group="Main", Note="", Expected="";
+    public int Priority=1,LimitKB;
+    [XmlIgnore] public bool WindowPaused;
+    [XmlIgnore] public QueueRule ActiveQueue;
+    [XmlIgnore] public double NextWrite;
+    [XmlIgnore] public readonly object RateLock=new object();
+    [XmlIgnore] public int Workers;
+    public const int MaxPieces=256;
+    [XmlIgnore] public readonly long[] Written=new long[MaxPieces];
+    public DateTime StartUtc, AddedUtc, CompletedUtc;
+    [XmlIgnore] public DateTime ServerUtc;
+    [XmlIgnore] public volatile bool Stop, Busy;
+    [XmlIgnore] public long Speed,Peak;
+    [XmlIgnore] public readonly double[] Samples=new double[64];
+    [XmlIgnore] public readonly List<WebRequest> Requests = new List<WebRequest>();
+    public string Output { get { return Path.Combine(Folder, Name); } }
+    public string Temp { get { return Path.Combine(Folder, ".relay-" + Id); } }
+    public string Piece(int i) { return Path.Combine(Temp, i.ToString() + ".part"); }
+    public long Boundary(int i) { return Total / Parts * i + Total % Parts * i / Parts; }
+    public long Existing(int i) { return File.Exists(Piece(i)) ? new FileInfo(Piece(i)).Length : 0; }
+    public void Interrupt() {
+        Stop = true;
+        lock(Requests) foreach (var r in Requests) r.Abort();
+    }
+    public void Check() { if (Stop) throw new OperationCanceledException(); }
+    public void ClearPieces() {
+        if (!Directory.Exists(Temp)) return;
+        if ((File.GetAttributes(Temp) & FileAttributes.ReparsePoint)!=0) throw new IOException("Unexpected temporary folder link.");
+        for (int i=0;i<MaxPieces;i++) File.Delete(Piece(i));
+        File.Delete(Path.Combine(Temp,"assembled.tmp"));
+        Directory.Delete(Temp);
+    }
+}
+public class Library {
+    public List<Job> Items = new List<Job>();
+    public List<Job> History = new List<Job>();
+    public int Parallel = 2, Connections = 4;
+    public bool Adaptive = true;
+    public int AccentIndex=1;
+    public bool Cards, HideAdded, HideSpeed, HideEta, HideSize, StartMinimized, CloseToTray, AlertFailure, PlaySound;
+    public string OpenView="All downloads";
+    public int PerHost=6, TimeoutSeconds=20, WindowLimit, WindowStart=540, WindowEnd=1020, ReserveMB;
+    public bool LimitWindow,DefaultPaused,HideChart,HideMap,ConfirmExit,ShowExtensions=true,ShowHost=true;
+    public string DefaultQueue="Main";
+    public bool AutoFolders,Dark,Compact,Tray,Notify,ResumeOnOpen,SkipDuplicates,Scan;
+    public bool HoldBrowser;
+    public bool FollowSystem, Lightweight, ServerDate, FailureSound, QueueSound;
+    public int ReadSeconds=30, MaxNetwork=32, SavedLimit=5120, QuickA=10240, QuickB=2048, QuickC=256;
+    public int Volume=50, SuccessTone, ErrorTone=1, QueueTone=2;
+    public string CustomColor="#4359BD", Agent="", ScanTypes="", ModelFolder="";
+    public int Retries=2;
+    public string Proxy="";
+    public List<QueueRule> Queues=new List<QueueRule>();
+    public List<CategoryRule> Categories=new List<CategoryRule>();
+    public volatile int LimitKB;
+    public string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
+}
+public partial class Engine {
+    readonly object gate = new object();
+    readonly string file;
+    public readonly Library Data;
+    bool closing;
+    readonly object limiter = new object();
+    readonly Stopwatch elapsed = Stopwatch.StartNew();
+    double budget;
+    long lastTick;
+    public int LimitAt(DateTime time){
+        int m=time.Hour*60+time.Minute,start=Data.WindowStart,end=Data.WindowEnd;
+        bool active=start==end || (start<end?m>=start && m<end:m>=start||m<end);
+        return Data.LimitWindow && active?Data.WindowLimit:Data.LimitKB;
+    }
+    internal void Space(Job j,long needed){
+        if(Data.ReserveMB<=0)return;
+        string root=Path.GetPathRoot(j.Folder);
+        if(root.Length>3)return;
+        var drive=new DriveInfo(root);
+        if(drive.AvailableFreeSpace-(long)Data.ReserveMB*1048576L<Math.Max(0,needed))
+            throw new InvalidDataException("Insufficient free disk space for the configured reserve.");
+    }
+    static void Credit(int limit,long now,ref long last,ref double balance){
+        double rate=limit*1024.0;
+        balance=Math.Min(Math.Max(16384,rate/10),balance+(now-last)*rate/1000);
+        last=now;
+    }
+    void Throttle(Job j,int size) {
+        var queue=j.ActiveQueue;
+        while(true){
+            j.Check();
+            int global=LimitAt(DateTime.Now), local=queue==null?0:queue.LimitKB;
+            if(global<=0 && local<=0)return;
+            lock(limiter){
+                long now=elapsed.ElapsedMilliseconds;
+                if(global>0)Credit(global,now,ref lastTick,ref budget);
+                if(local>0)Credit(local,now,ref queue.LastBudgetTick,ref queue.Budget);
+                if((global<=0 || budget>=size) && (local<=0 || queue.Budget>=size)){
+                    if(global>0)budget-=size;
+                    if(local>0)queue.Budget-=size;
+                    return;
+                }
+            }
+            Thread.Sleep(8);
+        }
+    }
+    static readonly XmlSerializer serializer = new XmlSerializer(typeof(Library));
+    public Engine(string root) {
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions",false);
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto",false);
+        ServicePointManager.DefaultConnectionLimit = 192;
+        ServicePointManager.SecurityProtocol = SecurityProtocolType.SystemDefault;
+        Directory.CreateDirectory(root);
+        file = Path.Combine(root,"library.xml");
+        if (File.Exists(file)) {
+            using (var s=File.OpenRead(file)) Data=(Library)serializer.Deserialize(s);
+        } else Data=new Library();
+        if(Data.Queues.Count==0)Data.Queues.Add(new QueueRule{Slots=6});
+        if(Data.Categories.Count==0)Data.Categories=Tools.Defaults();
+        foreach(var j in Data.Items) {
+            if(!Regex.IsMatch(j.Id,"^[a-f0-9]{32}$") || j.Parts<0 || j.Parts>Job.MaxPieces || !ValidStoredName(j.Name))
+                throw new InvalidDataException("Invalid queue entry.");
+            j.Url=Parse(j.Url).AbsoluteUri;
+            j.Priority=Math.Max(0,Math.Min(2,j.Priority));
+            if(j.State!="Completed" && j.State!="Failed" && j.State!="Scheduled" && j.State!="Paused") j.State=Data.ResumeOnOpen?"Queued":"Paused";
+            if(j.State!="Completed") j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
+        }
+    }
+    public void Save() {
+        lock(gate) {
+            using(var s=File.Create(file+".new")) serializer.Serialize(s,Data);
+            if(File.Exists(file)) File.Replace(file+".new",file,null);
+            else File.Move(file+".new",file);
+        }
+    }
+    // 5.0 could append a collision suffix after truncating to 160 characters.
+    // Keep such existing paths intact when loading a library.
+    static bool ValidStoredName(string name){
+        return !String.IsNullOrWhiteSpace(name) && name.Length<=255 && SafeName(name)==name;
+    }
+    static readonly HashSet<char> invalidChars=new HashSet<char>(Path.GetInvalidFileNameChars());
+    static string SafeName(string input){
+        var raw=(input??"").ToCharArray();
+        for(int i=0;i<raw.Length;i++){
+            char c=raw[i];
+            if(char.IsHighSurrogate(c)&&i+1<raw.Length&&char.IsLowSurrogate(raw[i+1])){i++;continue;}
+            if(invalidChars.Contains(c)||char.IsControl(c)||char.IsSurrogate(c)||c=='\ufffe'||c=='\uffff'||char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format)raw[i]='_';
+        }
+        string s=new string(raw).Trim().TrimEnd(' ','.');
+        if(Regex.IsMatch(s,@"^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])\s*(\.|$)",RegexOptions.IgnoreCase))s="_"+s;
+        return s.Length==0?"download":s;
+    }
+    static string FitName(string name,string suffix){
+        var ext=Path.GetExtension(name);
+        if(ext.Length>40)ext="";
+        var stem=name.Substring(0,name.Length-ext.Length);
+        int count=Math.Min(stem.Length,160-ext.Length-suffix.Length);
+        if(count>0 && char.IsHighSurrogate(stem[count-1]))count--;
+        return SafeName(stem.Substring(0,count).TrimEnd(' ','.')+suffix+ext);
+    }
+    public static string Clean(string input){
+        string safe=SafeName(input);
+        return safe.Length<=160?safe:FitName(safe,"");
+    }
+    public static Uri Parse(string url) {
+        Uri u;
+        if(!Uri.TryCreate(url.Trim(),UriKind.Absolute,out u) || (u.Scheme!="http" && u.Scheme!="https" && u.Scheme!="ftp") || u.UserInfo!="")
+            throw new ArgumentException("Enter an HTTP, HTTPS or anonymous FTP link without embedded credentials.");
+        return u.Fragment==""?u:new Uri(u.GetLeftPart(UriPartial.Query));
+    }
+    public static string Suggest(Uri u) { return Clean(Uri.UnescapeDataString(Path.GetFileName(u.AbsolutePath))); }
+    string Unique(Job j,string requested) {
+        string candidate=requested;
+        for(int i=2;;i++) {
+            string path=Path.Combine(j.Folder,candidate);
+            if(!File.Exists(path) && !Directory.Exists(path) && !Data.Items.Any(other=>other!=j && other.State!="Completed" && String.Equals(other.Output,path,StringComparison.OrdinalIgnoreCase))) return candidate;
+            candidate=FitName(requested," ("+i+")");
+        }
+    }
+    public Job Add(string url,string folder,string name=null,DateTime? startUtc=null,string group="Main",bool held=false) {
+        return AddList(new[]{Parse(url)},folder,name,startUtc,group,held,false).First();
+    }
+    public List<Job> AddList(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat=null){
+        if(urls.Length>500)throw new ArgumentException("Use at most 500 links at once.");
+        lock(gate){
+            var added=new List<Job>();
+            var existing=new HashSet<string>(Data.Items.Select(j=>Parse(j.Url).AbsoluteUri));
+            try {
+                foreach(var url in urls){
+                    string link=Parse(url.AbsoluteUri).AbsoluteUri;
+                    bool explicitRepeat=urls.Length==1 && repeat!=null && repeat.State=="Completed" && repeat.Url==link && Data.Items.Contains(repeat);
+                    if(skip && !explicitRepeat && !existing.Add(link))continue;
+                    var next=Insert(link,folder,urls.Length==1?name:null,startUtc,group,held);
+                    if(explicitRepeat)next.Expected=repeat.Expected;
+                    added.Add(next);
+                }
+                if(added.Count>0)Save();
+                return added;
+            } catch {
+                foreach(var job in added)Data.Items.Remove(job);
+                throw;
+            }
+        }
+    }
+    Job Insert(string url,string folder,string name,DateTime? startUtc,string group,bool held) {
+        var u=Parse(url);
+        if(!Path.IsPathRooted(folder)) throw new ArgumentException("Choose a full folder path.");
+        string requested=String.IsNullOrWhiteSpace(name)?Suggest(u):Clean(name);
+        string path=Path.GetFullPath(Destination(requested,folder));
+        Directory.CreateDirectory(path);
+        lock(gate) {
+            Job j=new Job {AddedUtc=DateTime.UtcNow,Url=u.AbsoluteUri,Folder=path,Group=Rule(group).Name};
+            if(held)j.State="Paused";
+            if(startUtc.HasValue){j.State="Scheduled"; j.StartUtc=startUtc.Value;}
+            j.Name=Unique(j,requested);
+            Data.Items.Insert(0,j);
+            return j;
+        }
+    }
+    public void Archive(IEnumerable<Job> jobs){
+        lock(gate){
+            foreach(var j in jobs.ToArray()){
+                if(j.State=="Completed" && !j.Busy && Data.Items.Remove(j))Data.History.Insert(0,j);
+            }
+            Save();
+        }
+    }
+    public void Restore(Job j){
+        lock(gate){
+            if(j.State=="Completed" && Data.History.Remove(j))Data.Items.Insert(0,j);
+            Save();
+        }
+    }
+    public void Remove(Job j) {
+        lock(gate) {
+            if(j.Busy) throw new IOException("Pause this transfer first.");
+            if(j.State!="Completed") j.ClearPieces();
+            Data.Items.Remove(j); Save();
+        }
+    }
+    public void Pause(Job j) {
+        lock(gate) {
+            if(j.Busy) j.Interrupt();
+            else if(j.State=="Queued" || j.State=="Scheduled") j.State="Paused";
+            Save();
+        }
+    }
+    public void Resume(Job j) {
+        lock(gate) {
+            if(!j.Busy && (j.State=="Paused" || j.State=="Failed" || j.State=="Scheduled")) {
+                j.Stop=false; j.Error=null; j.State="Queued"; Save();
+            }
+        }
+    }
+    public void Pump() {
+        lock(gate) {
+            if(closing) return;
+            foreach(var j in Data.Items.Where(x=>x.State=="Scheduled" && x.StartUtc<=DateTime.UtcNow)) j.State="Queued";
+            DateTime now=DateTime.Now;
+            foreach(var j in Data.Items.Where(x=>x.Busy && !x.Stop && x.State=="Downloading" && !Rule(x.Group).Open(now))){
+                j.WindowPaused=true;j.Interrupt();
+            }
+            int slots=Data.Parallel-Data.Items.Count(j=>j.Busy);
+            foreach(var j in Data.Items.AsEnumerable().Reverse().Where(x=>x.State=="Queued" && !x.Busy).OrderByDescending(x=>x.Priority)) {
+                if(slots<=0)break;
+                var rule=Rule(j.Group);
+                if(!rule.Open(now)||Data.Items.Count(x=>x.Busy && x.Group==j.Group)>=rule.Slots)continue;
+                if(Data.PerHost<Data.Parallel && Data.Items.Count(x=>x.Busy && String.Equals(new Uri(x.Url).Host,new Uri(j.Url).Host,StringComparison.OrdinalIgnoreCase))>=Data.PerHost)continue;
+                slots--;j.ActiveQueue=rule;j.WindowPaused=false;j.Stop=false;j.NextWrite=0;
+                Job target=j;
+                j.Busy=true; j.State="Downloading";
+                new Thread(()=>Run(target)){IsBackground=true}.Start();
+            }
+        }
+    }
+    public void Shutdown() {
+        lock(gate) {
+            closing=true;
+            foreach(var j in Data.Items.Where(x=>x.Busy)) j.Interrupt();
+            Save();
+        }
+    }
+    readonly object networkGate=new object();
+    int networkCount;
+    void Fetch(Job j,long start,long end,string validator,Action<HttpWebResponse> consume) {
+        lock(networkGate){
+            while(networkCount>=Math.Max(1,Data.MaxNetwork)){
+                j.Check();Monitor.Wait(networkGate,150);
+            }
+            networkCount++;
+        }
+        try{Request(j,start,end,validator,consume);}
+        finally{lock(networkGate){networkCount--;Monitor.PulseAll(networkGate);}}
+    }
+    void Request(Job j,long start,long end,string validator,Action<HttpWebResponse> consume) {
+        var r=(HttpWebRequest)WebRequest.Create(j.Url);
+        Proxy(r);
+        r.UserAgent=String.IsNullOrWhiteSpace(Data.Agent)?"Relay/8.0":Data.Agent;
+        r.Timeout=Data.TimeoutSeconds*1000;
+        r.ReadWriteTimeout=Data.ReadSeconds*1000;
+        r.Headers[HttpRequestHeader.AcceptEncoding]="identity";
+        r.MaximumAutomaticRedirections=8;
+        if(start>=0) r.AddRange(start,end);
+        if(!String.IsNullOrEmpty(validator)) r.Headers["If-Range"]=validator;
+        lock(j.Requests) { j.Check(); j.Requests.Add(r); }
+        try {
+            using(var res=(HttpWebResponse)r.GetResponse()) {
+                if(res.ResponseUri.Scheme!="https" && (res.ResponseUri.Scheme!="http" || Parse(j.Url).Scheme=="https"))
+                    throw new InvalidDataException("Unexpected redirect protocol.");
+                if(res.ContentEncoding!="" && !res.ContentEncoding.Equals("identity",StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Unexpected content encoding.");
+                consume(res);
+            }
+        } catch(WebException e) {
+            if(e.Response!=null) e.Response.Close();
+            throw;
+        } finally { lock(j.Requests) j.Requests.Remove(r); }
+    }
+    public Tuple<long,bool,string> Inspect(string text) {
+        if(text.IndexOfAny(new[]{'\r','\n'})>=0)throw new ArgumentException("Check one link at a time.");
+        var u=Parse(text);
+        if(u.Scheme=="ftp")throw new ArgumentException("Link checks require HTTP or HTTPS.");
+        Tuple<long,bool,string> info=null;
+        var job=new Job{Url=u.AbsoluteUri};
+        try{Fetch(job,0,0,null,r=>{
+            var range=Regex.Match(r.Headers["Content-Range"]??"", @"^bytes 0-0/(\d+)$");
+            long bytes=-1;
+            bool partial=(int)r.StatusCode==206 && range.Success && long.TryParse(range.Groups[1].Value,out bytes);
+            if(!partial && (int)r.StatusCode!=200)throw new InvalidDataException("Invalid metadata response.");
+            info=Tuple.Create(partial?bytes:r.ContentLength,partial && Identity(r)!=null,r.ResponseUri.Host);
+        });}catch(WebException ex){
+            if(!RangeRejected(ex))throw;
+            Fetch(job,-1,-1,null,r=>{
+                if((int)r.StatusCode!=200)throw new InvalidDataException("Invalid file response.");
+                info=Tuple.Create(r.ContentLength,false,r.ResponseUri.Host);
+            });
+        }
+        return info;
+    }
+    static bool RangeRejected(WebException error){
+        var response=error.Response as HttpWebResponse;
+        return response!=null && new[]{400,403,416}.Contains((int)response.StatusCode);
+    }
+    static string Identity(HttpWebResponse r) {
+        string tag=r.Headers["ETag"];
+        if(!String.IsNullOrEmpty(tag) && tag.StartsWith("\"") && tag.EndsWith("\"")) return tag;
+        DateTimeOffset date;
+        string modified=r.Headers["Last-Modified"];
+        if(DateTimeOffset.TryParse(modified,out date) && date<=DateTimeOffset.UtcNow.AddMinutes(-1)) return modified;
+        return null;
+    }
+    void Copy(Job j,Stream src,Stream dst,long count,bool progress,int part=0) {
+        byte[] buf=new byte[65536];
+        while(count!=0) {
+            j.Check();
+            int block=progress && (Data.LimitKB>0 || Data.LimitWindow || j.LimitKB>0 || (j.ActiveQueue!=null && j.ActiveQueue.LimitKB>0))?16384:buf.Length;
+            int n=src.Read(buf,0,count<0?block:(int)Math.Min(block,count));
+            if(n==0) {
+                if(count>0) throw new EndOfStreamException("Connection ended early.");
+                break;
+            }
+            if(progress){
+                if(count<0 && (dst.Position==0 || dst.Position/1048576!=(dst.Position+n)/1048576))Space(j,1048576);
+                for(int left=n;left>0;left-=16384){
+                    int step=Math.Min(left,16384);PerFile(j,step);Throttle(j,step);
+                }
+            }
+            dst.Write(buf,0,n);
+            if(progress){ Interlocked.Add(ref j.Done,n);j.Written[part]=dst.Position; }
+            if(count>0) count-=n;
+        }
+    }
+    void Retry(Job j,Action work) {
+        for(int i=0;;i++) {
+            j.Check();
+            try { work(); return; }
+            catch(Exception e) {
+                var web=e as WebException;
+                if(web!=null && web.Response is HttpWebResponse){
+                    int status=(int)((HttpWebResponse)web.Response).StatusCode;
+                    if(status>=400 && status<500 && status!=408 && status!=429)throw;
+                }
+                if(i>=Data.Retries || !(e is WebException || e is IOException)) throw;
+                for(int k=0;k<Math.Min(300,5<<Math.Min(6,i));k++) { j.Check(); Thread.Sleep(100); }
+            }
+        }
+    }
+    void Segment(Job j,int i) {
+        long last=j.Boundary(i+1)-1;
+        Retry(j,()=>{
+            long first=j.Boundary(i)+j.Existing(i);
+            if(first>last) return;
+            Fetch(j,first,last,j.Validator,r=>{
+                string expected="bytes "+first+"-"+last+"/"+j.Total;
+                if((int)r.StatusCode!=206 || r.Headers["Content-Range"]!=expected ||
+                   Identity(r)!=j.Validator || r.ResponseUri.AbsoluteUri!=j.Source ||
+                   (r.ContentLength>=0 && r.ContentLength!=last-first+1))
+                    throw new InvalidDataException("The server changed the file or returned an invalid range. Retry to recheck.");
+                using(var output=new FileStream(j.Piece(i),FileMode.Append,FileAccess.Write,FileShare.Read))
+                    Copy(j,r.GetResponseStream(),output,last-first+1,true,i);
+            });
+        });
+    }
+    // Preserve the on-disk boundaries of older jobs. For new jobs make extra
+    // ranges so a fast worker can claim more of the file as it finishes.
+    internal static int PieceCount(long bytes,int connections,bool adaptive) {
+        int max=Math.Max(1,Math.Min(32,connections));
+        int lanes=(int)Math.Min(max,Math.Max(1,bytes/524288));
+        if(!adaptive || lanes==1 || bytes<4194304) return lanes;
+        long target=Math.Max(1,bytes/1048576);
+        return (int)Math.Max(lanes,Math.Min(Math.Min(Job.MaxPieces,lanes*8),target));
+    }
+    void DownloadRanges(Job j) {
+        int cursor=-1;
+        Exception failure=null;
+        var threads=new List<Thread>();
+        int count=Math.Min(j.Parts,Math.Max(1,Math.Min(32,Data.Connections)));
+        for(int n=0;n<count;n++) {
+            var t=new Thread(()=>{
+                Interlocked.Increment(ref j.Workers);
+                try {
+                    while(!j.Stop && Interlocked.CompareExchange(ref failure,null,null)==null) {
+                        int index=Interlocked.Increment(ref cursor);
+                        if(index>=j.Parts)break;
+                        Segment(j,index);
+                    }
+                } catch(Exception ex) { Interlocked.CompareExchange(ref failure,ex,null); }
+                finally { Interlocked.Decrement(ref j.Workers); }
+            }){IsBackground=true};
+            t.Start(); threads.Add(t);
+        }
+        foreach(var t in threads)t.Join();
+        if(failure!=null)throw failure;
+    }
+    void Transfer(Job j) {
+        Directory.CreateDirectory(j.Folder);
+        if(Directory.Exists(j.Temp) && (File.GetAttributes(j.Temp)&FileAttributes.ReparsePoint)!=0)
+            throw new IOException("Unexpected temporary folder link.");
+        Space(j,0);
+        if(Parse(j.Url).Scheme=="ftp")Ftp(j);else Http(j);
+        Space(j,0);
+        Finish(j);
+    }
+    static DateTime Modified(HttpWebResponse response){
+        DateTimeOffset value;
+        if(DateTimeOffset.TryParseExact(response.Headers["Last-Modified"],"r",System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal,out value) && value.Year>=1602)return value.UtcDateTime;
+        return DateTime.MinValue;
+    }
+    void Http(Job j){
+        j.ServerUtc=DateTime.MinValue;
+        string token=null, source=null;
+        long length=-1;
+        try {
+            Retry(j,()=>Fetch(j,0,0,null,r=>{
+                var match=Regex.Match(r.Headers["Content-Range"]??"", @"^bytes 0-0/(\d+)$");
+                if((int)r.StatusCode==206 && match.Success && long.TryParse(match.Groups[1].Value,out length) && length>0) {
+                    j.ServerUtc=Modified(r);token=Identity(r); source=r.ResponseUri.AbsoluteUri;
+                }
+            }));
+        } catch(WebException e) {
+            if(!RangeRejected(e))throw;
+        }
+        j.Check();
+        bool reuse=token!=null && j.Validator==token && j.Source==source && j.Total==length && j.Parts>0 &&
+            Enumerable.Range(0,j.Parts).All(i=>j.Existing(i)<=j.Boundary(i+1)-j.Boundary(i));
+        if(!reuse) {
+            j.ClearPieces();
+            Array.Clear(j.Written,0,j.Written.Length);j.Done=0;
+            j.Parts=token==null?1:PieceCount(length,Data.Connections,Data.Adaptive);
+        }
+        Directory.CreateDirectory(j.Temp);
+        j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
+        Space(j,Math.Max(0,length-j.Done));
+        j.Total=length; j.Validator=token; j.Source=source;
+        Save();
+        if(token==null) {
+            Retry(j,()=>Fetch(j,-1,-1,null,r=>{
+                if((int)r.StatusCode!=200) throw new InvalidDataException("Expected a complete response.");
+                j.ServerUtc=Modified(r);j.Total=r.ContentLength; j.Done=0;Space(j,j.Total);
+                using(var output=File.Create(j.Piece(0))) Copy(j,r.GetResponseStream(),output,j.Total,true);
+                j.Total=j.Done;
+            }));
+        } else {
+            DownloadRanges(j);
+        }
+    }
+    public static bool ShouldScan(string name,string extensions){
+        return String.IsNullOrWhiteSpace(extensions)||new CategoryRule{Extensions=extensions}.Matches(name);
+    }
+    void Finish(Job j){
+        j.Check();
+        j.State="Assembling";
+        string staging=j.Piece(0);
+        if(j.Parts>1) {
+            staging=Path.Combine(j.Temp,"assembled.tmp");
+            Space(j,j.Total-(File.Exists(staging)?new FileInfo(staging).Length:0));
+            using(var output=File.Create(staging)) {
+                for(int i=0;i<j.Parts;i++)
+                    using(var input=File.OpenRead(j.Piece(i))) Copy(j,input,output,j.Boundary(i+1)-j.Boundary(i),false);
+            }
+        }
+        if(new FileInfo(staging).Length!=j.Total) throw new IOException("File length mismatch.");
+        if(!String.IsNullOrEmpty(j.Expected) && !String.Equals(Tools.Digest(staging),j.Expected,StringComparison.OrdinalIgnoreCase)){
+            j.Validator=null;
+            throw new InvalidDataException("SHA-256 mismatch. File withheld. Retry to download again.");
+        }
+        if(Data.Scan && ShouldScan(j.Name,Data.ScanTypes)){
+            j.State="Scanning";
+            Scan(j,staging);
+        }
+        if(Environment.OSVersion.Platform==PlatformID.Win32NT) {
+            using(var zone=new StreamWriter(new FileStream(Zone.Open(staging+":Zone.Identifier",0x40000000,0,IntPtr.Zero,2,0,IntPtr.Zero),FileAccess.Write)))
+                zone.Write("[ZoneTransfer]\r\nZoneId=3\r\n");
+        }
+        lock(gate) {
+            j.Check();
+            j.Name=Unique(j,j.Name);
+            if(Data.ServerDate && j.ServerUtc!=DateTime.MinValue)File.SetLastWriteTimeUtc(staging,j.ServerUtc);
+            File.Move(staging,j.Output);
+            j.CompletedUtc=DateTime.UtcNow;
+            j.State="Completed";
+        }
+        try { j.ClearPieces(); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    void Run(Job j) {
+        try { Transfer(j); }
+        catch(Exception ex) {
+            j.Error=j.Stop?null:ex.Message;
+            j.State=j.Stop?(j.WindowPaused || closing && Data.ResumeOnOpen?"Queued":"Paused"):"Failed";
+            try { j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Existing(i)); }
+            catch(IOException) { j.Done=0; } catch(UnauthorizedAccessException) { j.Done=0; }
+        } finally {
+            lock(gate) {
+                j.Speed=0;
+                try { Save(); } catch(Exception ex) { j.Error="Queue save failed. "+ex.Message; }
+                j.Busy=false;
+            }
+        }
+    }
+}
+internal static class Zone {
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",EntryPoint="CreateFileW",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true)]
+    public static extern Microsoft.Win32.SafeHandles.SafeFileHandle Open(string path,uint access,uint share,IntPtr security,uint creation,uint flags,IntPtr template);
+}
+}

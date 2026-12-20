@@ -1,0 +1,94 @@
+const checkbox=document.getElementById("auto");
+chrome.storage.local.get(["auto","last"]).then(state=>{
+  checkbox.checked=!!state.auto;
+  document.getElementById("last").textContent=state.last||"Automatic capture is off by default.";
+});
+checkbox.onchange=()=>chrome.storage.local.set({auto:checkbox.checked});
+chrome.action.setBadgeText({text:""});
+const $=id=>document.getElementById(id);
+let files=[],selected=new Set(),sending=false;
+const groups=["documents","archives","media","images"];
+chrome.storage.local.get(["groups","minKB","ignored"]).then(prefs=>{
+  for(const name of groups)$(name).checked=prefs.groups?.[name]!==false;
+  $('minKB').value=prefs.minKB||0;
+  $('ignored').value=prefs.ignored||'';
+});
+$('saveRules').onclick=async()=>{
+  const minKB=Number($('minKB').value);
+  if(!Number.isSafeInteger(minKB)||minKB<0||minKB>100000000){
+    $('feedback').textContent='Enter a minimum from 0 to 100000000 KB.';return;
+  }
+  const domains=$('ignored').value.toLowerCase().split(/[\s,]+/).filter(Boolean).map(x=>x.replace(/\.$/,''));
+  if(domains.some(x=>x.length>253||x.split('.').some(part=>!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part)))){
+    $('feedback').textContent='Enter domain names without paths or URL prefixes.';return;
+  }
+  try{
+    await chrome.storage.local.set({minKB,ignored:[...new Set(domains)].join(', '),groups:Object.fromEntries(groups.map(x=>[x,$(x).checked]))});
+    $('feedback').textContent='Saved. Rules apply to automatic capture only.';
+  }catch{$('feedback').textContent='Could not save preferences.';}
+};
+function scanPage(){
+  const urls=new Set();
+  for(const el of document.querySelectorAll('a[href],img[src],video,audio,source[src]')){
+    if(urls.size>=300)break;
+    try{
+      const link=new URL(el.href||el.currentSrc||el.src);
+      if(!['http:','https:'].includes(link.protocol)||link.username||link.password||link.href.length>8192)continue;
+      if(el.tagName==='A' && !el.hasAttribute("download") && !/\.(?:jpe?g|webp|png|gif|svg|avif|bmp|mp[34]|mkv|mpg|mov|webm|wav|ogg|flac|m4a|zip|tar|gz|7z|rar|iso|txt|csv|xlsx?|docx?|pptx?|pdf|epub)$/i.test(link.pathname))continue;
+      link.hash='';urls.add(link.href);
+    }catch{}
+  }
+  return [...urls];
+}
+function visible(){
+  return files.filter(f=>($('type').value==='All files'||f.kind===$('type').value) && f.name.toLowerCase().includes($('query').value.toLowerCase()));
+}
+function count(){
+  $('send').textContent='Send '+selected.size+' to Relay';
+  $('send').disabled=sending||selected.size===0;
+}
+function render(){
+  $('list').replaceChildren();
+  for(const f of visible()){
+    const label=document.createElement('label'),input=document.createElement('input'),title=document.createElement('span');
+    title.textContent=f.name;label.title=f.url;
+    input.type='checkbox';input.checked=selected.has(f);
+    input.onchange=()=>{if(input.checked)selected.add(f);else selected.delete(f);count();};
+    label.append(input,title);$('list').append(label);
+  }
+  count();
+}
+$('scan').onclick=async()=>{
+  try{
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    const [out]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:scanPage});
+    files=out.result.map(url=>{
+      const u=new URL(url),name=u.pathname.split('/').pop()||u.hostname;
+      const kind=/\.(mp[34]|mkv|mpg|mov|webm|wav|ogg|flac|m4a)$/i.test(name)?'Media':
+        /\.(jpe?g|png|webp|gif|svg|bmp|avif)$/i.test(name)?'Images':
+        /\.(pdf|txt|csv|docx?|xlsx?|pptx?|epub)$/i.test(name)?'Documents':'Other';
+      return {url,name,kind};
+    });
+    selected.clear();$('panel').hidden=false;$('last').textContent=files.length+' direct links found. Keep this panel open while sending.';render();
+  }catch{$('last').textContent='Open a regular web page to find direct links.';}
+};
+$('type').onchange=render;$('query').oninput=render;
+$('all').onclick=()=>{visible().forEach(f=>selected.add(f));render();};
+$('none').onclick=()=>{selected.clear();render();};
+$('send').onclick=async()=>{
+  if(sending||!selected.size)return;
+  sending=true;
+  const busy=flag=>{for(const key of ['scan','all','none','type','query'])$(key).disabled=flag;$('list').inert=flag;};
+  busy(true);
+  const queue=[...selected];$('send').disabled=true;
+  try{
+    for(const [i,file] of queue.entries()){
+      $('last').textContent='Sending '+(i+1)+' of '+queue.length;
+      const response=await chrome.runtime.sendNativeMessage('com.relaydownloads.desktop',{url:file.url});
+      if(!response?.ok)throw Error();
+      selected.delete(file);
+    }
+    $('last').textContent='Sent to Relay.';
+  }catch{$('last').textContent='Could not send. Check Relay browser settings.';}
+  sending=false;busy(false);render();
+};

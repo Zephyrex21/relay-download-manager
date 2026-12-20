@@ -1,0 +1,37 @@
+# Windows builds and release packages
+*.exe
+*.dll
+*.pdb
+*.msi
+*.zip
+*.tar.gz
+**/bin/
+**/obj/
+/dist/
+/website/downloads/
+/app/v*-backup/
+
+# Generated UI test captures (the embedded guide and website assets are tracked)
+/app/*.png
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editors and local configuration
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.local
+.env
+.env.*
+!.env.example
+node_modules/
+
+# OS and temporary data
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.tmp
+*.log

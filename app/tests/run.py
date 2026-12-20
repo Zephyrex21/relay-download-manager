@@ -1,0 +1,78 @@
+import http.server, tempfile, pathlib, threading, subprocess, time, re, os, sys
+root=pathlib.Path(__file__).resolve().parents[1]
+payload=bytes(range(251))*13000
+big=payload*4
+seen=[]
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self,*args): pass
+    def do_GET(self):
+        changed=self.path=='/changed' and (folder/'switch').exists()
+        if self.path=='/404':
+            self.send_error(404);return
+        if self.path=='/redirect':
+            self.send_response(302);self.send_header('Location','/final-location');self.end_headers();return
+        data=payload[::-1] if changed else payload
+        if self.path=='/empty': data=b''
+        if self.path.startswith('/bench'): data=big
+        if self.path=='/large': data=big+big
+        r=self.headers.get("Range")
+        if self.path=='/refuse-range' and r:
+            self.send_error(416);return
+        start,end=0,len(data)-1
+        partial=r and self.path not in ('/plain','/unknown') and len(data)>0
+        if partial:
+            start,end=map(int,re.fullmatch(r'bytes=(\d+)-(\d+)',r).groups())
+            seen.append((self.path,start,end))
+            self.send_response(206)
+            offset=start+int(self.path=='/bad' and end>0)
+            self.send_header("Content-Range",f"bytes {offset}-{end}/{len(data)}")
+        else: self.send_response(200)
+        self.send_header('Last-Modified','Sun, 06 Nov 1994 08:49:37 GMT')
+        self.send_header('ETag','"new"' if changed else '"test"')
+        if self.path!='/unknown': self.send_header('Content-Length',str(end-start+1))
+        self.end_headers()
+        try:
+            for i in range(start,end+1,16384):
+                self.wfile.write(data[i:min(i+16384,end+1)])
+                if self.path.startswith('/slow') or self.path=='/changed': time.sleep(.014)
+                if self.path.startswith('/bench') and start==0 and end>0: time.sleep(.009)
+                if self.path=='/drop' and start==0 and i>80000: return
+        except OSError: pass
+with tempfile.TemporaryDirectory() as tmp:
+    folder=pathlib.Path(tmp)
+    (folder/'fixture').write_bytes(payload)
+    (folder/'big').write_bytes(big)
+    server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    url='http://127.0.0.1:'+str(server.server_port)
+    csc=pathlib.Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    exe=folder/'check.exe'
+    bridge=[root/'Features.cs','/r:System.Web.Extensions.dll',root/'BrowserBridge.cs']+['/resource:'+str(x)+',Browser.'+x.name for x in (root/'Browser').iterdir() if x.is_file()]
+    if '--visual' not in sys.argv: subprocess.run([csc,'/nologo','/out:'+str(exe),*bridge,root/'Engine.cs',root/'tests/Check.cs'],check=True)
+    import ftp_fixture
+    ftp=ftp_fixture.start(payload)
+    if '--visual' not in sys.argv: subprocess.run([exe,tmp,url,'ftp://127.0.0.1:'+str(ftp.server_address[1])+'/sample.dat'],check=True,timeout=120)
+    ftp.shutdown()
+    if '--visual' not in sys.argv: assert any(p=='/slow' and a>0 and a not in [len(payload)*n//4 for n in range(4)] for p,a,b in seen)
+    if '--visual' not in sys.argv:
+        print('PASS resumed from non-boundary offset')
+        assert (folder/'Other'/'large:Zone.Identifier').read_text().strip().endswith('ZoneId=3')
+        print('PASS internet zone marker')
+    if '--ui' in sys.argv:
+        app=folder/'desktop-check.exe'
+        extra=['/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',root/'Home.cs',root/'Monitor.cs',root/'Surface.cs',root/'Glyphs.cs',root/'Settings.cs',root/'Workspace.cs',root/'Personalize.cs',root/'Panels.cs',root/'Guide.cs']
+        extra+=['/resource:'+str(x)+',Guide.'+x.name for x in (root/'Guide').glob('*.png')]
+        refs=['/r:'+str(csc.parent/'WPF'/(name+'.dll')) for name in ('PresentationCore','PresentationFramework','WindowsBase')]
+        subprocess.run([csc,'/nologo','/optimize+','/platform:x64','/codepage:65001','/define:TEST_UI','/out:'+str(app),'/r:System.Xaml.dll','/r:System.Windows.Forms.dll',*extra,*refs,*bridge,root/'Engine.cs',root/'Desktop.cs',root/'Workbench.cs','/r:System.Drawing.dll'],check=True)
+        if '--guide' in sys.argv:
+            os.environ['RELAY_GUIDE_SCALE']=sys.argv[sys.argv.index('--guide')+1]
+        subprocess.run([app,'--self-test',tmp,url],check=True,timeout=180)
+        if '--guide' in sys.argv:
+            (root/'Guide').mkdir(exist_ok=True)
+            for shot in (folder/'Guide').glob('*.png'): (root/'Guide'/shot.name).write_bytes(shot.read_bytes())
+        for name in ('empty.png','completed.png','active.png','dark.png','settings0.png','settings1.png','settings2.png','cards.png','narrow.png','details.png','Relay.ico'):
+            (root/name).write_bytes((folder/name).read_bytes())
+        for shot in folder.glob('settings*.png'): (root/shot.name).write_bytes(shot.read_bytes())
+        if (folder/'help.png').exists(): (root/'help.png').write_bytes((folder/'help.png').read_bytes())
+        print('PASS UI submit, pause, filter, resume, completed bytes, search and close')
+    server.shutdown()

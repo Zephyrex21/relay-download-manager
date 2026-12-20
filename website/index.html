@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay — Download Manager for Windows</title>
+<meta name="description" content="Download Relay 8.0 for Windows. Schedule batches, resume supported transfers and track the progress of every file in one desktop app.">
+<meta name="theme-color" content="#d6edff">
+<meta property="og:title" content="Relay — Downloads, elevated.">
+<meta property="og:description" content="Explore the Relay download manager for Windows and get the latest build.">
+<meta property="og:image" content="assets/active.png">
+<link rel="icon" href="assets/relay.svg" type="image/svg+xml">
+<link rel="preload" href="assets/InterVariable-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/summit.jpg" as="image">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="motion.css">
+<script src="site.js" defer></script>
+</head>
+<body id="top">
+<svg class="sprites" aria-hidden="true" width="0" height="0"><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.7 14.3A9 9 0 0 1 9.7 3.3 9 9 0 1 0 20.7 14.3Z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5 19 19M5 19 19 5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="m10 3 1.65 5.35A4 4 0 0 0 14.5 11L20 12.5l-5.5 1.55a4 4 0 0 0-2.85 2.7L10 22l-1.65-5.25a4 4 0 0 0-2.85-2.7L1 12.5 5.5 11a4 4 0 0 0 2.85-2.65ZM19 2v6m-3-3h6"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM10 8.5l5.5 3.5-5.5 3.5Z"/></symbol>
+<symbol id="i-speed" viewBox="0 0 24 24"><path d="M3 18A10 10 0 1 1 21 18M12 14l5-6M5 10l1.5.5M12 5v1.5M18 14h1"/></symbol>
+<symbol id="i-stack" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+<symbol id="i-time" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 7V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM2 10h20"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM4 16a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20v-6m5 6V8m6 12V4m5 16V10"/></symbol><symbol id="i-windows" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></symbol></svg>
+<a class="skip" href="#main">Skip to content</a>
+<div class="landscape" aria-hidden="true"></div>
+<div class="sky-motion" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="read-line" aria-hidden="true"></div>
+<header>
+<a href="#top" class="brand" aria-label="Relay home"><img src="assets/relay.svg" width="38" height="38" alt="">Relay</a>
+<nav aria-label="Main" id="nav">
+<a href="#features">Features</a>
+<a href="#preview">Screenshots</a>
+<a href="#demo">Live demo</a>
+<button data-open="release">What’s new</button>
+<a href="#faq">FAQ</a>
+</nav>
+<div class="header-actions">
+<button class="theme round" aria-label="Switch to dark theme"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-moon"/></svg></button>
+<button class="btn black" data-open="downloads"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Download</button>
+<button class="round mobile" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-menu"/></svg></button>
+</div>
+</header>
+<main id="main">
+<section class="intro" aria-labelledby="headline">
+<button class="update" data-open="release"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-spark"/></svg>Relay 8.0 is here</button>
+<h1 id="headline"><span>Downloads,</span> <em>elevated.</em></h1>
+<p>A fast, lightweight download manager for Windows.<br> Pause, resume, and schedule every file in one place.</p>
+<div class="actions"><button class="btn primary" data-open="downloads"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-windows"/></svg>Download for Windows</button><button class="btn glass" data-tour><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-play"/></svg>Take a tour</button></div>
+<div class="meta">Windows x64 <b>·</b> 13.31 MB <b>·</b> Version 8.0</div>
+</section>
+<section id="preview" aria-label="Relay screenshots">
+<div class="product-stage">
+<button id="frame" aria-label="Enlarge the dashboard screenshot"><picture><source media="(max-width: 650px)" srcset="assets/narrow.png"><img src="assets/active.png" alt="Relay dashboard with four sample transfers, speed chart and file map" width="1480" height="881" fetchpriority="high"></picture><span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></button>
+<div class="float-card float-speed" aria-hidden="true">
+    <div class="float-label"><svg class="ic" viewBox="0 0 24 24"><use href="#i-speed"/></svg> Parallel connections</div>
+    <div class="float-big">Up to 32</div>
+    <div class="mini-segments"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<div class="float-card float-file" aria-hidden="true">
+    <span class="float-icon"><svg class="ic" viewBox="0 0 24 24"><use href="#i-check"/></svg></span>
+    <div><strong>Resume supported</strong><small>Continue interrupted files</small></div>
+</div>
+</div>
+<div class="views" role="group" aria-label="Choose a screenshot"><button data-view="active" aria-pressed="true"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-list"/></svg>Dashboard</button><button data-view="cards" aria-pressed="false"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-grid"/></svg>Cards</button><button data-view="dark" aria-pressed="false"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-moon"/></svg>Dark mode</button><button data-view="settings15" aria-pressed="false"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-chart"/></svg>Statistics</button></div>
+</section>
+<section class="demo-section" id="demo" aria-labelledby="demo-title">
+    <div class="demo-copy" data-reveal>
+        <div class="eyebrow">Interactive demo</div>
+        <h2 id="demo-title">See the speed.<br>Feel the control.</h2>
+        <p>Explore how Relay downloads a file in separate ranges. Adjust the connections, pause the transfer and resume right where you stopped.</p>
+        <div class="demo-disclaimer">A simulated transfer. Real performance depends on your network and the server.</div>
+    </div>
+    <div class="transfer-console" data-reveal>
+        <div class="console-top"><span><img src="assets/relay.svg" width="27" height="27" alt="">Transfer monitor</span><span class="console-signal"><i></i><span id="sim-status">Ready</span></span></div>
+        <div class="console-file"><div class="console-file-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stack"/></svg></div><div><strong>Creative pack.zip</strong><small>128 MB · Example file</small></div><div id="sim-percent" class="console-pct">0%</div></div>
+        <div id="sim-track" class="sim-track" role="progressbar" aria-label="Simulated download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+        <div class="console-metrics">
+            <div><small>Transfer speed</small><strong id="sim-rate">0.0 <sub>MB/s</sub></strong></div>
+            <div><small>Downloaded</small><strong id="sim-volume">0 <sub>MB</sub></strong></div>
+            <div><small>Time left</small><strong id="sim-time">—</strong></div>
+        </div>
+        <div class="sim-chart"><canvas id="sim-canvas" aria-hidden="true" width="680" height="112"></canvas><span aria-hidden="true">Throughput</span></div>
+        <div class="range-label"><span>File map</span><span id="sim-count">8 ranges</span></div>
+        <div id="sim-ranges" class="sim-ranges" aria-hidden="true"></div>
+        <div class="sim-controls">
+            <fieldset><legend>Connections</legend><div class="connections">
+                <button type="button" data-count="1" aria-pressed="false">1</button><button type="button" data-count="4" aria-pressed="false">4</button><button type="button" data-count="8" aria-pressed="true">8</button><button type="button" data-count="16" aria-pressed="false">16</button><button type="button" data-count="32" aria-pressed="false">32</button>
+            </div></fieldset>
+            <div class="sim-actions"><button class="console-reset" id="sim-reset" aria-label="Restart simulated transfer">Restart</button><button id="sim-toggle" type="button">Start</button></div>
+        </div>
+    </div>
+</section>
+<section class="section" id="features" data-reveal>
+<div class="eyebrow">Features</div>
+<h2>Control every transfer.</h2>
+<div class="split"><div class="steps"><div class="step"><h3><button data-feature="details" aria-expanded="true" aria-controls="text-details"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-speed"/></svg>Multi-connection downloads<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></button></h3><p id="text-details" >Relay can split a file into up to 32 parts when the server supports ranges. Open the file map to see each part fill in.</p></div><div class="step"><h3><button data-feature="queues" aria-expanded="false" aria-controls="text-queues"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-time"/></svg>Scheduled queues<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></button></h3><p id="text-queues" hidden>Reserve the night for large files. Set a weekly window, choose how many files can run together and cap the queue’s speed.</p></div><div class="step"><h3><button data-feature="batch" aria-expanded="false" aria-controls="text-batch"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-stack"/></svg>Batch downloads<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></button></h3><p id="text-batch" hidden>Turn a numbered link into up to 500 downloads. Preview the first and last filenames, then review the full list before it starts.</p></div><div class="step"><h3><button data-feature="archive" aria-expanded="false" aria-controls="text-archive"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg>Searchable archive<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></button></h3><p id="text-archive" hidden>Move finished downloads out of your way. Find them later by filename, website or note, and restore a record without downloading the file again.</p></div></div>
+<button class="showcase" aria-label="Enlarge transfer details"><img src="assets/details.png" alt="Transfer details in Relay" loading="lazy"><span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-expand"/></svg></span></button></div>
+</section>
+<section class="section faq" id="faq" data-reveal>
+<div><div class="eyebrow">FAQ</div><h2>Good to know.</h2><button class="text-action" data-open="downloads">Download options</button></div>
+<div><details><summary>What do I need to run Relay?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Relay 8.0 runs on 64-bit Windows with .NET Framework 4.8. The installer sets up Relay for your user account. A standalone build is also available.</p></details><details><summary>Can I resume an interrupted download?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Yes, when the server supports byte ranges and Relay can verify the file hasn’t changed. Use Check link in New download to inspect support. Single-stream files may need to start over.</p></details><details><summary>Which links can I download?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Paste direct HTTP, HTTPS or anonymous FTP links. A link that opens a webpage or requires a signed-in session may not work. Use HTTPS whenever it’s available.</p></details><details><summary>Do I need a browser extension?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>No. Paste a link into Relay with Ctrl+N or drag in a list of links. Optional browser integration is available in Settings.</p></details><details><summary>How do I update without losing my queue?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Quit Relay, including its tray icon, and keep your library and download folders in place. Run the installer and choose Update. Setup recognizes the original releases from 1.0 through 7.0.</p></details><details><summary>How can I verify my download?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>The current builds are unsigned. Open Download options, expand the SHA-256 checksum for your build, then compare it with the output of the command shown there. A matching hash confirms that your file matches this release.</p></details></div>
+</section>
+<section class="final"><img src="assets/relay.svg" width="66" height="66" alt=""><h2>Get Relay for Windows.</h2><button class="btn primary" data-open="downloads"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-windows"/></svg>Download for Windows</button></section>
+</main>
+<footer><a href="#top" class="brand" aria-label="Relay home"><img src="assets/relay.svg" width="38" height="38" alt="">Relay</a><span>Created by <a href="https://github.com/Zephyrex21" target="_blank" rel="noopener noreferrer">@Zephyrex21</a></span><button data-open="release">Release notes</button><button data-open="downloads">Downloads</button></footer>
+<dialog id="downloads" aria-labelledby="dl-title">
+<button class="round close" aria-label="Close" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button><img src="assets/relay.svg" width="48" height="48" alt=""><h2 id="dl-title">Download Relay</h2>
+<p>Version 8.0 · Windows x64 · .NET Framework 4.8</p>
+<article class="build"><div><h3>Installer</h3><span>Relay-Setup.exe · 13.31 MB</span></div><a download class="btn primary" href="downloads/Relay-Setup.exe"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg> Get installer</a><details><summary>SHA-256 checksum <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><div class="hash"><code>D5856490C5E86010F059EAE9DD6B9D022B2069770F728B3B757C84032D4B23E3</code><button aria-label="Copy Installer checksum" class="round copy"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-copy"/></svg></button></div><p>Compare this value with the result of running the following command in PowerShell from your download folder.</p><code>Get-FileHash .\Relay-Setup.exe -Algorithm SHA256</code></details></article>
+<article class="build"><div><h3>Standalone</h3><span>Relay.exe · 13.24 MB</span></div><a download class="btn alt" href="downloads/Relay.exe"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg> Get standalone</a><details><summary>SHA-256 checksum <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><div class="hash"><code>88EA82A30A4AD62594B3418194093487992E474A46EEC141C68C00B76DC853B2</code><button aria-label="Copy Standalone checksum" class="round copy"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-copy"/></svg></button></div><p>Compare this value with the result of running the following command in PowerShell from your download folder.</p><code>Get-FileHash .\Relay.exe -Algorithm SHA256</code></details></article>
+<div class="notice"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-shield"/></svg><span>These builds are unsigned. Verify the checksum before running. If updating, quit Relay first and choose Update in setup.</span></div>
+<div class="status" role="status"></div></dialog>
+<dialog id="release" aria-labelledby="release-title"><button class="round close" aria-label="Close" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button><div class="eyebrow">Release notes</div><h2 id="release-title">What’s new in Relay 8.0</h2>
+<article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-book"/></svg><div><h3>Illustrated offline guide</h3><p>Press F1 to search 33 topics and zoom in on each example.</p></div></article><article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-time"/></svg><div><h3>Weekly presets</h3><p>Choose weekdays, weekends or every day when scheduling a queue.</p></div></article><article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-stack"/></svg><div><h3>Batch previews</h3><p>Check the count and both ends of a numbered series before adding it.</p></div></article><article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg><div><h3>Archive search</h3><p>Filter completed records by name, site or note.</p></div></article><article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-grid"/></svg><div><h3>A more consistent interface</h3><p>Themed menus and action bars now carry through the app. Copy a finished file’s path from its menu.</p></div></article><button class="btn primary" data-open="downloads"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-windows"/></svg>Download for Windows</button></dialog>
+<dialog id="viewer" aria-labelledby="view-title"><button class="round close" aria-label="Close" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button><h2 id="view-title"></h2>
+<div class="slide"><img alt=""></div>
+<div class="tour-bar"><button class="btn alt" id="prev">Previous</button><div aria-live="polite" id="position"></div><button class="btn primary" id="next">Next</button></div>
+<p class="description"></p></dialog>
+<noscript>Enable JavaScript for interactive previews. <a download href="downloads/Relay-Setup.exe">Download unsigned Relay 8.0 installer for Windows x64</a></noscript>
+</body></html>

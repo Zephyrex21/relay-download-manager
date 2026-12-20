@@ -1,0 +1,36 @@
+name: Publish Windows release
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and check
+        shell: pwsh
+        run: |
+          ./app/build.ps1
+          python app/tests/regression.py
+          if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
+      - name: Generate checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem app/Relay*.exe | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)"
+          } | Set-Content SHA256SUMS.txt -Encoding ascii
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: pwsh
+        run: |
+          gh release create $env:RELEASE_TAG app/Relay.exe app/Relay-Setup.exe SHA256SUMS.txt --verify-tag --generate-notes

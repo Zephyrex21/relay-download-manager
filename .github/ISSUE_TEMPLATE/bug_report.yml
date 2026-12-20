@@ -1,0 +1,23 @@
+name: Bug report
+description: Report an issue in Relay
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Relay and Windows versions
+      placeholder: Relay 8.0, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Do not include private URLs or account data.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
