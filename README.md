@@ -8,7 +8,7 @@
   · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/latest"><strong>Download Relay</strong></a>
 </p>
 <p align="center">
-  <img alt="Platform: Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-1473EF">
+  <img alt="Platform: Windows x64 and x86" src="https://img.shields.io/badge/platform-Windows%20x64%20%2B%20x86-1473EF">
   <img alt="Version 8.0" src="https://img.shields.io/badge/version-8.0-1473EF">
   <img alt="Runtime: .NET Framework 4.8" src="https://img.shields.io/badge/runtime-.NET%20Framework%204.8-512BD4">
   <a href="https://github.com/Zephyrex21/relay-download-manager/actions"><img alt="Build checks" src="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/ci.yml/badge.svg"></a>
@@ -36,19 +36,24 @@ Relay is a native Windows download manager with parallel connections, a flexible
 
 ## Download
 
-Visit [Releases](https://github.com/Zephyrex21/relay-download-manager/releases) for published builds, or build locally using the instructions below. Relay requires 64-bit Windows and .NET Framework 4.8. Current builds are unsigned.
+Relay requires .NET Framework 4.8. Current builds are unsigned. Verify your download and back up your library before updating. Quit Relay before running setup.
 
-**8.1.0 Beta 1 · Download recovery**
+**8.2.0 Beta 1 · Browser handoff**
 
-Keep saved parts while checking a new link, see the extra disk space needed, and recover compatible downloads with a saved checksum. This unsigned preview uses your existing library. Back it up and quit Relay before updating.
+Review links before sending them, check the desktop connection and return eligible captures to your browser. Includes download recovery from 8.1. Reload the updated extension after exporting it from Browser integration.
 
-[Beta release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.1.0-beta.1) · [Installer](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.1.0-beta.1/Relay-Setup.exe) · [Standalone](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.1.0-beta.1/Relay.exe) · [Checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.1.0-beta.1/SHA256SUMS.txt) · [Test report](docs/8.1.0-beta.1.md)
+| Windows | Installer | Standalone |
+| --- | --- | --- |
+| 32-bit | [Relay 8.2.0-beta.1 x86](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/Relay-8.2.0-beta.1-x86-Setup.exe) | [Relay 8.2.0-beta.1 x86](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/Relay-8.2.0-beta.1-x86-Standalone.exe) |
+| 64-bit | [Relay 8.2.0-beta.1 x64](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/Relay-8.2.0-beta.1-x64-Setup.exe) | [Relay 8.2.0-beta.1 x64](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/Relay-8.2.0-beta.1-x64-Standalone.exe) |
 
-**Stable · 8.0.0**
+[Beta release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.2.0-beta.1) · [Checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/SHA256SUMS.txt) · [Test report](docs/8.2.0-beta.1.md)
 
-- [Windows installer](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/Relay-Setup.exe)
-- [Standalone executable](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/Relay.exe)
-- [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/SHA256SUMS.txt)
+**Stable · 8.0.0 for 64-bit Windows**
+
+- [Windows installer](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/Relay-8.0.0-x64-Setup.exe)
+- [Standalone executable](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/Relay-8.0.0-x64-Standalone.exe)
+- [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/SHA256SUMS.txt) use the original names `Relay-Setup.exe` and `Relay.exe`. The versioned copies have identical bytes.
 
 ## Build from source
 
@@ -58,11 +63,11 @@ On Windows, open PowerShell at the repository root and run
 ./app/build.ps1
 ```
 
-The build uses the x64 .NET Framework C# compiler and WPF libraries included with Windows. It produces `app/Relay.exe` (standalone) and `app/Relay-Setup.exe` (per-user installer).
+The build uses the x64 .NET Framework C# compiler and WPF libraries included with Windows. Build on 64-bit Windows. Find both architectures and their checksums in `app/bin/releases/<version>/`. Run `python app/tests/packages.py` to verify them.
 
 ## Website
 
-The website includes a live transfer simulation, screenshots, release notes, FAQs and the download panel. Prepare it with the actual local build and checksums:
+The website includes a live transfer simulation, screenshots, release notes, FAQs and the download panel. Prerelease previews retain the published download links. Run the following commands to preview the site locally.
 
 ```powershell
 ./app/build.ps1

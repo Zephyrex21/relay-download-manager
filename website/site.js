@@ -32,19 +32,27 @@ function show(dialog) {
     dialog.scrollTop = 0;
   }
 }
-function chooseChannel(channel) {
+function chooseArch(arch) {
+  all('[data-arch-build]').forEach(group => group.hidden = group.dataset.archBuild !== arch);
+  all('[data-arch]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.arch === arch)));
+  $('.status').textContent = '';
+}
+onClick('[data-arch]', el => chooseArch(el.dataset.arch));
+function chooseChannel(channel, arch = 'x64') {
+  chooseArch(arch);
   all('[data-build]').forEach(group => group.hidden = group.dataset.build !== channel);
   all('[data-channel]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.channel === channel)));
   $('.status').textContent = '';
 }
 onClick('[data-channel]', el => chooseChannel(el.dataset.channel));
 onClick('[data-open]', el => {
-  if (el.dataset.open === 'downloads') chooseChannel(el.dataset.version || 'stable');
+  if (el.dataset.open === 'downloads') chooseChannel(el.dataset.version || 'stable', el.dataset.platform);
+  if (el.dataset.platform) $('[data-arch][aria-pressed="true"]').focus();
   show(document.getElementById(el.dataset.open));
 });
 function openBeta() {
-  if (location.hash === '#beta') {
-    chooseChannel('beta');
+  if (['#beta', '#beta-x86', '#beta-x64'].includes(location.hash)) {
+    chooseChannel('beta', location.hash === '#beta-x86' ? 'x86' : 'x64');
     show($('#downloads'));
   }
 }
