@@ -38,18 +38,28 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
         cancellation.ThrowIfCancellationRequested();
         string target = Path.GetFullPath(job.Destination);
         if (Path.Exists(target)) throw new IOException("Destination exists.");
-        string staging = Path.Combine(Path.GetDirectoryName(target)!, ".relay-" + Guid.NewGuid().ToString("N"));
+        if (job.Resume && expected==null)
+            throw new ArgumentException("The recovery prototype requires a trusted hash.");
+        string staging = job.Resume ? target + ".partial"
+            : Path.Combine(Path.GetDirectoryName(target)!, ".relay-" + Guid.NewGuid().ToString("N"));
+        using var lease = job.Resume ? new FileStream(staging+".lock",FileMode.CreateNew,
+            FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose) : null;
+        var mode = job.Resume && File.Exists(staging+".json") ? FileMode.Open : FileMode.CreateNew;
+        if (job.Resume && mode==FileMode.Open && (!File.Exists(staging) ||
+            File.GetAttributes(staging).HasFlag(FileAttributes.ReparsePoint) ||
+            File.GetAttributes(staging+".json").HasFlag(FileAttributes.ReparsePoint)))
+            throw new InvalidDataException("Missing or linked recovery file.");
         bool owned = false;
         try
         {
             progress?.Report(new(TransferStage.Inspecting, 0, null));
             byte[] digest;
             long total;
-            await using (var output = new FileStream(staging, FileMode.CreateNew, FileAccess.ReadWrite,
+            await using (var output = new FileStream(staging, mode, FileAccess.ReadWrite,
                 FileShare.None, 65536, FileOptions.Asynchronous))
             {
                 owned = true;
-                total = job.Connections == 1
+                total = job.Connections == 1 && !job.Resume
                     ? await Single(job,output,progress,cancellation)
                     : await Ranged(job,output,progress,cancellation);
                 if (output.Length != total) throw new InvalidDataException("Incomplete staged file.");
@@ -63,12 +73,18 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             cancellation.ThrowIfCancellationRequested();
             File.Move(staging, target, false);
             owned = false;
+            if (job.Resume)
+            {
+                try { File.Delete(staging+".json"); }
+                catch (IOException) { /* published output takes precedence over stale metadata */ }
+                catch (UnauthorizedAccessException) { }
+            }
             progress?.Report(new(TransferStage.Completed, total, total));
             return new(total, Convert.ToHexString(digest));
         }
         finally
         {
-            if (owned) File.Delete(staging);
+            if (owned && (!job.Resume || mode==FileMode.CreateNew && !File.Exists(staging+".json"))) File.Delete(staging);
         }
     }
 

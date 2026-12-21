@@ -40,6 +40,9 @@ jobs:
           dotnet publish hyperion/Lab -c Release -o app/bin/lab --configfile hyperion/NuGet.Config
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python lab/transport.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
+      - name: Verify process interruption on disposable copies
+        shell: pwsh
+        run: python lab/recovery.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
       - name: Run regression checks
         run: python app/tests/regression.py
       - name: Check x86 regression cases

@@ -1,9 +1,9 @@
 using Relay.Core;
 
-if (args.Length != 5 || args[0] != "--loopback") return 2;
+if (args.Length != 5 || args[0] is not ("--loopback" or "--resume")) return 2;
 using var engine = new HttpTransfer();
 using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-var request = new TransferRequest(new Uri(args[1]),args[2],args[3],int.Parse(args[4]));
+var request = new TransferRequest(new Uri(args[1]),args[2],args[3],int.Parse(args[4]),args[0]=="--resume");
 var watch = new WatchProgress(cancel);
 try
 {
@@ -22,6 +22,12 @@ sealed class WatchProgress(CancellationTokenSource cancel) : IProgress<ProgressS
 {
     public void Report(ProgressSnapshot snapshot)
     {
+        if (snapshot.Stage==TransferStage.Checkpointed && Environment.GetEnvironmentVariable("RELAY_LAB_HOLD")=="1")
+        {
+            Console.WriteLine("checkpoint");
+            Console.Out.Flush();
+            Thread.Sleep(TimeSpan.FromSeconds(15));
+        }
         if (snapshot.Stage==TransferStage.Transferring && Environment.GetEnvironmentVariable("RELAY_LAB_CANCEL")=="1")
             cancel.Cancel();
     }

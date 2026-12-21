@@ -29,6 +29,9 @@ public sealed partial class HttpTransfer
         EntityTagHeaderValue tag;
         using (var response = await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token))
         {
+            if (job.Resume && (response.StatusCode != HttpStatusCode.PartialContent ||
+                response.Headers.ETag is not { IsWeak:false }))
+                throw new InvalidDataException("Resume requires verified range support.");
             if (response.StatusCode == HttpStatusCode.OK)
                 return await FullBody(job,file,response,progress,token);
             if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable ||
@@ -50,6 +53,8 @@ public sealed partial class HttpTransfer
                 await probe.ReadAsync(one,probeTimeout.Token)!=0)
                 throw new InvalidDataException("Malformed probe.");
         }
+        if (job.Resume)
+            return await RecoverRanges(job,file,tag,total,progress,token);
         // Length reservation is not a durable checkpoint or proof of free space.
         file.SetLength(total);
         long written = 0;

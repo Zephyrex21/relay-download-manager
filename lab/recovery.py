@@ -1,0 +1,61 @@
+"""Kill only a disposable lab child after its first flushed checkpoint."""
+import argparse, hashlib, json, os, subprocess, tempfile, time
+from pathlib import Path
+from fixture import serve
+
+parser=argparse.ArgumentParser()
+parser.add_argument('--host',required=True)
+parser.add_argument('--driver',required=True)
+args=parser.parse_args()
+
+with serve(4) as (base,digest,requests):
+    for case in ('restart','damaged','bad-json','wrong-id','bounds','truncated','conflict'):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            target=root/'out.bin'
+            data=root/'out.bin.partial'
+            journal=root/'out.bin.partial.json'
+            cmd=[args.host,args.driver,'--resume',base+'/range',target,digest,'1']
+            with subprocess.Popen(cmd,stdout=subprocess.PIPE,text=True,
+                                  env=dict(os.environ,RELAY_LAB_HOLD='1')) as proc:
+                try:
+                    assert proc.stdout.readline().strip()=='checkpoint'
+                    assert not target.exists()
+                    meta=json.loads(journal.read_bytes())
+                    assert meta['Generation']==1 and list(meta['Pieces'])==['0']
+                    assert base not in journal.read_text()
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                    proc.wait(timeout=10)
+            if case=='damaged':
+                with data.open('r+b') as f:
+                    f.write(b'broken')
+            if case=='bad-json':
+                journal.write_bytes(b'{')
+            if case=='wrong-id':
+                cmd[3]=base+'/slow'
+            if case=='bounds':
+                meta['Pieces']['10']='bad'
+                journal.write_text(json.dumps(meta))
+            if case=='truncated':
+                with data.open('r+b') as f:
+                    f.truncate(500)
+            if case=='conflict':
+                target.write_bytes(b'existing')
+            start=len(requests)
+            original=journal.read_bytes()
+            cmd[-1]='4'
+            result=subprocess.run(cmd,timeout=35,capture_output=True,text=True)
+            if case in ('restart','damaged'):
+                assert result.returncode==0, (case,result.stderr)
+                assert hashlib.sha256(target.read_bytes()).hexdigest()==digest
+                ranges=[r for _,r in requests[start:] if r!='bytes=0-0']
+                assert sorted(ranges)==sorted('bytes=%d-%d'%(i*1048576,(i+1)*1048576-1)
+                                               for i in range(int(case=='restart'),4))
+                assert set(root.iterdir())=={target}
+            else:
+                assert result.returncode==4, (case,result.stderr)
+                assert journal.read_bytes()==original and data.exists()
+                assert target.read_bytes()==b'existing' if case=='conflict' else not target.exists()
+            print('PASS',case)
