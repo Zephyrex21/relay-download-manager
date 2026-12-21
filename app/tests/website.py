@@ -4,7 +4,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 # The engineering branch may be ahead of the latest public preview.
-version = '9.0.0-dev.1'
+version = '9.0.0-dev.2'
 base = 'https://github.com/Zephyrex21/relay-download-manager/releases/download/'
 readme = (root/'README.md').read_text(encoding='utf8')
 

@@ -17,9 +17,9 @@
 
 ## Relay 9.0 Hyperion
 
-**Development · [9.0.0-dev.2](docs/9.0.0-dev.2.md)** adds opt-in Hyperion transfers to the Windows queue. Build the setup, open **New download**, paste one direct HTTPS URL and select **Use Hyperion for this download**. The selection applies to one job. Existing jobs keep their engine.
+**Experimental · [9.0.0-dev.2](docs/9.0.0-dev.2.md)** adds opt-in Hyperion transfers to the Windows queue. Build the setup, open **New download**, paste one direct HTTPS URL and select **Use Hyperion for this download**. The selection applies to one job. Existing jobs keep their engine.
 
-**Public preview · 9.0.0-dev.1.** The [Hyperion preview](docs/9.0.0-dev.1.md) installs alongside Relay 8.x with a separate library. Open **Settings → About Relay → Run sample** to transfer and verify an 8 MiB file on your PC. The preview uses Hyperion for this sample and the established engine for internet downloads. For daily use, choose **8.0.0 stable**.
+**Public preview · 9.0.0-dev.2.** The [Hyperion preview](docs/9.0.0-dev.2.md) installs alongside Relay 8.x with a separate library. Open **Settings → About Relay → Run sample** to transfer and verify an 8 MiB file on your PC. You can also enable Hyperion for a direct HTTPS download. For daily use, choose **8.0.0 stable**.
 
 | Stage | Progress |
 | --- | --- |
@@ -55,9 +55,9 @@ Relay is a native Windows download manager with parallel connections, a flexible
 
 Relay requires .NET Framework 4.8. Current builds are unsigned. Verify your download and back up your library before updating. Quit Relay before running setup.
 
-**9.0.0-dev.1 · Hyperion experimental**
+**9.0.0-dev.2 · Hyperion experimental**
 
-[64-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.1/Relay-9.0.0-dev.1-x64-Setup.exe) · [32-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.1/Relay-9.0.0-dev.1-x86-Setup.exe) · [Release notes and checksums](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.1)
+[64-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.2/Relay-9.0.0-dev.2-x64-Setup.exe) · [32-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.2/Relay-9.0.0-dev.2-x86-Setup.exe) · [Release notes and checksums](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.2)
 
 These setups include the local Hyperion test. Choose one architecture. The preview runs separately from 8.x.
 

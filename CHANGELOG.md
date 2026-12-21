@@ -1,6 +1,6 @@
 # Changes
 
-## 9.0.0-dev.2 · In development
+## 9.0.0-dev.2 · Hyperion experimental
 
 - [Try Hyperion](docs/9.0.0-dev.2.md) for a single direct HTTPS download. The choice follows the job through pauses and restarts. Other jobs keep their current engine.
 - Save verified blocks on supported servers, check them again on resume and recover a verified file if the desktop closes during handoff.
