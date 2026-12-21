@@ -10,7 +10,7 @@ def block(index):
     return hashlib.shake_256(b'relay-lab-v1/' + index.to_bytes(8, 'little')).digest(65536)
 
 @contextmanager
-def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None):
+def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response=None):
     payload = b''.join(block(i) for i in range(16 * mib))
     digest = hashlib.sha256(payload).hexdigest()
     requests = []
@@ -32,6 +32,8 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None):
             if timeline is not None:
                 timeline.append((path, interval, time.monotonic()))
             requests.append((path, interval))
+            if before_response is not None:
+                before_response(path,interval)
             time.sleep(latency_ms / 1000)
             if path in ('/retry429','/retry503'):
                 if sum(p==path for p,_ in requests)==1:

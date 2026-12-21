@@ -45,7 +45,7 @@ try
     return 0;
 }
 catch (OperationCanceledException) { return 5; }
-catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException)
+catch (Exception e) when (e is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException)
 {
     Console.Error.WriteLine(e.GetType().Name);
     return 4;

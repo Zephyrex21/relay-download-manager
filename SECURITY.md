@@ -19,3 +19,9 @@ Protect user-selected files, partial downloads, job metadata, credentials, brows
 | Future archive, CLI and media modules | Outside the core migration. | Require opt-in, path containment, least privilege, reviewed dependencies and no imported command execution. |
 
 Use synthetic loopback fixtures and temporary libraries. Report defects privately with sanitized reproductions. This model records review requirements, not a completed security audit.
+
+### Experimental recovery boundary
+
+The lab accepts only loopback requests and uses private test directories. A resume lease excludes other cooperating writers. Reopening requires the original map and staging file, a matching source, strong validator, final digest and fixed bounds. Handle checks reject multiple links to either file on Windows. A conflict at final rename must preserve both the user file and verified staging. Tests use temporary fixtures only.
+
+The lease does not exclude unrelated processes manipulating parent directories or replacing paths after handle closure. Resolve directory ownership, link races and protected storage before exposing this path to the application or treating externally supplied state as trusted.

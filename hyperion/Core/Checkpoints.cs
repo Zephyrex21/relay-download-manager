@@ -35,16 +35,26 @@ public sealed partial class HttpTransfer
     private static void PublishMap(string path, Map map, bool replace)
     {
         var pending = path + "." + Guid.NewGuid().ToString("N") + ".new";
-        using (var stream = new FileStream(pending,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+        bool created=false;
+        try
         {
-            JsonSerializer.Serialize(stream,map);
-            stream.Flush(true);
+            using (var stream = new FileStream(pending,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                created=true;
+                JsonSerializer.Serialize(stream,map);
+                stream.Flush(true);
+            }
+            File.Move(pending,path,replace);
+            created=false;
         }
-        File.Move(pending,path,replace);
+        finally
+        {
+            if (created) File.Delete(pending);
+        }
     }
 
     private async Task<long> RecoverRanges(TransferRequest job, FileStream file, EntityTagHeaderValue tag,
-        long total, IProgress<ProgressSnapshot>? progress, RateBudget[] budgets, CancellationToken token)
+        long total, bool reopening, IProgress<ProgressSnapshot>? progress, RateBudget[] budgets, CancellationToken token)
     {
         var handle=file.SafeFileHandle;
         string path=file.Name+".json";
@@ -55,12 +65,16 @@ public sealed partial class HttpTransfer
         long Length(int i) => Math.Min(block,total-block*i);
         Map map;
         long completed=0;
-        if (File.Exists(path))
+        // Preserve the decision made under the lease before probing the server.
+        // Losing a journal must never convert an existing file into fresh staging.
+        if (reopening)
         {
-            if (new FileInfo(path).Length > 1048576) throw new InvalidDataException("Oversized checkpoint.");
+            using var journal=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+            StorageGuard.CheckExclusive(journal.SafeFileHandle);
+            if (journal.Length > 1048576) throw new InvalidDataException("Oversized checkpoint.");
             try
             {
-                map=JsonSerializer.Deserialize<Map>(await File.ReadAllBytesAsync(path,token))
+                map=await JsonSerializer.DeserializeAsync<Map>(journal,cancellationToken:token)
                     ?? throw new InvalidDataException("Empty checkpoint.");
             }
             catch (JsonException e) { throw new InvalidDataException("Unreadable checkpoint.",e); }
@@ -77,6 +91,7 @@ public sealed partial class HttpTransfer
         }
         else
         {
+            if (Path.Exists(path)) throw new IOException("Checkpoint appeared during probe.");
             map=new Map(1,identity,total,block,0,new());
             file.SetLength(total);
             RandomAccess.FlushToDisk(handle);

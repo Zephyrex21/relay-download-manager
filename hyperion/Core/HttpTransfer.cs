@@ -68,9 +68,10 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
                 FileShare.None, 65536, FileOptions.Asynchronous))
             {
                 owned = true;
+                if (mode==FileMode.Open) StorageGuard.CheckExclusive(output.SafeFileHandle);
                 total = job.Connections == 1 && !job.Resume
                     ? await Single(job,output,progress,budgets,cancellation)
-                    : await Ranged(job,output,progress,budgets,cancellation);
+                    : await Ranged(job,output,mode==FileMode.Open,progress,budgets,cancellation);
                 if (output.Length != total) throw new InvalidDataException("Incomplete staged file.");
                 progress?.Report(new(TransferStage.Verifying, total, total));
                 output.Flush(true);
