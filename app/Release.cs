@@ -3,6 +3,6 @@ using System.Reflection;
 [assembly: AssemblyInformationalVersion(Release.Label)]
 
 internal static class Release {
-    public const string Version="8.1.0";
-    public const string Label=Version+"-beta.1";
+    public const string Version="8.2.0";
+    public const string Label=Version+"-alpha.1";
 }

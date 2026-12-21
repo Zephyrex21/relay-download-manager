@@ -309,14 +309,14 @@ public partial class Desktop:Window {
         actions.Children.Add(enable);actions.Children.Add(disable);actions.Margin=M();actions.HorizontalAlignment=HorizontalAlignment.Right;
         refresh();Present(w,p,actions,"browser","Connect the Relay extension to your desktop.");
     }
-    void AcceptBrowser(string url){
-        Dispatcher.Invoke(new Action(()=>{
+    Job AcceptBrowser(string url,string requestId){
+        return Dispatcher.Invoke(new Func<Job>(()=>{
             if(closing || !BrowserBridge.Enabled)throw new InvalidOperationException();
-            if(engine.Data.SkipDuplicates && engine.Data.Items.Any(j=>j.Url==url))throw new InvalidOperationException("Link already in the library.");
-            engine.Add(url,engine.Data.Folder,null,null,engine.Data.DefaultQueue,engine.Data.HoldBrowser);
+            var accepted=engine.AcceptBrowserLink(url,requestId);
             lastBrowser=DateTime.Now;
             RefreshGroup("All queues");
             search.Clear();SelectFilter("All downloads");Tick();
+            return accepted;
         }));
     }
     void Dialog(bool settings,string paste=null,Job repeat=null,string destination=null){

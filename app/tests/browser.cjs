@@ -5,13 +5,15 @@ const id = crypto.createHash('sha256').update(Buffer.from(m.key,'base64')).diges
   .slice(0,32).replace(/./g,x=>String.fromCharCode(97+parseInt(x,16)));
 assert(require('node:fs').readFileSync(__dirname+'/../BrowserBridge.cs','utf8').includes('chrome-extension://'+id+'/'));
 let click,created,auto=false,ok=true;
-const events=[];let rules={};
+const events=[],requests=[];let rules={},session={};
+global.crypto ??= crypto.webcrypto;
 global.chrome={
   runtime:{onInstalled:{addListener(){}},sendNativeMessage:async (host,msg)=>{
-    assert.equal(host,"com.relaydownloads.desktop");events.push(msg.url);return {ok};
+    assert.equal(host,"com.relaydownloads.desktop");events.push(msg.url);requests.push(msg.requestId);
+    return {ok,requestId:msg.requestId,name:'test.zip',folder:'Archives',state:'Queued'};
   }},
   downloads:{onCreated:{addListener:f=>created=f},pause:async n=>events.push("pause"),resume:async n=>events.push("resume")},
-  storage:{local:{get:async()=>({auto,...rules}),set:async v=>Object.assign(rules,v)}},
+  storage:{session:{get:async()=>session,set:async v=>Object.assign(session,v)},local:{get:async()=>({auto,...rules}),set:async v=>Object.assign(rules,v)}},
   action:{setBadgeBackgroundColor:async()=>{},setBadgeText:async()=>{}},
   contextMenus:{onClicked:{addListener:f=>click=f}}
 };
@@ -34,7 +36,12 @@ require('../Browser/worker.js');
   const match={...item,url:'https://notmirror.invalid/p.zip',totalBytes:102400};
   await Promise.all([created(match),created(match)]);
   assert.deepEqual(events,['pause',match.url]);events.length=0;rules={};
-  await created(item);assert.deepEqual(events,['pause',url]);
+  const replay={...item,startTime:"2026-12-21T10:00:00.000Z"};
+  await created(replay);assert.deepEqual(events,['pause',url]);
+  await created(replay);
+  assert.equal(requests.at(-1),requests.at(-2));
+  assert.equal(session.receipt.folder,"Archives");assert(!JSON.stringify(session).includes("?label"));
+  console.log("PASS capture retries reuse the request ID and session receipts omit the URL");
   events.length=0;ok=false;
   await created(item);assert.deepEqual(events,['pause',url,'resume']);
   const vm=require("node:vm");

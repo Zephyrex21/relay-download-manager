@@ -12,19 +12,25 @@ function direct(raw) {
   u.hash = "";
   return u.href;
 }
-async function send(raw) {
-  const result = await chrome.runtime.sendNativeMessage(native, {url:direct(raw)});
-  if (!result?.ok) throw Error("Relay did not accept the link");
+async function send(raw,requestId=crypto.randomUUID()) {
+  const result = await chrome.runtime.sendNativeMessage(native, {url:direct(raw),requestId});
+  if (!result?.ok || (result.requestId && result.requestId!==requestId)) throw Error("Relay did not accept the link");
+  return result;
 }
-async function status(ok) {
+async function status(ok,receipt) {
   await chrome.action.setBadgeBackgroundColor({color:ok ? "#14745d" : "#ae3246"});
   await chrome.action.setBadgeText({text:ok ? "OK" : "!"});
-  await chrome.storage.local.set({last:ok ? "Last link queued in Relay." : "Transfer failed. Check the browser download and Relay settings."});
+  const last=ok ? "Link received by Relay." : "Handoff unconfirmed. Check both downloads before retrying.";
+  await chrome.storage.local.set({last});
+  // Keep the destination and name in session storage only. Never save the URL.
+  await chrome.storage.session.set({receipt:receipt?.name ?
+    {name:receipt.name,folder:receipt.folder,state:receipt.state,at:Date.now()}:null});
 }
 chrome.contextMenus.onClicked.addListener(async (info,tab) => {
   if(info.menuItemId!=="relay" || tab?.incognito) return;
-  try { await send(info.linkUrl); } catch { return status(false); }
-  return status(true);
+  let receipt;
+  try { receipt=await send(info.linkUrl); } catch { return status(false); }
+  return status(true,receipt);
 });
 // These preferences only narrow the built-in allowlist. Manual sends remain explicit.
 function shouldCapture(item, settings, link) {
@@ -57,11 +63,15 @@ chrome.downloads.onCreated.addListener(async item => {
     try{url=direct(item.url);}catch{return;}
     if(!shouldCapture(item,settings,url))return;
     try {await chrome.downloads.pause(item.id);}catch{return;}
-    try{await send(url);}
+    let receipt;
+    try{
+      const key=item.startTime ? 'capture:'+item.id+':'+item.startTime : crypto.randomUUID();
+      receipt=await send(url,key);
+    }
     catch{
       try{await chrome.downloads.resume(item.id);}catch{}
       return status(false);
     }
-    return status(true);
+    return status(true,receipt);
   }finally{processing.delete(item.id);}
 });

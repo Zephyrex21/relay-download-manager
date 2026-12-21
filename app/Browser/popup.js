@@ -6,6 +6,14 @@ chrome.storage.local.get(["auto","last"]).then(state=>{
 checkbox.onchange=()=>chrome.storage.local.set({auto:checkbox.checked});
 chrome.action.setBadgeText({text:""});
 const $=id=>document.getElementById(id);
+function renderReceipt(receipt){
+  $('receipt').hidden=!receipt?.name;
+  if(!receipt?.name)return;
+  $('received').textContent="Received at "+new Date(receipt.at).toLocaleTimeString();
+  $('filename').textContent=receipt.name;
+  $('destination').textContent=[receipt.folder,receipt.state+" at handoff"].filter(Boolean).join(" · ");
+}
+chrome.storage.session.get("receipt").then(({receipt})=>renderReceipt(receipt));
 let files=[],selected=new Set(),sending=false;
 const groups=["documents","archives","media","images"];
 chrome.storage.local.get(["groups","minKB","ignored"]).then(prefs=>{
@@ -84,11 +92,17 @@ $('send').onclick=async()=>{
   try{
     for(const [i,file] of queue.entries()){
       $('last').textContent='Sending '+(i+1)+' of '+queue.length;
-      const response=await chrome.runtime.sendNativeMessage('com.relaydownloads.desktop',{url:file.url});
-      if(!response?.ok)throw Error();
+      file.requestId??=crypto.randomUUID();
+      const response=await chrome.runtime.sendNativeMessage('com.relaydownloads.desktop',{url:file.url,requestId:file.requestId});
+      if(!response?.ok || (response.requestId && response.requestId!==file.requestId))throw Error();
       selected.delete(file);
+      delete file.requestId;
+      const receipt=response.name ? {name:response.name,folder:response.folder,state:response.state,at:Date.now()}:null;
+      renderReceipt(receipt);
+      await chrome.storage.session.set({receipt});
     }
     $('last').textContent='Sent to Relay.';
+    await chrome.storage.local.set({last:'Sent to Relay.'});
   }catch{$('last').textContent='Could not send. Check Relay browser settings.';}
   sending=false;busy(false);render();
 };

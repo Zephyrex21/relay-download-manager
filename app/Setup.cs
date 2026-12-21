@@ -79,7 +79,8 @@ class RelaySetup {
         string v80=path==app?"14F2F4E5567862C253B1D552E2B5E9813816EF8B1C72AE450207248652E9F391":"B9D7FE48409746E3FA75D1276960F39BDA94794DB02B5E1E11AA923CBC804349";
         string v80Local=path==app?"88EA82A30A4AD62594B3418194093487992E474A46EEC141C68C00B76DC853B2":"D5856490C5E86010F059EAE9DD6B9D022B2069770F728B3B757C84032D4B23E3";
         string v80Workspace=path==app?"27368BB65E461E4EBD60966AEF42C17A6DF8161E25495DEDA3A4BB239032EBD1":"BE4AA2BFD0017D46E4542AD47D3DC432E161B3420D199237E2AC62EB7C0E6A16";
-        if(actual!=v80 && actual!=v80Local && actual!=v80Workspace && actual!=v70 && actual!=v60 && actual!=v51 && actual!=v1Hash && actual!=v11 && actual!=v20 && actual!=v30 && actual!=v40 && actual!=v50)throw new IOException("Unknown version at "+path+". Existing files were preserved.");
+        string v81Beta1=path==app?"6F9A9F5E4D6B412B13123DD1D14C4D23B51B6B9D3188A03740F7173119593286":"3DFF447C32B4932E6DE3EAED972E77F563F6407205CA2BFEF75E12B8344CD8C4";
+        if(actual!=v81Beta1 && actual!=v80 && actual!=v80Local && actual!=v80Workspace && actual!=v70 && actual!=v60 && actual!=v51 && actual!=v1Hash && actual!=v11 && actual!=v20 && actual!=v30 && actual!=v40 && actual!=v50)throw new IOException("Unknown version at "+path+". Existing files were preserved.");
         return true;
     }
     static void Replace(string path,byte[] bytes,string backup){

@@ -20,6 +20,9 @@ button:disabled{opacity:.55}input{accent-color:var(--rose)}.row{display:flex;gap
 small{display:block;color:var(--muted);font-size:12px}#list{max-height:155px;overflow:auto}#list label{background:var(--panel);margin:4px 0;border-radius:6px;padding:6px}
 span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#last{margin:9px 0;font-weight:600}details{padding:10px 12px;margin-top:12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel)}
 .grid{display:grid;grid-template-columns:1fr 1fr;margin:6px 0}textarea{resize:vertical;width:100%;margin:5px 0}#minKB{width:110px;margin-left:auto}
+#receipt{padding:11px 13px;border:1px solid var(--edge);border-radius:12px;background:var(--panel);margin-bottom:12px}
+#receipt strong{display:block;overflow-wrap:anywhere;margin:3px 0}
+#receipt small{overflow-wrap:anywhere}
 </style>
 <header><h1><b>↓</b> Relay</h1><small>Send direct download links to your desktop.</small></header>
 <main><button id="scan" class="primary">Find files on this page</button>
@@ -28,7 +31,10 @@ span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#last{margin:9px 
 <div class="row"><button id="all">Select visible</button><button id="none">Clear</button></div>
 <div id="list"></div><button id="send" class="primary">Send to Relay</button>
 </section>
-<small id="last"></small>
+<small id="last" role="status"></small>
+<section id="receipt" hidden aria-label="Last handoff">
+<small id="received"></small><strong id="filename"></strong><small id="destination"></small>
+</section>
 <label><input id="auto" type="checkbox"> Automatic download capture</label>
 <small>Pauses supported browser downloads and sends the URL to Relay. Keep the browser copy until Relay finishes. Login cookies stay in your browser.</small>
 <details><summary>Capture rules</summary>

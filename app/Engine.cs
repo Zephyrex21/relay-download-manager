@@ -11,6 +11,7 @@ using System.Diagnostics;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace Relay {
 public partial class Job {
+    public string BrowserRequestId;
     public string Id = Guid.NewGuid().ToString("N");
     public string Url, Folder, Name, Validator, Source, Error;
     public volatile string State = "Queued";
@@ -202,6 +203,30 @@ public partial class Engine {
             string path=Path.Combine(j.Folder,candidate);
             if(!File.Exists(path) && !Directory.Exists(path) && !Data.Items.Any(other=>other!=j && other.State!="Completed" && String.Equals(other.Output,path,StringComparison.OrdinalIgnoreCase))) return candidate;
             candidate=FitName(requested," ("+i+")");
+        }
+    }
+    // Persist the request ID with the job, so a lost acknowledgement can be
+    // retried after an app restart without creating another file.
+    public Job AcceptBrowserLink(string text,string requestId){
+        var url=Parse(text);
+        if(url.Scheme=="ftp" || (requestId!=null && !Regex.IsMatch(requestId,@"\A[A-Za-z0-9:._-]{1,96}\z")))
+            throw new ArgumentException("Invalid browser request.");
+        lock(gate){
+            if(closing)throw new InvalidOperationException("Relay is closing.");
+            if(requestId!=null){
+                var prior=Data.Items.Concat(Data.History).FirstOrDefault(j=>j.BrowserRequestId==requestId);
+                if(prior!=null){
+                    if(prior.Url!=url.AbsoluteUri || prior.State=="Failed" || (prior.State=="Completed" && !File.Exists(prior.Output)))
+                        throw new InvalidOperationException("Check the existing download in Relay.");
+                    return prior;
+                }
+            }
+            if(Data.SkipDuplicates && Data.Items.Any(j=>j.Url==url.AbsoluteUri))
+                throw new InvalidOperationException("Link already in the library.");
+            var added=Insert(url.AbsoluteUri,Data.Folder,null,null,Data.DefaultQueue,Data.HoldBrowser);
+            added.BrowserRequestId=requestId;
+            try{Save();return added;}
+            catch{Data.Items.Remove(added);throw;}
         }
     }
     public Job Add(string url,string folder,string name=null,DateTime? startUtc=null,string group="Main",bool held=false) {

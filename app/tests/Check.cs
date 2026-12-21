@@ -23,6 +23,19 @@ class Check {
         writer.Write(bytes.Length);writer.Write(bytes);frame.Position=0;
         return BrowserBridge.Receive(frame,new MemoryStream(),channel,false);
     }
+    static string Handoff(string url,string channel,string id){
+        var json=new System.Web.Script.Serialization.JavaScriptSerializer();
+        var bytes=System.Text.Encoding.UTF8.GetBytes(json.Serialize(new {url,requestId=id}));
+        using(var input=new MemoryStream())
+        using(var output=new MemoryStream()){
+            var writer=new BinaryWriter(input);
+            writer.Write(bytes.Length);writer.Write(bytes);input.Position=0;
+            if(!BrowserBridge.Receive(input,output,channel,false))return null;
+            output.Position=0;
+            var reader=new BinaryReader(output);
+            return System.Text.Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32()));
+        }
+    }
     static void Main(string[] args) {
         string root=Path.GetFullPath(args[0]),url=args[1];
         byte[] data=File.ReadAllBytes(Path.Combine(root,"fixture"));
@@ -155,10 +168,21 @@ class Check {
         var channel="relay-test-"+Guid.NewGuid().ToString("N");
         Job sent=null;
         BrowserBridge.Export(Path.Combine(root,"extension"));
-        BrowserBridge.Listen(channel,link=>sent=e.Add(link,root));
+        e.Data.Folder=root;
+        BrowserBridge.Listen(channel,(link,messageId)=>sent=e.AcceptBrowserLink(link,messageId));
         Assert(!Message("file:///C:/sample",channel),"reject local path");
         Assert(Message(url+"/bridge.pdf",channel),"browser native messaging to queue");
         Complete(e,sent,data);
+        e.Data.HoldBrowser=true;
+        int countBefore=e.Data.Items.Count;
+        string address=url+"/item.zip?private=secret",key="capture:91:2026-12-21T10:00:00.000Z";
+        var receipt=Handoff(address,channel,key);
+        Assert(receipt!=null && receipt.Contains("item.zip") && receipt.Contains("Paused") && !receipt.Contains("secret"),"handoff receipt reports disposition without URL");
+        e=new Engine(root);
+        Assert(Handoff(address,channel,key)==receipt && e.Data.Items.Count==countBefore+1,"handoff replay across restart does not duplicate");
+        Assert(Handoff(url+"/other.zip",channel,key)==null && e.Data.Items.Count==countBefore+1,"reject ID reused for another link");
+        e.Data.HoldBrowser=false;
+        e.Remove(sent);
         Assert(Tools.Expand(url+"/x-*.zip",1,3,3)[1].EndsWith("002.zip"),"numbered batch");
         Assert(Tools.Links(url+"/a "+url+"/b "+url+"/b").Length==2,"link extraction");
         var night=new QueueRule{Name="Night",Days="1",From=1320,Until=120,Timed=true,Slots=1};

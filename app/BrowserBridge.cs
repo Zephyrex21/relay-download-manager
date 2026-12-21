@@ -58,7 +58,7 @@ internal static class BrowserBridge {
         var writer=new BinaryWriter(output);
         writer.Write(bytes.Length);writer.Write(bytes);writer.Flush();
     }
-    public static void Listen(string channel,Action<string> accept){
+    public static void Listen(string channel,Func<string,string,Job> accept){
         var acl=new PipeSecurity();
         acl.SetAccessRuleProtection(true,false);
         acl.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User,PipeAccessRights.FullControl,AccessControlType.Allow));
@@ -68,9 +68,17 @@ internal static class BrowserBridge {
                     using(var server=new NamedPipeServerStream(channel,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous,4096,4096,acl)){
                         server.WaitForConnection();
                         using(var deadline=new Timer(_=>server.Dispose(),null,10000,Timeout.Infinite)){
-                            string url=Engine.Parse(Read(server)).AbsoluteUri;
-                            accept(url);
-                            server.WriteByte(1);server.Flush();
+                            string frame=Read(server);
+                            if(frame.StartsWith("{")){
+                                var serializer=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4};
+                                var message=serializer.Deserialize<System.Collections.Generic.Dictionary<string,string>>(frame);
+                                var job=accept(Engine.Parse(message["url"]).AbsoluteUri,message["requestId"]);
+                                Write(server,serializer.Serialize(new {ok=true,requestId=job.BrowserRequestId,
+                                    name=job.Name,folder=Path.GetFileName(job.Folder.TrimEnd('\\')),state=job.State}));
+                            }else{
+                                accept(Engine.Parse(frame).AbsoluteUri,null);
+                                server.WriteByte(1);server.Flush();
+                            }
                         }
                     }
                 }catch(Exception){Thread.Sleep(100);}
@@ -78,16 +86,19 @@ internal static class BrowserBridge {
         }){IsBackground=true};
         worker.Start();
     }
-    public static void Start(Action<string> accept) {
+    public static void Start(Func<string,string,Job> accept) {
         if(Enabled)Listen(Channel,accept);
         else ListenAfterEnable=()=>Listen(Channel,accept);
     }
     public static Action ListenAfterEnable;
     public static bool Receive(Stream input,Stream output,string channel,bool launch){
         bool ok=false;
+        string receipt=null;
         try {
             var request=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4}.DeserializeObject(Read(input)) as System.Collections.Generic.Dictionary<string,object>;
             string url=(string)request["url"];
+            string requestId=request.ContainsKey("requestId")?(string)request["requestId"]:null;
+            if(requestId!=null && (requestId.Length==0 || requestId.Length>96))throw new InvalidDataException();
             if(url.Length>8192 || url.IndexOfAny(new[]{'\n','\r','\0'})>=0)throw new InvalidDataException();
             url=Engine.Parse(url).AbsoluteUri;
             if(launch) {
@@ -98,13 +109,21 @@ internal static class BrowserBridge {
             }
             using(var client=new NamedPipeClientStream(".",channel,PipeDirection.InOut,PipeOptions.Asynchronous,TokenImpersonationLevel.Identification)){
                 client.Connect(8000);
-                Write(client,url);
-                var buffer=new byte[1];
-                var result=client.BeginRead(buffer,0,1,null,null);
-                ok=result.AsyncWaitHandle.WaitOne(12000) && client.EndRead(result)==1 && buffer[0]==1;
+                using(var deadline=new Timer(_=>client.Dispose(),null,12000,Timeout.Infinite)){
+                    if(requestId==null){
+                        Write(client,url);
+                        ok=client.ReadByte()==1;
+                    }else{
+                        var serializer=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4};
+                        Write(client,serializer.Serialize(new {url,requestId}));
+                        receipt=Read(client);
+                        var reply=serializer.Deserialize<System.Collections.Generic.Dictionary<string,object>>(receipt);
+                        ok=(bool)reply["ok"] && (string)reply["requestId"]==requestId;
+                    }
+                }
             }
         } catch(Exception) {ok=false;}
-        Write(output,ok?"{\"ok\":true}":"{\"ok\":false}");
+        Write(output,ok?(receipt??"{\"ok\":true}"):"{\"ok\":false}");
         return ok;
     }
     public static int RunHost(){

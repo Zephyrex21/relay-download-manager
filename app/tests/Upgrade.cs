@@ -29,7 +29,7 @@ class Upgrade {
 #endif
         Console.WriteLine("PASS "+typeof(Engine).Assembly.GetName().Version+" saved a test library and partial file");
 #else
-        if(typeof(Engine).Assembly.GetName().Version.ToString()!="8.1.0.0")throw new Exception("Wrong release assembly");
+        if(typeof(Engine).Assembly.GetName().Version.ToString()!="8.2.0.0")throw new Exception("Wrong release assembly");
         var job=engine.Data.Items.Single(i=>i.Group=="Study");
 #if FROM4
         if(job.AddedUtc!=DateTime.MinValue)throw new Exception("Unknown dates should stay unknown");
@@ -50,7 +50,7 @@ class Upgrade {
         app.Run(window);
         var saved=new Engine(args[0]).Data.Items.Single(i=>i.Group=="Study");
         if(!File.ReadAllBytes(saved.Piece(0)).SequenceEqual(new byte[]{1,2,3,4})||saved.Done!=4)throw new Exception("Partial file changed");
-        Console.WriteLine("PASS 8.1 release window rendered offscreen and preserved queue, partial bytes, note and accent after reload");
+        Console.WriteLine("PASS 8.2 release window rendered offscreen and preserved queue, partial bytes, note and accent after reload");
 #endif
     }
 }

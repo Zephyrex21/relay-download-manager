@@ -15,11 +15,11 @@ for browser in [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),P
         window.addEventListener("unhandledrejection",e=>document.body.setAttribute("data-error",String(e.reason)));
         const cfg={auto:true,groups:{images:false},minKB:12,ignored:"mirror.invalid"};
         const sent=[];
-        chrome.storage={local:{get:async()=>cfg,set:async v=>Object.assign(cfg,v)}};
+        chrome.storage={session:{get:async()=>({}),set:async()=>{}},local:{get:async()=>cfg,set:async v=>Object.assign(cfg,v)}};
         chrome.action={setBadgeText:async()=>{}};
         chrome.tabs={query:async()=>[{id:91}]};
         chrome.scripting={executeScript:async()=>[{result:["https://example.invalid/one.pdf","https://example.invalid/two.jpg"]}]};
-        chrome.runtime={sendNativeMessage:async(host,job)=>{sent.push(job.url);return {ok:true}}};
+        chrome.runtime={sendNativeMessage:async(host,job)=>{sent.push(job.url);return {ok:true,requestId:job.requestId,name:"one.pdf",folder:"Documents",state:"Paused"}}};
         </script>"""
         check="""<script>
         window.addEventListener("load",async()=>{
@@ -33,6 +33,7 @@ for browser in [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),P
           by("type").value="Documents";by("type").onchange();by("all").click();
           await by("send").onclick();
           if(sent.length!==1 || !sent[0].endsWith('one.pdf') || by("scan").disabled || !by("send").disabled)return;
+          if(by('receipt').hidden||by('filename').textContent!=="one.pdf"||!by('destination').textContent.includes('Documents'))return;
           document.body.setAttribute("data-result","passed");
           const report=new XMLHttpRequest();report.open("GET","/passed",false);report.send();
         });
