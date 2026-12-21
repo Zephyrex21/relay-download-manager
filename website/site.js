@@ -382,13 +382,14 @@ function drawChart() {
   });
   context.lineJoin='round';
   context.lineWidth=2;
-  context.strokeStyle='#6bdbff';
+  const palette=getComputedStyle(canvas);
+  context.strokeStyle=palette.getPropertyValue('--plot-line').trim();
   context.stroke();
   context.lineTo(width,bottom);
   context.lineTo(0,bottom);
   context.closePath();
   const gradient=context.createLinearGradient(0,0,0,height);
-  gradient.addColorStop(0,'rgba(52,137,255,.36)');
+  gradient.addColorStop(0,palette.getPropertyValue('--plot-fill').trim());
   gradient.addColorStop(1,'rgba(52,137,255,.015)');
   context.fillStyle=gradient;
   context.fill();
@@ -445,6 +446,7 @@ onClick('[data-count]',button => {
   buildRangeMap();
   renderTransfer();
 });
+$('.theme').addEventListener('click',drawChart);
 addEventListener('resize',drawChart,{passive:true});
 buildRangeMap();
 if(reducedMotion.matches)downloaded=48;
