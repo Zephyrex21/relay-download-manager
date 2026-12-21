@@ -34,6 +34,12 @@ jobs:
           dotnet publish hyperion/Probe -c Release -o app/bin/probe --configfile hyperion/NuGet.Config
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python hyperion/tests/compat.py --host (Get-Command dotnet.exe).Source --probe app/bin/probe/Relay.Probe.dll --arch x64 --version 8.3 --legacy app/Relay.exe
+      - name: Exercise opt-in transport on loopback
+        shell: pwsh
+        run: |
+          dotnet publish hyperion/Lab -c Release -o app/bin/lab --configfile hyperion/NuGet.Config
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python lab/transport.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
       - name: Run regression checks
         run: python app/tests/regression.py
       - name: Check x86 regression cases

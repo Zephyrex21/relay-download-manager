@@ -42,10 +42,10 @@ def serve(mib, latency_ms=0, kib_per_second=0):
                 self.send_header('Content-Length', '0')
                 self.end_headers()
                 return
-            if path not in ('/range','/ignore','/wrong','/changed','/drop','/full-after-probe','/slow'):
+            if path not in ('/range','/ignore','/wrong','/changed','/drop','/full-after-probe','/slow','/weak','/bad-probe','/odd','/short-header'):
                 self.send_error(404)
                 return
-            n = len(payload)
+            n = len(payload) - (13 if path=='/odd' else 0)
             a, b = 0, n - 1
             partial = interval and path != '/ignore' and not (
                 path == '/full-after-probe' and interval != 'bytes=0-0')
@@ -57,11 +57,11 @@ def serve(mib, latency_ms=0, kib_per_second=0):
                 a, b = map(int, m.groups())
             changed = path == '/changed' and interval != 'bytes=0-0'
             self.send_response(206 if partial else 200)
-            self.send_header('ETag', '"new"' if changed else '"lab-v1"')
+            self.send_header('ETag', 'W/"weak"' if path=='/weak' else '"new"' if changed else '"lab-v1"')
             if partial:
-                start = a + int(path == '/wrong' and b > 0)
+                start = a + int((path == '/wrong' and b > 0) or path=='/bad-probe')
                 self.send_header('Content-Range', f'bytes {start}-{b}/{n}')
-            self.send_header('Content-Length', str(b-a+1))
+            self.send_header('Content-Length', str(b-a+1-int(path=='/short-header' and b>a)))
             self.end_headers()
             if path == '/drop' and b > a:
                 b = a + (b-a)//2

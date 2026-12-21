@@ -1,7 +1,7 @@
 """Drive only the test executable, with disposable destinations."""
 import argparse, os, subprocess, hashlib, tempfile
 from pathlib import Path
-from fixture import serve
+from fixture import serve,block
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--host',required=True)
@@ -19,7 +19,7 @@ with serve(4) as (base,digest,requests), tempfile.TemporaryDirectory() as tmp:
                          capture_output=True,text=True,env=env,timeout=40)
         assert r.returncode==code, (case,r.returncode,r.stderr[:300])
         if code==0:
-            assert hashlib.sha256(out.read_bytes()).hexdigest()==digest
+            assert hashlib.sha256(out.read_bytes()).hexdigest()==expected
             out.unlink()
         elif case=='exists':
             assert out.read_bytes()==b'original' and len(requests)==before
@@ -39,3 +39,18 @@ with serve(4) as (base,digest,requests), tempfile.TemporaryDirectory() as tmp:
         run(case,code=4)
     out.write_bytes(b'original')
     run('exists',code=4)
+
+    for count in (2,4,8):
+        events=run('range',count)
+        assert events[0]==('/range','bytes=0-0')
+        spans=sorted(tuple(map(int,h[6:].split('-'))) for _,h in events[1:])
+        assert len(spans)==count and spans[0][0]==0 and spans[-1][1]==4*1048576-1
+        assert all(a[1]+1==b[0] for a,b in zip(spans,spans[1:]))
+    odd=hashlib.sha256(b''.join(block(i) for i in range(64))[:-13]).hexdigest()
+    run('odd',4,expected=odd)
+    assert len(run('ignore',4))==1
+    assert run('weak',4)==[('/weak','bytes=0-0'),('/weak',None)]
+    for case in ('wrong','bad-probe','full-after-probe','short-header','drop','changed'):
+        run(case,4,code=4)
+    run('range',4,code=4,expected='00'*32)
+    run('slow',4,code=5)

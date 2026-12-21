@@ -2,6 +2,15 @@
 
 These projects are never called by the 8.x installer, desktop or extension. They have no NuGet feeds, no telemetry and no update path. Use a development checkout on Windows and a .NET 10 SDK. No global runtime switch is required.
 
+## Transport checks
+
+```powershell
+dotnet publish hyperion/Lab -c Release -o app/bin/lab --configfile hyperion/NuGet.Config
+python lab/transport.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
+```
+
+Use the x86 host for the second architecture. The driver accepts only an explicit --loopback invocation and writes to a disposable folder. The production app never selects this path.
+
 ## WPF compatibility
 
 Build the legacy app with `./app/build.ps1` from the repository root. Use the SDK's own desktop runtime, or pass the matching host from a private runtime directory.

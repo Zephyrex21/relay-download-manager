@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 namespace Relay.Core;
 
 // Test-only transport. No production queue entry point or URL log.
-public sealed class HttpTransfer : ITransferEngine, IDisposable
+public sealed partial class HttpTransfer : ITransferEngine, IDisposable
 {
     private readonly HttpClient client;
     private readonly TimeSpan idleTimeout;
@@ -31,7 +31,7 @@ public sealed class HttpTransfer : ITransferEngine, IDisposable
         if (!job.Source.IsAbsoluteUri || job.Source.Scheme is not ("http" or "https") ||
             job.Source.UserInfo.Length != 0 || !job.Source.IsLoopback)
             throw new ArgumentException("This development transport only accepts loopback fixtures.");
-        if (job.Connections != 1) throw new ArgumentOutOfRangeException(nameof(job));
+        if (job.Connections is < 1 or > 8) throw new ArgumentOutOfRangeException(nameof(job));
         var expected = job.ExpectedSha256 is null ? null : Convert.FromHexString(job.ExpectedSha256);
         if (expected != null && expected.Length != SHA256.HashSizeInBytes)
             throw new ArgumentException("Supply a complete SHA-256 value.");
@@ -49,7 +49,9 @@ public sealed class HttpTransfer : ITransferEngine, IDisposable
                 FileShare.None, 65536, FileOptions.Asynchronous))
             {
                 owned = true;
-                total = await Single(job, output, progress, cancellation);
+                total = job.Connections == 1
+                    ? await Single(job,output,progress,cancellation)
+                    : await Ranged(job,output,progress,cancellation);
                 if (output.Length != total) throw new InvalidDataException("Incomplete staged file.");
                 progress?.Report(new(TransferStage.Verifying, total, total));
                 output.Flush(true);
@@ -81,6 +83,12 @@ public sealed class HttpTransfer : ITransferEngine, IDisposable
         IProgress<ProgressSnapshot>? progress, CancellationToken token)
     {
         using var response = await client.GetAsync(job.Source,HttpCompletionOption.ResponseHeadersRead,token);
+        return await FullBody(job,file,response,progress,token);
+    }
+
+    private async Task<long> FullBody(TransferRequest job, FileStream file, HttpResponseMessage response,
+        IProgress<ProgressSnapshot>? progress, CancellationToken token)
+    {
         if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentRange != null)
             throw new InvalidDataException("Expected a full response.");
         ValidateEncoding(response);
