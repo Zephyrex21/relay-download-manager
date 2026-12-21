@@ -1,4 +1,4 @@
-# Publish the offline engine sample and build the side-by-side developer setups.
+# Publish the Hyperion worker and offline sample and build the side-by-side developer setups.
 param([string]$Dotnet = 'dotnet')
 $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot

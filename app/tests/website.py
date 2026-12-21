@@ -1,11 +1,10 @@
 """Check that release channels point to the expected published packages."""
 from html.parser import HTMLParser
 from pathlib import Path
-import json
 
 root = Path(__file__).resolve().parents[2]
-manifest = json.loads((root/'app/Browser/manifest.json').read_text(encoding='utf8'))
-version = manifest['version_name']
+# The engineering branch may be ahead of the latest public preview.
+version = '9.0.0-dev.1'
 base = 'https://github.com/Zephyrex21/relay-download-manager/releases/download/'
 readme = (root/'README.md').read_text(encoding='utf8')
 

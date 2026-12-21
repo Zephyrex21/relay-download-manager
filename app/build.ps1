@@ -23,7 +23,7 @@ try {
         $hash=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
         $identity="bin\sample\$arch\Identity.cs"
         ('internal static class SampleBuild { public const string Hash="'+$hash+'"; }') | Set-Content -LiteralPath $identity -Encoding ascii
-        $appExtra=@('/define:HYPERION',$identity)
+        $appExtra=@('/define:HYPERION',$identity,'HyperionBridge.cs')
         $setupExtra=@("/resource:$file,Relay.sample","/resource:bin\sample\$arch\RuntimeNotices.txt,Relay.runtime-notices")
     }
     & "$framework\csc.exe" /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay.exe" /win32icon:Relay.ico /codepage:65001 /r:System.Web.Extensions.dll /r:System.Xaml.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll $refs $assets /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll @appExtra Release.cs Engine.cs Rules.cs RulePanel.cs Recovery.cs Desktop.cs BrowserBridge.cs Features.cs Workbench.cs Home.cs Monitor.cs Surface.cs Glyphs.cs Settings.cs Workspace.cs Personalize.cs Panels.cs Guide.cs

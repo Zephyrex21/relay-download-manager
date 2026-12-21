@@ -1,0 +1,143 @@
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+namespace Relay {
+public partial class Engine {
+    internal static readonly string WorkerPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Relay.Hyperion.exe");
+
+    // Both paths share the desktop's connection budget. Claim slots as a unit
+    // so separate jobs cannot deadlock while acquiring their last worker.
+    int ClaimWorkers(Job j){
+        lock(networkGate){
+            while(networkCount>=Math.Max(1,Data.MaxNetwork)){
+                j.Check(); Monitor.Wait(networkGate,150);
+            }
+            j.Check();
+            int count=Math.Max(1,Math.Min(Math.Min(Data.Connections,8),Data.MaxNetwork-networkCount));
+            networkCount+=count;
+            return count;
+        }
+    }
+    string DownloadHyperion(Job j){
+        if(j.Parts!=0 || j.PendingUrl!=null)
+            throw new InvalidDataException("Keep this transfer on its original link or start a separate copy.");
+        var target=Path.Combine(j.Temp,"hyperion.bin");
+        if(File.Exists(target)){
+            if((File.GetAttributes(target)&FileAttributes.ReparsePoint)!=0 ||
+                String.IsNullOrEmpty(j.HyperionDigest) || new FileInfo(target).Length!=j.Total ||
+                !String.Equals(Tools.Digest(target),j.HyperionDigest,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Unconfirmed staged file. Start a separate copy.");
+            j.Done=j.Total;
+            return target;
+        }
+        if(j.HyperionSaved>0 && !File.Exists(target+".partial.json"))
+            throw new InvalidDataException("Missing checkpoint. Reconnect the original drive or start a separate copy.");
+        Directory.CreateDirectory(j.Temp);
+        WaitForServer(j);
+        int slots=ClaimWorkers(j);
+        try{
+            j.Record("Hyperion · Direct transfer");
+            using(var file=File.OpenRead(WorkerPath))
+            using(var sha=System.Security.Cryptography.SHA256.Create()){
+                if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=SampleBuild.Hash)
+                    throw new InvalidDataException("The Hyperion component does not match this build.");
+                var info=new ProcessStartInfo(WorkerPath,"--direct"){
+                    UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
+                };
+                using(var child=Process.Start(info)){
+                    try{DriveWorker(j,child,slots);}
+                    finally{
+                        lock(j.Requests){
+                            j.StopWorker=null;
+                            try{child.StandardInput.Close();}catch(IOException){}
+                        }
+                        if(!child.WaitForExit(10000)){child.Kill();child.WaitForExit();}
+                    }
+                    j.Check();
+                    if(child.ExitCode!=0 || j.HyperionDigest==null || !File.Exists(target)){
+                        if(child.ExitCode==8)throw new IOException("Hyperion could not read or write the staged file.");
+                        if(child.ExitCode==7)throw new IOException("Hyperion connection interrupted. Retry this transfer.");
+                        throw new InvalidDataException("Hyperion could not verify the response. Check the direct link and checksum, or start a separate copy.");
+                    }
+                }
+            }
+            return target;
+        }finally{
+            j.Workers=0;
+            lock(networkGate){networkCount-=slots;Monitor.PulseAll(networkGate);}
+        }
+    }
+    void DriveWorker(Job j,Process child,int slots){
+        var fields=new[]{j.Url,j.Temp,j.Expected??"",slots.ToString(),Math.Min(4,Math.Max(0,Data.Retries)).ToString(),
+            String.IsNullOrWhiteSpace(Data.Agent)?"Relay/"+Release.Version:Data.Agent,Data.Proxy??"",
+            Math.Max(1,Data.TimeoutSeconds).ToString(),Math.Max(1,Data.ReadSeconds).ToString()};
+        string input=Convert.ToBase64String(Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(fields)));
+        if(input.Length>131072)throw new ArgumentException("The link is too long.");
+        j.Check();
+        child.StandardInput.WriteLine(input);
+        lock(j.Requests){
+            j.Check();
+            j.StopWorker=()=>{try{child.StandardInput.Close();}catch(IOException){}};
+        }
+        j.HyperionDigest=null;
+        string line;
+        while((line=child.StandardOutput.ReadLine())!=null){
+            j.Check();
+            var msg=line.Split(' ');
+            long value;
+            if(msg.Length<2 || !Int64.TryParse(msg[1],NumberStyles.None,CultureInfo.InvariantCulture,out value))
+                throw new InvalidDataException("Invalid progress message.");
+            switch(msg[0]){
+                case "plan":
+                    if(j.HyperionSaved>0 && value!=j.Total)
+                        throw new InvalidDataException("File size changed. Start a separate copy to keep the original checkpoint.");
+                    j.Total=value;
+                    j.Workers=Int32.Parse(msg[2],CultureInfo.InvariantCulture);
+                    long ticks=Int64.Parse(msg[3],CultureInfo.InvariantCulture);
+                    j.ServerUtc=ticks>0?new DateTime(ticks,DateTimeKind.Utc):DateTime.MinValue;
+                    j.Done=j.Written[0]=j.Reused=0;
+                    Reserve(j,Math.Max(0,j.Total-j.HyperionSaved));
+                    break;
+                case "reuse":
+                    j.Done=j.Written[0]=j.Reused=j.HyperionSaved=value;
+                    if(value>0)j.Record("Hyperion · Rechecked saved blocks");
+                    break;
+                case "bytes":
+                    if(value>65536 || value>j.Total-j.Done)throw new IOException("Unexpected transfer size.");
+                    for(int left=(int)value;left>0;left-=16384){
+                        int n=Math.Min(left,16384); PerFile(j,n); Throttle(j,n);
+                    }
+                    j.Written[0]=Interlocked.Add(ref j.Done,value);
+                    Interlocked.Add(ref j.ReservedBytes,-value);
+                    break;
+                case "saved":
+                    j.HyperionSaved=value;
+                    break;
+                case "retry":
+                    Interlocked.Exchange(ref j.RetryAfterTicks,value);
+                    break;
+                case "verified":
+                    if(value!=j.Total || j.Done!=value || msg.Length!=3 || msg[2].Length!=64)
+                        throw new InvalidDataException("Hyperion transfer incomplete.");
+                    j.HyperionDigest=msg[2];
+                    Save();
+                    break;
+                case "done":
+                    if(value!=j.Total || msg.Length!=3 || j.HyperionDigest!=msg[2])
+                        throw new InvalidDataException("Hyperion verification incomplete.");
+                    j.HyperionSaved=value;
+                    j.Record("Hyperion · Transfer verified");
+                    Save();
+                    break;
+                default: throw new InvalidDataException("Unknown transfer message.");
+            }
+            lock(j.Requests){j.Check();child.StandardInput.WriteLine("ok");}
+        }
+    }
+}
+}
