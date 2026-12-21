@@ -72,14 +72,14 @@ jobs:
           $dir = "app/bin/releases/$($env:RELEASE_TAG.Substring(1))"
           $assets = @(Get-ChildItem -LiteralPath $dir -File | ForEach-Object FullName)
           if ($assets.Count -ne 5) { throw 'Expected four builds and a checksum manifest' }
-          if ($env:RELEASE_TAG -ceq 'v9.0.0-dev.1') {
+          if ($env:RELEASE_TAG -ceq 'v9.0.0-dev.2') {
             # Standalone builds lack the companion and must stay out of this preview.
             $setups = @(Get-ChildItem -LiteralPath $dir -Filter '*-Setup.exe' -File | Sort-Object Name)
             if ($setups.Count -ne 2) { throw 'Expected both setup architectures' }
             $manifest = Join-Path $dir 'SHA256SUMS.txt'
             $setups | ForEach-Object { "$((Get-FileHash $_.FullName).Hash)  $($_.Name)" } | Set-Content $manifest -Encoding ascii
             $assets = @($setups.FullName) + @($manifest)
-            $options = @('--verify-tag','--prerelease','--latest=false','--title','Relay 9.0.0-dev.1 · Hyperion experimental','--notes-file','docs/9.0.0-dev.1.md')
+            $options = @('--verify-tag','--prerelease','--latest=false','--title','Relay 9.0.0-dev.2 · Hyperion experimental','--notes-file','docs/9.0.0-dev.2.md')
           }
           gh release create $env:RELEASE_TAG @assets @options
           if ($LASTEXITCODE) { throw 'Release creation failed' }
