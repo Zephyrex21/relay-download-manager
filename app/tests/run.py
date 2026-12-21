@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as tmp:
     arch='x86' if '--x86' in sys.argv else 'x64'
     binary=root/'bin/x86' if arch=='x86' else root
     exe=folder/'check.exe'
-    bridge=[root/'Release.cs',root/'Features.cs',root/'Recovery.cs','/r:System.Web.Extensions.dll',root/'BrowserBridge.cs']+['/resource:'+str(x)+',Browser.'+x.name for x in (root/'Browser').iterdir() if x.is_file()]
+    bridge=[root/'Release.cs',root/'Features.cs',root/'Rules.cs',root/'Recovery.cs','/r:System.Web.Extensions.dll',root/'BrowserBridge.cs']+['/resource:'+str(x)+',Browser.'+x.name for x in (root/'Browser').iterdir() if x.is_file()]
     sources=[*bridge,root/'Engine.cs']
     if '--release' in sys.argv:
         import shutil
@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as tmp:
         print('PASS internet zone marker')
     if '--ui' in sys.argv:
         app=folder/'desktop-check.exe'
-        extra=['/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',root/'Home.cs',root/'Monitor.cs',root/'Surface.cs',root/'Glyphs.cs',root/'Settings.cs',root/'Workspace.cs',root/'Personalize.cs',root/'Panels.cs',root/'Guide.cs']
+        extra=['/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',root/'Home.cs',root/'RulePanel.cs',root/'Monitor.cs',root/'Surface.cs',root/'Glyphs.cs',root/'Settings.cs',root/'Workspace.cs',root/'Personalize.cs',root/'Panels.cs',root/'Guide.cs']
         extra+=['/resource:'+str(x)+',Guide.'+x.name for x in (root/'Guide').glob('*.png')]
         refs=['/r:'+str(csc.parent/'WPF'/(name+'.dll')) for name in ('PresentationCore','PresentationFramework','WindowsBase')]
         subprocess.run([csc,'/nologo','/optimize+','/platform:'+arch,'/codepage:65001','/define:TEST_UI','/out:'+str(app),'/r:System.Xaml.dll','/r:System.Windows.Forms.dll',*extra,*refs,*bridge,root/'Engine.cs',root/'Desktop.cs',root/'Workbench.cs','/r:System.Drawing.dll'],check=True)

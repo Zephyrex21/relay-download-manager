@@ -75,7 +75,10 @@ public partial class Desktop {
     }
     void MoveSelection(string queue){
         var targets=selected.Where(j=>!j.Busy && j.State!="Completed").ToArray();
-        engine.Update(()=>{foreach(var job in targets)job.Group=queue;});
+        engine.Update(()=>{foreach(var job in targets){
+            if(job.Group!=queue)job.AppliedRule=null;
+            job.Group=queue;
+        }});
         selected.Clear();Refresh();
     }
     bool IsStatus(Job j,string state){

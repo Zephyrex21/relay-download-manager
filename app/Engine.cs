@@ -70,6 +70,7 @@ public class Library {
     public int Retries=2;
     public string Proxy="";
     public List<QueueRule> Queues=new List<QueueRule>();
+    public List<DownloadRule> DownloadRules=new List<DownloadRule>();
     public List<CategoryRule> Categories=new List<CategoryRule>();
     public volatile int LimitKB;
     public string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
@@ -242,17 +243,19 @@ public partial class Engine {
     public Job Add(string url,string folder,string name=null,DateTime? startUtc=null,string group="Main",bool held=false) {
         return AddList(new[]{Parse(url)},folder,name,startUtc,group,held,false).First();
     }
-    public List<Job> AddList(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat=null){
+    public List<Job> AddList(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat=null,RoutePreview[] routes=null){
         if(urls.Length>500)throw new ArgumentException("Use at most 500 links at once.");
         lock(gate){
             var added=new List<Job>();
             var existing=new HashSet<string>(Data.Items.Select(j=>Parse(j.Url).AbsoluteUri));
             try {
-                foreach(var url in urls){
-                    string link=Parse(url.AbsoluteUri).AbsoluteUri;
+                for(int i=0;i<urls.Length;i++){
+                    string link=Parse(urls[i].AbsoluteUri).AbsoluteUri;
+                    var plan=routes==null?null:routes[i];
+                    if(plan!=null && plan.Duplicate)continue;
                     bool explicitRepeat=urls.Length==1 && repeat!=null && repeat.State=="Completed" && repeat.Url==link && Data.Items.Contains(repeat);
                     if(skip && !explicitRepeat && !existing.Add(link))continue;
-                    var next=Insert(link,folder,urls.Length==1?name:null,startUtc,group,held);
+                    var next=Insert(link,folder,urls.Length==1?name:null,startUtc,group,held,plan);
                     if(explicitRepeat)next.Expected=repeat.Expected;
                     added.Add(next);
                 }
@@ -264,14 +267,15 @@ public partial class Engine {
             }
         }
     }
-    Job Insert(string url,string folder,string name,DateTime? startUtc,string group,bool held) {
+    Job Insert(string url,string folder,string name,DateTime? startUtc,string group,bool held,RoutePreview plan=null) {
         var u=Parse(url);
         if(!Path.IsPathRooted(folder)) throw new ArgumentException("Choose a full folder path.");
         string requested=String.IsNullOrWhiteSpace(name)?Suggest(u):Clean(name);
         string path=Path.GetFullPath(Destination(requested,folder));
-        Directory.CreateDirectory(path);
         lock(gate) {
             Job j=new Job {AddedUtc=DateTime.UtcNow,Url=u.AbsoluteUri,Folder=path,Group=Rule(group).Name};
+            ApplyRoute(j,requested,path,plan);
+            Directory.CreateDirectory(j.Folder);
             if(held)j.State="Paused";
             if(startUtc.HasValue){j.State="Scheduled"; j.StartUtc=startUtc.Value;}
             j.Name=Unique(j,requested);

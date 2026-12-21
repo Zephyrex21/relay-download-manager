@@ -146,12 +146,13 @@ public partial class Desktop:Window {
     void Menu(Button b,Job j) {
         var menu=Flyout(b);
         Action<string,Action> item=(text,action)=>{
-            string glyph=text=="Recover download"?"retry":text=="Details"?"info":text.StartsWith("Edit")?"options":text.StartsWith("Locate")?"search":text.StartsWith("Calculate")?"shield":
+            string glyph=text=="Undo download rule"?"retry":text=="Recover download"?"retry":text=="Details"?"info":text.StartsWith("Edit")?"options":text.StartsWith("Locate")?"search":text.StartsWith("Calculate")?"shield":
                 text=="Download again"?"download":text=="Pause schedule"?"clock":text=="Archive history"?"history":text.StartsWith("Copy")?"copy":text=="Show in folder"?"folder":"trash";
             var entry=new MenuItem{Header=text,Icon=Icon(glyph,glyph=="trash"?"#C04150":muted,16)};
             entry.Click+=(s,e)=>Guard(action);menu.Items.Add(entry);
         };
         item("Details",()=>Details(j));
+        if(j.CanUndoRule)item("Undo download rule",()=>{engine.UndoRule(j);shown=null;Refresh();});
         if(!j.Busy && (j.State=="Failed" || j.State=="Paused"))item("Recover download",()=>RecoveryPanel(j));
         if(!j.Busy && j.State!="Completed")item("Edit link, queue or priority",()=>EditTransfer(j));
         if(Gone(j))item("Locate moved file…",()=>Locate(j));
@@ -376,6 +377,10 @@ public partial class Desktop:Window {
             var schedule=GridOf(170,0);schedule.Margin=M(0,16);Put(schedule,later);Put(schedule,when,1);p.Children.Add(schedule);
             var info=T("Local time • Keep Relay open for scheduled starts.",12,muted);info.Margin=M(0,5);p.Children.Add(info);
         }
+        var ruleBar=GridOf(0,140);ruleBar.Margin=M(0,12);
+        var review=Option("Preview download rules",engine.Data.DownloadRules.Any(r=>r.Enabled));review.Margin=M();
+        Put(ruleBar,review);Put(ruleBar,Btn("Manage rules","tag",()=>{ManageRules();review.IsChecked=engine.Data.DownloadRules.Any(r=>r.Enabled);}),1);
+        p.Children.Add(ruleBar);
         var error=T("",13,"#B43244");error.TextWrapping=TextWrapping.Wrap;error.Margin=M(0,10);p.Children.Add(error);
         var actions=Stack(true);actions.HorizontalAlignment=HorizontalAlignment.Right;actions.Margin=M(0,14);
         var cancel=Btn("Cancel",null,()=>w.Close());cancel.IsCancel=true;cancel.Margin=M(0,0,10);actions.Children.Add(cancel);
@@ -393,7 +398,14 @@ public partial class Desktop:Window {
                             throw new ArgumentException("Enter a future local date and time as YYYY-MM-DD HH:mm.");
                         start=local.ToUniversalTime();
                     }
-                    var added=engine.AddList(links,dir,name.Text,start,(string)chooseGroup.SelectedItem,hold.IsChecked==true,engine.Data.SkipDuplicates,repeat);
+                    RoutePreview[] plans=null;
+                    if(review.IsChecked==true){
+                        plans=ReviewRules(w,links,dir,name.Text,(string)chooseGroup.SelectedItem,engine.Data.SkipDuplicates && repeat==null,
+                            start.HasValue?"Schedule":hold.IsChecked==true?"Add paused":"Start download");
+                        if(plans==null)return;
+                        if(start.HasValue && start.Value<=DateTime.UtcNow)throw new ArgumentException("Choose a new start time.");
+                    }
+                    var added=engine.AddList(links,dir,name.Text,start,(string)chooseGroup.SelectedItem,hold.IsChecked==true,engine.Data.SkipDuplicates,repeat,plans);
                     if(added.Count==0)throw new ArgumentException("Those URLs are already in the library.");
                     RefreshGroup("All queues");
                     search.Clear();SelectFilter("All downloads");
@@ -700,6 +712,7 @@ public partial class Desktop:Window {
             var w=Application.Current.Windows.OfType<Window>().First(a=>a!=this);
             w.UpdateLayout();
             var parts=Descend((DependencyObject)w.Content).ToArray();
+            if(key=="rules" && !SettingText((DependencyObject)w.Content).Any(t=>t.Contains("Archive routing")))throw new Exception("Missing rule preview");
             if(key=="batch"){
                 var pattern=parts.OfType<TextBox>().Single(b=>b.Name=="Pattern");
                 pattern.Text="https://files.example/part-*.zip";
@@ -785,6 +798,8 @@ public partial class Desktop:Window {
                 Console.WriteLine("PASS action menu template");
                 Snapshot(Path.Combine(path,"empty.png"));
                 engine.Data.Folder=path;
+                var sizeRule=new DownloadRule{Name="Large documents",Domain="127.0.0.1",Extensions="pdf",MinMB=1,LimitKB=8000};
+                engine.Data.DownloadRules.Add(sizeRule);
                 var submitStep=Dispatcher.BeginInvoke(new Action(async()=>{
                     var dlg=Application.Current.Windows.OfType<Window>().First(w=>w!=this);
                     var p=Descend(dlg).OfType<StackPanel>().Single(x=>x.Name=="LinkForm");
@@ -795,11 +810,26 @@ public partial class Desktop:Window {
                     if(!((TextBlock)check.Children[0]).Text.Contains("Resume supported"))throw new Exception("Link inspection failed");
                     Capture((FrameworkElement)dlg.Content,"add");
                     Console.WriteLine("PASS Check link detected resume support in New download");
+                    // Schedule interaction before StartTransfer opens its modal review.
+                    var reviewStep=Dispatcher.BeginInvoke(new Action(async()=>{
+                        var review=Application.Current.Windows.OfType<Window>().Single(w=>w.Title.EndsWith("Review download rules"));
+                        var controls=Descend(review).OfType<Button>().ToArray();
+                        var sizes=controls.Single(b=>AutomationProperties.GetName(b)=="Check sizes");
+                        sizes.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        for(int i=0;i<300 && !sizes.IsEnabled;i++)await System.Threading.Tasks.Task.Delay(25);
+                        if(!SettingText((DependencyObject)review.Content).Any(t=>t=="Large documents"))throw new Exception("Size rule not matched");
+                        controls.Single(b=>AutomationProperties.GetName(b)=="Start download").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    }));
                     var submit=Descend(dlg).OfType<Button>().Single(x=>x.Name=="StartTransfer");
                     submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await reviewStep;
                 }));
                 Dialog(false,url+"/slow/Field-notes.pdf");await submitStep;
-                j=engine.Data.Items.First();stage++;timer.Start();
+                engine.Data.DownloadRules.Remove(sizeRule);
+                j=engine.Data.Items.First();
+                if(j.LimitKB!=8000 || j.AppliedRule!=sizeRule.Name)throw new Exception("Rule not applied");
+                Console.WriteLine("PASS New download, check sizes, review and apply rule");
+                stage++;timer.Start();
             } else if(stage==1 && j.Done>0 && j.Busy){
                 bulk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); stage++;
             } else if(stage==2 && !j.Busy){
@@ -869,6 +899,13 @@ public partial class Desktop:Window {
             } else if(stage==6){
                 Snapshot(Path.Combine(path,"dark.png"));timer.Stop();
                 CheckPopup(Queues,"queues");CheckPopup(Batch,"batch");CheckPopup(Options);CheckPopup(Categories,"category");CheckPopup(BrowserOptions,"browser");
+                CheckPopup(ManageRules);
+                CheckPopup(()=>RuleEditor(this,null));
+                var testRule=new DownloadRule{Name="Archive routing",Extensions="zip",LimitKB=512};
+                engine.Data.DownloadRules.Add(testRule);
+                CheckPopup(()=>ReviewRules(this,new[]{Engine.Parse("https://example.invalid/demo.zip")},path,null,"Main",true,"Add paused"),"rules");
+                engine.Data.DownloadRules.Remove(testRule);
+                Console.WriteLine("PASS download rule manager, editor and preview");
                 CheckPopup(Stats);CheckPopup(ArchiveWindow);Mini();mini.Close();
                 CheckPopup(()=>EditTransfer(engine.Data.Items.First()),"properties");
                 CheckPopup(()=>Dialog(true));
