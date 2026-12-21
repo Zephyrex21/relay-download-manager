@@ -9,7 +9,7 @@ dotnet publish hyperion/Lab -c Release -o app/bin/lab --configfile hyperion/NuGe
 python lab/transport.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
 ```
 
-Use the x86 host for the second architecture. Replace lab/transport.py with lab/recovery.py for the checkpoint test. That test kills only its own disposable child process after the first committed range. The driver accepts only explicit --loopback or --resume invocations and writes to a disposable folder. The production app never selects this path.
+Use the x86 host for the second architecture. Replace lab/transport.py with lab/recovery.py for the checkpoint test. That test kills only its own disposable child process after the first committed range. The driver accepts only explicit --loopback, --measure or --resume invocations and writes to a disposable folder. The production app never selects this path.
 
 ## WPF compatibility
 

@@ -33,6 +33,18 @@ python lab/baseline.py --app "$root/clean/app/Relay.exe" --out "$root/local.csv"
 
 A fresh driver process per trial sets one active download, adaptive scheduling off, zero retries and no speed limit. Timing begins immediately before Pump and ends at a terminal non-busy job, including probing, transfer, assembly, supplied digest verification, final move and state save. It excludes process startup, enqueue, and the independent Python recheck. Sampling roughly every 5 ms includes the engine driver and excludes the Python server, desktop and child processes. Working set is sampled, not an exact peak. CPU is process time across threads. Record errors and partial series, never discard failures. The smoke test in CI has one repetition and cannot establish a performance ranking.
 
+## P2 exploratory comparison
+
+[Interleaved raw measurements](lab/results/paired-p2.csv) use the same host, legacy executable and 32 MiB input. The experimental engine is commit `2a10ea6` with a timing wrapper on .NET 10.0.16 x64. Pass `--driver app/bin/lab/Relay.Lab.dll --host <absolute-x64-dotnet.exe>` to the benchmark command above after publishing the lab driver. One warm-up per engine/case preceded five randomized repetitions per engine/case. All 36 independent hashes passed. The test uses the non-resumable writer without limits. Each process starts fresh. JIT and initialization costs can affect measured CPU time.
+
+| Case | Legacy median ms (range) | Prototype median ms (range) | Legacy / prototype median CPU ms | Legacy / prototype median sampled working set, bytes |
+|---|---:|---:|---:|---:|
+| Full-stream fallback | 451 (405–489) | 461 (422–497) | 718 / 546 | 35,651,584 / 35,581,952 |
+| One connection | 469 (384–525) | 481 (457–507) | 437 / 890 | 35,631,104 / 35,938,304 |
+| Four connections | 468 (443–509) | 441 (403–506) | 515 / 828 | 36,237,312 / 36,536,320 |
+
+The prototype is slower in both one-connection cases. Four workers finish 27 ms sooner at the median but cost 313 ms more CPU. All elapsed-time ranges overlap. The prototype single-stream path skips probing. Its two single-connection cases therefore both make an ordinary GET. Only the legacy path includes queue persistence and Windows zone marking. The prototype adds an explicit data flush. The driver excludes app startup and includes transfer, whole-file verification and publication. This is not feature-equivalent, statistically conclusive or a reason to switch engines.
+
 ## Further evidence required
 
 Use identical conditions and randomized tool order, warm up and run at least five trials per scenario. Record exact hardware, builds, protocol, limits, cache and network. Report medians, variation, CPU, peak and steady RAM, handles, I/O, latency and failed checks. Separate local ceilings from real networks. Cover 1 GiB and 10+ GiB on SSD and HDD, low-memory devices, idle process trees, throttling, fairness, 10,000 jobs and fault recovery. Compare only available licensed versions of Prism, aria2, curl and IDM under equivalent conditions. No competitive benchmark has been run.
