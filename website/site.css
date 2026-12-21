@@ -104,6 +104,11 @@ footer span{margin-right:auto}
 footer span a{color:var(--blue)}
 
 /* Dialogs */
+.channels{display:grid;grid-template-columns:1fr 1fr;margin:20px 0 14px;padding:4px;border-radius:15px;background:var(--soft);border:1px solid var(--border)}
+.channels button{font-size:.9rem;font-weight:610;letter-spacing:-.025em;padding:11px 0;border-radius:11px;color:var(--sub)}
+.channels button[aria-pressed=true]{color:var(--blue);background:var(--panel);box-shadow:0 1px 6px #07173526}
+.notice a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+[data-build][hidden]{display:none}
 dialog{position:fixed;padding:34px;border:0;border-radius:26px;color:var(--ink);background:var(--back);width:min(94%,590px);max-height:92dvh;box-shadow:0 28px 120px #05102d45;scrollbar-width:thin;overscroll-behavior:contain}
 body:has(dialog[open]){overflow:hidden}
 dialog::backdrop{background:#061a37a6;backdrop-filter:blur(9px)}

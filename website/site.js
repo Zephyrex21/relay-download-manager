@@ -32,7 +32,24 @@ function show(dialog) {
     dialog.scrollTop = 0;
   }
 }
-onClick('[data-open]', el => show(document.getElementById(el.dataset.open)));
+function chooseChannel(channel) {
+  all('[data-build]').forEach(group => group.hidden = group.dataset.build !== channel);
+  all('[data-channel]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.channel === channel)));
+  $('.status').textContent = '';
+}
+onClick('[data-channel]', el => chooseChannel(el.dataset.channel));
+onClick('[data-open]', el => {
+  if (el.dataset.open === 'downloads') chooseChannel(el.dataset.version || 'stable');
+  show(document.getElementById(el.dataset.open));
+});
+function openBeta() {
+  if (location.hash === '#beta') {
+    chooseChannel('beta');
+    show($('#downloads'));
+  }
+}
+window.addEventListener('hashchange',openBeta);
+openBeta();
 onClick('[data-close]', el => el.closest('dialog').close());
 all('dialog').forEach(el => el.addEventListener('click', e => {
   if(e.target !== el) return;
