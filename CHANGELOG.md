@@ -4,6 +4,8 @@
 
 - Established a separate development line from 8.3.0-dev.1. Documented feature parity, dependencies, compatibility and security review requirements. No production runtime or release channel change.
 
+- Added repeatable loopback measurements and a read-only WPF import experiment with tested rollback for synthetic 8.0, 8.2 and 8.3 libraries.
+
 ## Existing 8.x lines
 
 - [8.3 development rules](docs/8.3-download-rules.md)

@@ -24,6 +24,16 @@ jobs:
         run: ./app/build.ps1
       - name: Verify both architectures and installer payloads
         run: python app/tests/packages.py
+      - name: Set up isolated runtime probes
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify read-only WPF compatibility and rollback
+        shell: pwsh
+        run: |
+          dotnet publish hyperion/Probe -c Release -o app/bin/probe --configfile hyperion/NuGet.Config
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python hyperion/tests/compat.py --host (Get-Command dotnet.exe).Source --probe app/bin/probe/Relay.Probe.dll --arch x64 --version 8.3 --legacy app/Relay.exe
       - name: Run regression checks
         run: python app/tests/regression.py
       - name: Check x86 regression cases

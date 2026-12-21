@@ -1,0 +1,18 @@
+# Isolated engineering probes
+
+These projects are never called by the 8.x installer, desktop or extension. They have no NuGet feeds, no telemetry and no update path. Use a development checkout on Windows and a .NET 10 SDK. No global runtime switch is required.
+
+## WPF compatibility
+
+Build the legacy app with `./app/build.ps1` from the repository root. Use the SDK's own desktop runtime, or pass the matching host from a private runtime directory.
+
+```powershell
+dotnet publish hyperion/Probe -c Release -o app/bin/probe --configfile hyperion/NuGet.Config
+python hyperion/tests/compat.py --host (Get-Command dotnet.exe).Source --probe app/bin/probe/Relay.Probe.dll --arch x64 --version 8.3 --legacy app/Relay.exe
+```
+
+For x86, pass an x86 dotnet.exe with Windows Desktop installed, change the architecture argument to x86 and choose app/bin/x86/Relay.exe. To exercise earlier schemas, use version 8.0 or 8.2 and the verified matching standalone executable. Only regenerate golden XML when deliberately capturing a reviewed legacy schema.
+
+The driver creates a synthetic library and two parts using the actual legacy assembly. It compares the schema to a checked-in fixture and adds an unknown element. The adapter accepts a private offline root containing library.xml and the matching part folders. It never resolves destinations stored inside the library. It preserves the original XML bytes, compares file digests, stages a separate directory and shows a read-only WPF grid. Unknown or damaged partial data is withheld. Indexing a library does not certify remote identity, a valid resume or durable storage.
+
+Rollback in this experiment means abandoning the candidate. The test intentionally damages the candidate, then loads the untouched source with the old binary. There is no live cutover or registration change. Never use the probe for an installed library. Moving live folders, importing files from external volumes and encrypting secrets require separate design and tests.
