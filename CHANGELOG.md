@@ -1,5 +1,12 @@
 # Changes
 
+## 9.0.0-dev.2 · In development
+
+- [Try Hyperion](docs/9.0.0-dev.2.md) for a single direct HTTPS download. The choice follows the job through pauses and restarts. Other jobs keep their current engine.
+- Save verified blocks on supported servers, check them again on resume and recover a verified file if the desktop closes during handoff.
+- Share queue scheduling, bandwidth limits and final filename selection with the existing engine. Surface checkpoint progress in transfer details.
+- Support upgrading the published x64 and x86 Dev 1 setups. Keep the local sample available in Settings.
+
 ## 9.0.0-dev.1 · Hyperion experimental
 
 - Added a [side-by-side preview](docs/9.0.0-dev.1.md) for x64 and x86. The experimental setup includes a local four-connection transfer in Settings → About. Ordinary URL downloads retain the established engine.

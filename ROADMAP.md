@@ -2,7 +2,7 @@
 
 This is the active engineering roadmap. It supersedes the earlier 8.x proposal for future work. The source plan is the owner-supplied Engineering Master Plan v1.0, SHA-256 `6bb3636b4d616dd6c2980b9b7a66f003f0bdacd980aae6676e3530bf2f028af3`. The original document stays outside the public tree. See [audit](docs/hyperion/AUDIT.md), [decisions](ARCHITECTURE.md), [evidence](BENCHMARKS.md), [threat model](SECURITY.md) and [phase log](docs/hyperion/PHASES.md).
 
-The 9.0.0-dev.1 [experimental package](docs/9.0.0-dev.1.md) exposes a local sample during Phase 2. It is separate from the later alpha, beta and stable milestones. Internet downloads remain on the existing desktop engine.
+The 9.0.0-dev.1 [experimental package](docs/9.0.0-dev.1.md) exposes a local sample during Phase 2. It is separate from the later alpha, beta and stable milestones. In [Dev 2](docs/9.0.0-dev.2.md), a user can select the engine for a single direct HTTPS download. All other paths retain the existing engine. Phase 2 remains open pending broader recovery tests, mixed workloads and resource measurements.
 
 Work proceeds in order. Verify the exit criteria before advancing. Keep 8.x available, never migrate live data implicitly, and publish only after separate release approval. Native WPF, offline operation, no mandatory service or telemetry and no paid API dependency are constraints.
 
