@@ -4,6 +4,16 @@
 
 WPF and the browser host drive the same 8.x Engine. The queue pump starts job threads. HTTP uses HttpWebRequest, a global network gate, bounded segment threads and an interlocked index. Adaptive mode creates extra fixed pieces, without splitting an active interval. FTP has its own request path. Data lives in an XML-serialized Library. Save writes a sibling .new file then replaces or moves it. Jobs reference .relay-<id> folders containing numbered .part files and sometimes assembled.tmp. A supplied SHA-256 is checked before moving a complete candidate. Recovery of an alternate source uses separate staging.
 
+## Dev 2 desktop integration
+
+Only an explicit selection in New download sets the per-job Hyperion flag. Existing library entries deserialize with that flag off. An unavailable companion leaves the job recoverable. The desktop never silently reinterprets Hyperion staging as numbered parts.
+
+The desktop owns scheduling and accounting. It reserves a bounded group of request slots, checks the packaged worker against its build identity and starts a process for one job. The request travels over redirected input. The worker reports the planned transfer size, revalidated bytes, new payload, committed blocks and retry deadlines. The parent acknowledges each payload charge after applying the existing rate limits. Closing the input cancels outstanding work. Shutdown or a crash can leave the queue's byte counter behind the journal. Only blocks rechecked against the journal count as reused.
+
+The worker writes directly to one file in the job's temporary directory. It persists a map for strong-validator range transfers. The desktop saves the computed SHA-256 before acknowledging the rename into verified staging. A restart checks this candidate's length and digest before resuming the desktop's normal completion path. The desktop alone picks the final collision-free name. An optional expected SHA-256 is independent of the worker's handoff digest.
+
+See [Dev 2 limits](docs/9.0.0-dev.2.md). A process per transfer and synchronous acknowledgments incur overhead. Measure memory and throughput before expanding the default path.
+
 ## Pending decisions
 
 | Decision | Direction and reason | Gate |

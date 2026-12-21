@@ -9,7 +9,7 @@
 </p>
 <p align="center">
   <img alt="Platform: Windows x64 and x86" src="https://img.shields.io/badge/platform-Windows%20x64%20%2B%20x86-1473EF">
-  <img alt="Development 9.0.0-dev.1" src="https://img.shields.io/badge/Hyperion-9.0.0--dev.1-8b5cf6">
+  <img alt="Development 9.0.0-dev.2" src="https://img.shields.io/badge/Hyperion-9.0.0--dev.2-8b5cf6">
   <img alt="Stable 8.0" src="https://img.shields.io/badge/stable-8.0-1473EF">
   <img alt="Runtime: .NET Framework 4.8" src="https://img.shields.io/badge/runtime-.NET%20Framework%204.8-512BD4">
   <a href="https://github.com/Zephyrex21/relay-download-manager/actions"><img alt="Build checks" src="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/ci.yml/badge.svg"></a>
@@ -17,7 +17,9 @@
 
 ## Relay 9.0 Hyperion
 
-**Main tracks 9.0.0-dev.1 experimental.** The [Hyperion preview](docs/9.0.0-dev.1.md) installs alongside Relay 8.x with a separate library. Open **Settings → About Relay → Run sample** to transfer and verify an 8 MiB file on your PC. The preview uses Hyperion for this sample and the established engine for internet downloads. For daily use, choose **8.0.0 stable**.
+**Development · [9.0.0-dev.2](docs/9.0.0-dev.2.md)** adds opt-in Hyperion transfers to the Windows queue. Build the setup, open **New download**, paste one direct HTTPS URL and select **Use Hyperion for this download**. The selection applies to one job. Existing jobs keep their engine.
+
+**Public preview · 9.0.0-dev.1.** The [Hyperion preview](docs/9.0.0-dev.1.md) installs alongside Relay 8.x with a separate library. Open **Settings → About Relay → Run sample** to transfer and verify an 8 MiB file on your PC. The preview uses Hyperion for this sample and the established engine for internet downloads. For daily use, choose **8.0.0 stable**.
 
 | Stage | Progress |
 | --- | --- |
@@ -85,7 +87,7 @@ To build both experimental setups on 64-bit Windows, install the .NET 10 SDK and
 python app/tests/preview.py
 ```
 
-The desktop-only command `./app/build.ps1` omits the Hyperion sample. Both builds use the x64 .NET Framework C# compiler and WPF libraries included with Windows. Build on 64-bit Windows. Find both architectures and their checksums in `app/bin/releases/<version>/`. Run `python app/tests/packages.py` to verify them.
+The desktop-only command `./app/build.ps1` omits the Hyperion worker and its local sample. Both builds use the x64 .NET Framework C# compiler and WPF libraries included with Windows. Build on 64-bit Windows. Find both architectures and their checksums in `app/bin/releases/<version>/`. Run `python app/tests/packages.py` to verify them.
 
 ## Website
 

@@ -63,3 +63,19 @@ The owner requested a separate developer setup. This is a sample of the engine i
 Local Windows x64 and x86 process checks passed. Built with build-hyperion.ps1, verified packages.py and preview.py (including Setup /test and the Settings method), and exercised regression.py, run.py --release, run.py --ui --visual, browser.cjs and popup.py. UI checks use a harness. The popup checks simulate sending. The x86 process runs under 64-bit Windows. This is not a completed P2 gate or a stable release. Measure more network conditions before expanding engine selection.
 
 [Main checks](https://github.com/Zephyrex21/relay-download-manager/actions/runs/50843464550) and the [release workflow](https://github.com/Zephyrex21/relay-download-manager/actions/runs/50843464333) passed for 4115824. GitHub published [9.0.0-dev.1](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.1) as a prerelease with two installers and a checksum manifest. Standalone packages omit the sample and are excluded. The website and README keep the stable, beta and experimental downloads separate. Check their release links with python app/tests/website.py.
+
+## 9.0.0-dev.2 · Opt-in transfers during P2
+
+The desktop can now run one direct HTTPS link per opted-in job. See [usage and reproduction](../9.0.0-dev.2.md) and [handoff design](../../ARCHITECTURE.md#dev-2-desktop-integration).
+
+Local verification used disposable directories on one 64-bit Windows PC. The x86 build ran under 64-bit Windows.
+
+- Both architectures passed package checks, the installed local sample and upgrade, reinstall and removal checks with copies of the published Dev 1 files.
+- Each initially passed 18 local scenarios in app/tests/direct.py. Coverage includes range and stream transfers, pause and resume in separate processes, a changed connection count, collision handling, throttling, an incorrect digest, invalid responses, dropped connections, redirects, reserved disk space, cancellation, a retry and a mixed queue. Synthetic staged files tested the verified rename boundary and changed size on restart. These cases simulate saved states rather than cutting power.
+- Both public HTTPS checks matched the pinned 7,602-byte README and the curl reference. The 4 MiB loopback pause test reused 1 MiB on restart on each architecture. Neither check measures comparative speed.
+- Existing regression and packaged transfer suites passed on x64 and x86. Browser tests passed, including popup tests with simulated extension APIs. Website checks retained the published Dev 1 links.
+- The WPF harness initially encountered a library sharing violation on x86 when opening a second reader during a save. The test now takes the same lock as the writer while reopening the file. Desktop checks passed on both targets, including explicit engine selection, the default path and 19 settings pages.
+
+The first hosted Windows run failed before the first request. Reproduced on both local builds by using UTF-8 for the Framework input writer. The worker now detects encoding preambles on the redirected stream. A nineteenth test covers UTF-8 input. Additional local checks on the initial builds included matching a 4,906,536-byte HTTPS package to the SDK cache and exiting the test desktop without shutdown after the first checkpoint. Both architectures resumed without fetching the first block again.
+
+P2 remains open. Next measure per-job worker overhead, transfer fairness and recovery under longer mixed workloads and real storage faults. This build does not change the public release channels.

@@ -90,7 +90,9 @@ class RelaySetup {
         string v81Beta1=path==app?"6F9A9F5E4D6B412B13123DD1D14C4D23B51B6B9D3188A03740F7173119593286":"3DFF447C32B4932E6DE3EAED972E77F563F6407205CA2BFEF75E12B8344CD8C4";
         string v82x64=path==app?"41B882BDD1723502B9012A66EE9FD5CB51F576574D31E3CC51C51AC350C1B8FD":"88FF12A50D5CB363C8155AC607F516A96B0A531B15E361E3B845C539BA0330EF";
         string v82x86=path==app?"91B301D9FD391844057D92FF1988EF676C06C621BBF8902A01B22D39EC04807F":"8DB1DB2D4506A8061FE1204C4F77404F61DEB1998941AAFE469D83CE6C47F834";
-        if(actual!=v82x64 && actual!=v82x86 && actual!=v81Beta1 && actual!=v80 && actual!=v80Local && actual!=v80Workspace && actual!=v70 && actual!=v60 && actual!=v51 && actual!=v1Hash && actual!=v11 && actual!=v20 && actual!=v30 && actual!=v40 && actual!=v50)throw new IOException("Unknown version at "+path+". Existing files were preserved.");
+        string dev1x64=path==app?"8FC1C58359F22D59BBCD77D91EC2AC82201B8281E9056EEF4323FE2DC3883F1B":"C0B508BAD2840FCC2DCF5C1DD6624E5587D0DD78CA9E22C46950DF57E1D490C7";
+        string dev1x86=path==app?"B912309591EB0AEFAB615CFE51317DB2A2BB58BB866CE1DACEF382E1B92B6B2F":"17DAEC86991B30E890D770EFFAA1B58037A43FEF3F2F954160ACC0A023C3C523";
+        if(actual!=dev1x64 && actual!=dev1x86 && actual!=v82x64 && actual!=v82x86 && actual!=v81Beta1 && actual!=v80 && actual!=v80Local && actual!=v80Workspace && actual!=v70 && actual!=v60 && actual!=v51 && actual!=v1Hash && actual!=v11 && actual!=v20 && actual!=v30 && actual!=v40 && actual!=v50)throw new IOException("Unknown version at "+path+". Existing files were preserved.");
         return true;
     }
     static void Replace(string path,byte[] bytes,string backup){
@@ -104,7 +106,15 @@ class RelaySetup {
         var bytes=Payload();
         var preview=Sample();
         bool hadSample=File.Exists(sample);
-        if(preview!=null)Verify(sample,preview);
+        bool replaceSample=false;
+        if(preview!=null && hadSample){
+            var previous=File.ReadAllBytes(sample);
+            replaceSample=Hash(previous)!=Hash(preview);
+            string digest=BitConverter.ToString(Convert.FromBase64String(Hash(previous))).Replace("-","");
+            if(replaceSample && digest!="E7A5283B8C63F6FB9CB7FA5259E2CBF89178D4466C174D8B500033A6EE79B84F" &&
+               digest!="4A87E3D3572312843BBF8C9BE89CE090558016F0A961F53FB100B5E329F395CE")
+                throw new IOException("Unknown Hyperion component. Existing files were preserved.");
+        }
         var launcher=File.ReadAllBytes(self);
         Directory.CreateDirectory(root);
         if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)throw new IOException("The installation folder is a link.");
@@ -121,7 +131,7 @@ class RelaySetup {
         try {
             if(replaceApp)Replace(app,bytes,app+suffix);else Write(app,bytes);
             if(replaceSetup)Replace(setup,launcher,setup+suffix);else Write(setup,launcher);
-            if(preview!=null)Write(sample,preview);
+            if(replaceSample)Replace(sample,preview,sample+suffix);else if(preview!=null)Write(sample,preview);
             Shortcut(menu);
             if(addDesktop)Shortcut(desktop);
             using(var k=Registry.CurrentUser.CreateSubKey(key)){
@@ -134,6 +144,7 @@ class RelaySetup {
                 k.SetValue("EstimatedSize",(bytes.Length+launcher.Length+(preview==null?0:preview.Length)+1023)/1024);
             }
         } catch {
+            if(File.Exists(sample+suffix))File.Replace(sample+suffix,sample,null);
             if(File.Exists(app+suffix))File.Replace(app+suffix,app,null);
             if(File.Exists(setup+suffix))File.Replace(setup+suffix,setup,null);
             if(!hadDesktop && Owned(desktop))File.Delete(desktop);
@@ -143,6 +154,7 @@ class RelaySetup {
             if(!hadApp && File.Exists(app) && Hash(File.ReadAllBytes(app))==Hash(bytes))File.Delete(app);
             throw;
         }
+        if(File.Exists(sample+suffix))File.Delete(sample+suffix);
         if(File.Exists(app+suffix))File.Delete(app+suffix);
         if(File.Exists(setup+suffix))File.Delete(setup+suffix);
     }
@@ -175,6 +187,7 @@ class RelaySetup {
     static int Check(string fixture) {
         if(fixture!=null){
             Directory.CreateDirectory(root);
+            if(File.Exists(Path.Combine(fixture,"Relay.Hyperion.exe")))File.Copy(Path.Combine(fixture,"Relay.Hyperion.exe"),sample);
             File.Copy(Path.Combine(fixture,"Relay.exe"),app);
             File.Copy(Path.Combine(fixture,"Relay-Setup.exe"),setup);
         }
@@ -219,7 +232,7 @@ class RelaySetup {
                 f.AutoScaleDimensions=new SizeF(96,96); f.AutoScaleMode=AutoScaleMode.Dpi;
                 var mark=new PictureBox{Image=f.Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(30,23,44,44)};
                 var title=new Label{Text="Install Relay",Font=new Font("Segoe UI",17,FontStyle.Bold),ForeColor=Color.FromArgb(23,33,58),Bounds=new Rectangle(83,26,423,44)};
-                var info=new Label{Text="Installs separately with a new library. Run the local Hyperion sample in Settings → About. Regular downloads use the 8.x engine.",Bounds=new Rectangle(29,87,471,51)};
+                var info=new Label{Text="Installs separately from Relay 8. Select Hyperion in New download for a direct HTTPS link. Other downloads keep the standard engine.",Bounds=new Rectangle(29,87,471,51)};
                 var path=new Label{Text=root,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,8,0),Bounds=new Rectangle(31,141,467,44),AutoEllipsis=true,ForeColor=Color.FromArgb(68,87,115),BackColor=Color.FromArgb(243,247,254),Font=new Font("Segoe UI",9)};
                 var box=new CheckBox{Text="Create a desktop shortcut",Checked=true,Bounds=new Rectangle(32,198,430,30)};
                 var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Bounds=new Rectangle(253,259,104,40)};

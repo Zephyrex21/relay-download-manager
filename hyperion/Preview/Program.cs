@@ -5,7 +5,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-// No user URLs, files or library access. Run the real range engine against
+if (args is ["--direct"]) return await DirectDownload.Run();
+
+// The local sample runs the real range engine against
 // an ephemeral, deterministic sample on this PC.
 if (args is not ["--sample"]) return 2;
 using var lifetime=new CancellationTokenSource(TimeSpan.FromSeconds(30));

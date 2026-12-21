@@ -91,6 +91,11 @@ with tempfile.TemporaryDirectory() as tmp:
         print('PASS internet zone marker')
     if '--ui' in sys.argv:
         app=folder/'desktop-check.exe'
+        if '--hyperion-ui' in sys.argv:
+            import shutil
+            worker=root/'bin/sample'/arch
+            bridge.extend(['/define:HYPERION',worker/'Identity.cs',root/'HyperionBridge.cs'])
+            shutil.copyfile(worker/'Relay.Hyperion.exe',folder/'Relay.Hyperion.exe')
         extra=['/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',root/'Home.cs',root/'RulePanel.cs',root/'Monitor.cs',root/'Surface.cs',root/'Glyphs.cs',root/'Settings.cs',root/'Workspace.cs',root/'Personalize.cs',root/'Panels.cs',root/'Guide.cs']
         extra+=['/resource:'+str(x)+',Guide.'+x.name for x in (root/'Guide').glob('*.png')]
         refs=['/r:'+str(csc.parent/'WPF'/(name+'.dll')) for name in ('PresentationCore','PresentationFramework','WindowsBase')]

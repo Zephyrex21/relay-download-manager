@@ -1,0 +1,65 @@
+"""Drive the installed .NET Framework queue and the packaged Hyperion worker."""
+import argparse, hashlib, os, shutil, subprocess, sys, tempfile
+from pathlib import Path
+app=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(app.parent/'lab'))
+from fixture import serve, block
+parser=argparse.ArgumentParser()
+parser.add_argument('--public',action='store_true')
+parser.add_argument('--x86',action='store_true')
+args=parser.parse_args()
+arch='x86' if args.x86 else 'x64'
+compiler=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp).resolve()
+    shutil.copyfile((app/'bin/x86' if args.x86 else app)/'Relay.exe',root/'Relay.exe')
+    shutil.copyfile(app/'bin/sample'/arch/'Relay.Hyperion.exe',root/'Relay.Hyperion.exe')
+    subprocess.run([compiler,'/nologo','/platform:'+arch,'/r:Relay.exe','/out:direct.exe',app/'tests/Direct.cs'],cwd=root,check=True)
+
+    def run(folder,url,mode):
+        print(arch,mode,flush=True)
+        # Isolate the code page change from the caller's console.
+        flags=subprocess.CREATE_NO_WINDOW if mode=='utf8' else 0
+        subprocess.run([root/'direct.exe',folder,url,mode],cwd=root,check=True,timeout=90,creationflags=flags)
+
+    if args.public:
+        url='https://raw.githubusercontent.com/Zephyrex21/relay-download-manager/41158244ba93f63b6f51298d155776964937a0ba/README.md'
+        expected=root/'reference.md'
+        subprocess.run(['curl.exe','--fail','--silent','--show-error','--max-time','30',url,'-o',expected],check=True)
+        run(root/'public',url,'public')
+        data=(root/'public/test.bin').read_bytes()
+        assert data==expected.read_bytes()
+        assert hashlib.sha256(data).hexdigest()=='383d79457834de04879e2cf5aa3c2b8ae1a23785853200547889d299cf50da9b'
+        print('PASS public HTTPS',arch,len(data),hashlib.sha256(data).hexdigest())
+    else:
+        with serve(4) as (base,digest,requests):
+            for i,(case,mode) in enumerate([
+                ('range','normal'),('ignore','normal'),('weak','normal'),('range','pause'),
+                ('range','collision'),('range','limited'),('range','bad-digest'),('wrong','invalid'),
+                ('changed','invalid'),('drop','invalid'),('redirect','invalid'),('range','reserve'),
+                ('slow','cancel'),('range','staged'),('range','corrupt'),('range','resized'),
+                ('retry503','retry'),('range','mixed'),('range','utf8')]):
+                folder=root/str(i)
+                url=base+'/'+case
+                start=len(requests)
+                if mode in ('staged','corrupt'):
+                    folder.mkdir()
+                    (folder/'fixture').write_bytes(b''.join(block(i) for i in range(64)))
+                run(folder,url,mode)
+                if mode in ('staged','corrupt'):
+                    assert len(requests)==start
+                if mode=='retry':
+                    assert requests[start:start+2]==[('/retry503','bytes=0-0')]*2
+                if mode=='mixed':
+                    assert hashlib.sha256((folder/'standard.bin').read_bytes()).hexdigest()==digest
+                if mode=='pause':
+                    start=len(requests)
+                    run(folder,url,'resume')
+                    assert len(requests)-start<5
+                if mode in ('bad-digest','invalid','reserve','cancel','corrupt','resized'):
+                    assert not (folder/'test.bin').exists()
+                else:
+                    file=folder/('test (2).bin' if mode=='collision' else 'test.bin')
+                    assert hashlib.sha256(file.read_bytes()).hexdigest()==digest
+                print('PASS',case,mode,flush=True)

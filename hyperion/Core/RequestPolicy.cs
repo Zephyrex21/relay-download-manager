@@ -56,6 +56,10 @@ public sealed partial class HttpTransfer
                 if (!deadlines.TryGetValue(origin,out var previous) || previous<untilTime)
                     deadlines[origin]=untilTime;
             }
+            if (desktop!=null) {
+                try { desktop.RetryAt(untilTime.UtcDateTime.Ticks); }
+                catch { response.Dispose(); throw; }
+            }
             if (attempt>=job.Retries) return response;
             response.Dispose();
         }
