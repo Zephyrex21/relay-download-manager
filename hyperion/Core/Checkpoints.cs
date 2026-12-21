@@ -44,7 +44,7 @@ public sealed partial class HttpTransfer
     }
 
     private async Task<long> RecoverRanges(TransferRequest job, FileStream file, EntityTagHeaderValue tag,
-        long total, IProgress<ProgressSnapshot>? progress, CancellationToken token)
+        long total, IProgress<ProgressSnapshot>? progress, RateBudget[] budgets, CancellationToken token)
     {
         var handle=file.SafeFileHandle;
         string path=file.Name+".json";
@@ -90,7 +90,7 @@ public sealed partial class HttpTransfer
             MaxDegreeOfParallelism=job.Connections,CancellationToken=token
         }, async (i,ct) => {
             long offset=i*block, length=Length(i);
-            await WriteRange(job.Source,handle,tag,offset,offset+length-1,total,_=>{},ct);
+            await WriteRange(job,budgets,handle,tag,offset,offset+length-1,total,_=>{},ct);
             string digest=await HashRange(handle,offset,length,ct);
             await writer.WaitAsync(ct);
             try

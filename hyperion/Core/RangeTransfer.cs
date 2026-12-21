@@ -21,25 +21,23 @@ public sealed partial class HttpTransfer
     }
 
     private async Task<long> Ranged(TransferRequest job, FileStream file,
-        IProgress<ProgressSnapshot>? progress, CancellationToken token)
+        IProgress<ProgressSnapshot>? progress, RateBudget[] budgets, CancellationToken token)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get,job.Source);
-        request.Headers.Range = new RangeHeaderValue(0,0);
         long total;
         EntityTagHeaderValue tag;
-        using (var response = await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token))
+        using (var response = await Send(job,0,0,null,token))
         {
             if (job.Resume && (response.StatusCode != HttpStatusCode.PartialContent ||
                 response.Headers.ETag is not { IsWeak:false }))
                 throw new InvalidDataException("Resume requires verified range support.");
             if (response.StatusCode == HttpStatusCode.OK)
-                return await FullBody(job,file,response,progress,token);
+                return await FullBody(job,file,response,progress,budgets,token);
             if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable ||
                 (response.StatusCode == HttpStatusCode.PartialContent &&
                  response.Headers.ETag is not { IsWeak:false }))
             {
                 response.Dispose();
-                return await Single(job,file,progress,token);
+                return await Single(job,file,progress,budgets,token);
             }
             tag = response.Headers.ETag ?? throw new InvalidDataException("Missing validator.");
             total = response.Content.Headers.ContentRange?.Length ?? 0;
@@ -54,7 +52,7 @@ public sealed partial class HttpTransfer
                 throw new InvalidDataException("Malformed probe.");
         }
         if (job.Resume)
-            return await RecoverRanges(job,file,tag,total,progress,token);
+            return await RecoverRanges(job,file,tag,total,progress,budgets,token);
         // Length reservation is not a durable checkpoint or proof of free space.
         file.SetLength(total);
         long written = 0;
@@ -74,19 +72,16 @@ public sealed partial class HttpTransfer
         // disposing the file, even when a peer fails or the user cancels.
         await Parallel.ForEachAsync(Enumerable.Range(0,count),
             new ParallelOptions{ MaxDegreeOfParallelism=count, CancellationToken=token },
-            async (index,ct) => await WriteRange(job.Source,handle,tag,Boundary(index),
+            async (index,ct) => await WriteRange(job,budgets,handle,tag,Boundary(index),
                 Boundary(index+1)-1,total,Report,ct));
         if (written!=total) throw new InvalidDataException("Incomplete transfer.");
         return total;
     }
 
-    private async Task WriteRange(Uri uri, SafeFileHandle handle, EntityTagHeaderValue tag,
+    private async Task WriteRange(TransferRequest job, RateBudget[] budgets, SafeFileHandle handle, EntityTagHeaderValue tag,
         long start, long end, long total, Action<int> report,CancellationToken token)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get,uri);
-        request.Headers.Range = new RangeHeaderValue(start,end);
-        request.Headers.IfRange = new RangeConditionHeaderValue(tag);
-        using var response = await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token);
+        using var response = await Send(job,start,end,tag,token);
         ValidateRange(response,start,end,total,tag);
         await using var body = await response.Content.ReadAsStreamAsync(token);
         using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -97,10 +92,11 @@ public sealed partial class HttpTransfer
             while (true)
             {
                 idle.CancelAfter(idleTimeout);
-                int n = await body.ReadAsync(buffer.AsMemory(),idle.Token);
+                int n = await body.ReadAsync(buffer.AsMemory(0,budgets.Length==0?buffer.Length:RateBudget.Quantum),idle.Token);
                 idle.CancelAfter(Timeout.InfiniteTimeSpan);
                 if (n==0) break;
                 if (n>end-position+1) throw new InvalidDataException("Range overflow.");
+                if (budgets.Length>0) await RateBudget.Charge(budgets,n,token);
                 await RandomAccess.WriteAsync(handle,buffer.AsMemory(0,n),position,token);
                 position+=n;
                 report(n);

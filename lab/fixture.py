@@ -10,7 +10,7 @@ def block(index):
     return hashlib.shake_256(b'relay-lab-v1/' + index.to_bytes(8, 'little')).digest(65536)
 
 @contextmanager
-def serve(mib, latency_ms=0, kib_per_second=0):
+def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None):
     payload = b''.join(block(i) for i in range(16 * mib))
     digest = hashlib.sha256(payload).hexdigest()
     requests = []
@@ -29,8 +29,15 @@ def serve(mib, latency_ms=0, kib_per_second=0):
         def do_GET(self):
             path = self.path
             interval = self.headers.get('Range')
+            if timeline is not None:
+                timeline.append((path, interval, time.monotonic()))
             requests.append((path, interval))
             time.sleep(latency_ms / 1000)
+            if path in ('/retry429','/retry503'):
+                if sum(p==path for p,_ in requests)==1:
+                    path='/'+path[-3:]
+                else:
+                    path='/range'
             if path in ('/429', '/503', '/401', '/redirect'):
                 self.send_response(302 if path == '/redirect' else int(path[1:]))
                 if path == '/redirect':

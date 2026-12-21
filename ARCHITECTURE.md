@@ -23,3 +23,11 @@ See the [.NET support policy](https://dotnet.microsoft.com/en-us/platform/suppor
 Contracts describe explicit job states, errors and cancellation. The orchestrator owns queues and policies. Storage owns staging, durable ranges and finalization. The transfer layer owns transport and exclusive range leases. The UI consumes progress snapshots. Keep these boundaries testable without creating projects for every type.
 
 Validate identity, interval and body length before accepting range data. Never append a full response at an offset. Flush bytes before publishing a checkpoint. Preserve old generations until replacement is durable. Verify length and expected digest before a same-volume, no-overwrite rename. Pause, cancel and finalization must tolerate repetition. Bound retries and respect backoff and bandwidth policy.
+
+## Transport experiment
+
+The 8.x engine remains the only production path. The lab uses a reusable client without proxy, redirects, ambient cookies or automatic decompression. A response must match the requested interval, length and strong validator. Each worker waits for its own write before reading again. This bounds in-flight application buffers without an additional writer queue. The per-server socket limit is eight. It does not ensure fair allocation among jobs.
+
+One rate bucket belongs to each limited transfer. Queue and engine buckets can be shared. The implementation charges body bytes after reads and before writes, in chunks of at most 16 KiB. The burst cap is the larger of one quantum and 100 ms of traffic. Headers, the range probe and socket buffers are outside the accounting. Cancellation can forfeit credit. Limits apply to payload delivery, not instantaneous traffic on the wire.
+
+HTTP 429 and 503 responses set a shared origin deadline. Each request can retry up to four times with exponential delay and jitter. Longer server deadlines win. Waits over 30 seconds return an error to the caller and leave the deadline active. An interrupted body fails the current lease. Durable recovery must reconcile it before reuse.

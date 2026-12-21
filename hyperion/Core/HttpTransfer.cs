@@ -9,13 +9,16 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
 {
     private readonly HttpClient client;
     private readonly TimeSpan idleTimeout;
-    public HttpTransfer(TimeSpan? idleTimeout = null)
+    private readonly RateBudget? global;
+    public HttpTransfer(TimeSpan? idleTimeout = null, RateBudget? global = null)
     {
+        this.global = global;
         this.idleTimeout = idleTimeout ?? TimeSpan.FromSeconds(15);
         client = new HttpClient(new SocketsHttpHandler {
             AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.None,
             UseCookies = false,
+            UseProxy = false,
             MaxConnectionsPerServer = 8,
             ConnectTimeout = TimeSpan.FromSeconds(5),
             PooledConnectionLifetime = TimeSpan.FromMinutes(5)
@@ -32,6 +35,10 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             job.Source.UserInfo.Length != 0 || !job.Source.IsLoopback)
             throw new ArgumentException("This development transport only accepts loopback fixtures.");
         if (job.Connections is < 1 or > 8) throw new ArgumentOutOfRangeException(nameof(job));
+        if (job.FileBytesPerSecond<0 || job.Retries is < 0 or > 4)
+            throw new ArgumentOutOfRangeException(nameof(job));
+        var budgets = new[]{job.FileBytesPerSecond>0 ? new RateBudget(job.FileBytesPerSecond) : null,
+            job.QueueBudget,global}.OfType<RateBudget>().Distinct().ToArray();
         var expected = job.ExpectedSha256 is null ? null : Convert.FromHexString(job.ExpectedSha256);
         if (expected != null && expected.Length != SHA256.HashSizeInBytes)
             throw new ArgumentException("Supply a complete SHA-256 value.");
@@ -60,8 +67,8 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             {
                 owned = true;
                 total = job.Connections == 1 && !job.Resume
-                    ? await Single(job,output,progress,cancellation)
-                    : await Ranged(job,output,progress,cancellation);
+                    ? await Single(job,output,progress,budgets,cancellation)
+                    : await Ranged(job,output,progress,budgets,cancellation);
                 if (output.Length != total) throw new InvalidDataException("Incomplete staged file.");
                 progress?.Report(new(TransferStage.Verifying, total, total));
                 output.Flush(true);
@@ -96,14 +103,14 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
     }
 
     private async Task<long> Single(TransferRequest job, FileStream file,
-        IProgress<ProgressSnapshot>? progress, CancellationToken token)
+        IProgress<ProgressSnapshot>? progress, RateBudget[] budgets, CancellationToken token)
     {
-        using var response = await client.GetAsync(job.Source,HttpCompletionOption.ResponseHeadersRead,token);
-        return await FullBody(job,file,response,progress,token);
+        using var response = await Send(job,null,null,null,token);
+        return await FullBody(job,file,response,progress,budgets,token);
     }
 
     private async Task<long> FullBody(TransferRequest job, FileStream file, HttpResponseMessage response,
-        IProgress<ProgressSnapshot>? progress, CancellationToken token)
+        IProgress<ProgressSnapshot>? progress, RateBudget[] budgets, CancellationToken token)
     {
         if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentRange != null)
             throw new InvalidDataException("Expected a full response.");
@@ -120,11 +127,12 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             while (true)
             {
                 idle.CancelAfter(idleTimeout);
-                int read = await body.ReadAsync(buffer.AsMemory(),idle.Token);
+                int read = await body.ReadAsync(buffer.AsMemory(0,budgets.Length==0?buffer.Length:RateBudget.Quantum),idle.Token);
                 idle.CancelAfter(Timeout.InfiniteTimeSpan);
                 if (read == 0) break;
                 if (length.HasValue && read > length.Value-done)
                     throw new InvalidDataException("Unexpected body length.");
+                if (budgets.Length>0) await RateBudget.Charge(budgets,read,token);
                 await file.WriteAsync(buffer.AsMemory(0,read),token);
                 done = checked(done+read);
                 progress?.Report(new(TransferStage.Transferring,done,length));

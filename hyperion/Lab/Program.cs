@@ -1,13 +1,23 @@
 using Relay.Core;
 using System.Diagnostics;
 
-if (args.Length != 5 || args[0] is not ("--loopback" or "--resume" or "--measure")) return 2;
-using var engine = new HttpTransfer();
+if (args.Length != 5 || args[0] is not ("--loopback" or "--resume" or "--measure" or "--file" or "--global" or "--queue" or "--retry")) return 2;
+const int rate=2*1024*1024;
+using var engine = new HttpTransfer(global:args[0]=="--global"?new RateBudget(rate):null);
 using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-var request = new TransferRequest(new Uri(args[1]),args[2],args[3],int.Parse(args[4]),args[0]=="--resume");
+var request = new TransferRequest(new Uri(args[1]),args[2],args[3],int.Parse(args[4]),args[0]=="--resume",
+    args[0]=="--file"?rate:0,args[0]=="--queue"?new RateBudget(rate):null,args[0]=="--retry"?1:0);
 var watch = new WatchProgress(cancel);
 try
 {
+    if (args[0] is "--queue" or "--global")
+    {
+        var other=request with {Destination=request.Destination+".second"};
+        var tasks=new[]{engine.DownloadAsync(request,null,cancel.Token),
+                        engine.DownloadAsync(other,null,cancel.Token)};
+        await Task.WhenAll(tasks);
+        return 0;
+    }
     if (args[0]=="--measure")
     {
         using var process = Process.GetCurrentProcess();
@@ -44,6 +54,8 @@ sealed class WatchProgress(CancellationTokenSource cancel) : IProgress<ProgressS
 {
     public void Report(ProgressSnapshot snapshot)
     {
+        if (snapshot.Stage==TransferStage.Checkpointed && Environment.GetEnvironmentVariable("RELAY_LAB_PAUSE")=="1")
+            cancel.Cancel();
         if (snapshot.Stage==TransferStage.Checkpointed && Environment.GetEnvironmentVariable("RELAY_LAB_HOLD")=="1")
         {
             Console.WriteLine("checkpoint");

@@ -9,6 +9,20 @@ parser.add_argument('--driver',required=True)
 args=parser.parse_args()
 
 with serve(4) as (base,digest,requests):
+    with tempfile.TemporaryDirectory() as tmp:
+        target=Path(tmp)/'paused.bin'
+        cmd=[args.host,args.driver,'--resume',base+'/range',target,digest,'1']
+        paused=subprocess.run(cmd,timeout=35,env=dict(os.environ,RELAY_LAB_PAUSE='1'))
+        assert paused.returncode==5 and not target.exists()
+        meta=json.loads(Path(str(target)+'.partial.json').read_bytes())
+        assert list(meta['Pieces'])==['0']
+        start=len(requests)
+        subprocess.run(cmd[:-1]+['4'],check=True,timeout=35)
+        assert hashlib.sha256(target.read_bytes()).hexdigest()==digest
+        assert ('/range','bytes=0-1048575') not in requests[start:]
+        assert set(target.parent.iterdir())=={target}
+        print('PASS pause and resume')
+
     for case in ('restart','damaged','bad-json','wrong-id','bounds','truncated','conflict'):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
@@ -24,6 +38,12 @@ with serve(4) as (base,digest,requests):
                     meta=json.loads(journal.read_bytes())
                     assert meta['Generation']==1 and list(meta['Pieces'])==['0']
                     assert base not in journal.read_text()
+                    if case=='restart':
+                        before=len(requests)
+                        other=subprocess.run(cmd,timeout=10,capture_output=True)
+                        assert other.returncode==4 and len(requests)==before
+                        assert json.loads(journal.read_bytes())==meta
+                        print('PASS competing writer rejected')
                 finally:
                     if proc.poll() is None:
                         proc.kill()

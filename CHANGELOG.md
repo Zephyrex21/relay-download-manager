@@ -6,6 +6,8 @@
 
 - Added repeatable loopback measurements and a read-only WPF import experiment with tested rollback for synthetic 8.0, 8.2 and 8.3 libraries.
 
+- Added a loopback-only HTTP prototype with checked parallel writes, opt-in checkpoint recovery, layered rate limits and bounded retries. The first randomized x64 comparison found higher CPU use. The new transport remains disabled in the app.
+
 ## Existing 8.x lines
 
 - [8.3 development rules](docs/8.3-download-rules.md)

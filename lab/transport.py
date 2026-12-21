@@ -1,5 +1,5 @@
 """Drive only the test executable, with disposable destinations."""
-import argparse, os, subprocess, hashlib, tempfile
+import argparse, os, subprocess, hashlib, tempfile, time
 from pathlib import Path
 from fixture import serve,block
 
@@ -8,7 +8,8 @@ parser.add_argument('--host',required=True)
 parser.add_argument('--driver',required=True)
 args=parser.parse_args()
 
-with serve(4) as (base,digest,requests), tempfile.TemporaryDirectory() as tmp:
+timeline=[]
+with serve(4,timeline=timeline) as (base,digest,requests), tempfile.TemporaryDirectory() as tmp:
     folder=Path(tmp)
     out=folder/'test.bin'
 
@@ -54,3 +55,23 @@ with serve(4) as (base,digest,requests), tempfile.TemporaryDirectory() as tmp:
         run(case,4,code=4)
     run('range',4,code=4,expected='00'*32)
     run('slow',4,code=5)
+
+    for flag,case,minimum in [('file','range',1.8),('queue','range',3.7),('global','range',3.7),
+                              ('retry','retry429',1),('retry','retry503',1)]:
+        initial=len(requests)
+        begin=time.monotonic()
+        subprocess.run([args.host,args.driver,'--'+flag,base+'/'+case,out,digest,'4'],
+                       timeout=22,check=True)
+        elapsed=time.monotonic()-begin
+        assert elapsed>=minimum, (flag,case,elapsed)
+        paths=[out]
+        if flag in ('queue','global'):
+            paths.append(Path(str(out)+'.second'))
+        if flag=='retry':
+            probes=[t for p,h,t in timeline if p=='/'+case and h=='bytes=0-0']
+            assert len(requests)-initial==6 and len(probes)==2
+            assert probes[1]-probes[0]>=.99, (case,probes)
+        for item in paths:
+            assert hashlib.sha256(item.read_bytes()).hexdigest()==digest
+            item.unlink()
+        print('PASS',flag,case,round(elapsed,3))
