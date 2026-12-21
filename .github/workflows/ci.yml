@@ -19,15 +19,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build Relay
-        shell: pwsh
-        run: ./app/build.ps1
-      - name: Verify both architectures and installer payloads
-        run: python app/tests/packages.py
-      - name: Set up isolated runtime probes
+      - name: Set up runtime for the sample and isolated probes
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Build both desktop setups with the Hyperion sample
+        shell: pwsh
+        run: ./build-hyperion.ps1
+      - name: Verify both architectures and installer payloads
+        run: python app/tests/packages.py
+      - name: Test the sample through the desktop entry point and setup
+        run: python app/tests/preview.py
+      - name: Check experimental links and release channels
+        run: python app/tests/website.py
       - name: Verify read-only WPF compatibility and rollback
         shell: pwsh
         run: |

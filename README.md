@@ -53,6 +53,12 @@ Relay is a native Windows download manager with parallel connections, a flexible
 
 Relay requires .NET Framework 4.8. Current builds are unsigned. Verify your download and back up your library before updating. Quit Relay before running setup.
 
+**9.0.0-dev.1 · Hyperion experimental**
+
+[64-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.1/Relay-9.0.0-dev.1-x64-Setup.exe) · [32-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.1/Relay-9.0.0-dev.1-x86-Setup.exe) · [Release notes and checksums](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.1)
+
+These setups include the local Hyperion test. Choose one architecture. The preview runs separately from 8.x.
+
 **8.2.0 Beta 1 · Browser handoff**
 
 Review links before sending them, check the desktop connection and return eligible captures to your browser. Includes download recovery from 8.1. Reload the updated extension after exporting it from Browser integration.

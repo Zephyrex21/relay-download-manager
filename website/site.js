@@ -50,14 +50,18 @@ onClick('[data-open]', el => {
   if (el.dataset.platform) $('[data-arch][aria-pressed="true"]').focus();
   show(document.getElementById(el.dataset.open));
 });
-function openBeta() {
+function openDownloadLink() {
+  if (location.hash === '#experimental') {
+    chooseChannel('experimental');
+    show($('#downloads'));
+  }
   if (['#beta', '#beta-x86', '#beta-x64'].includes(location.hash)) {
     chooseChannel('beta', location.hash === '#beta-x86' ? 'x86' : 'x64');
     show($('#downloads'));
   }
 }
-window.addEventListener('hashchange',openBeta);
-openBeta();
+window.addEventListener('hashchange',openDownloadLink);
+openDownloadLink();
 onClick('[data-close]', el => el.closest('dialog').close());
 all('dialog').forEach(el => el.addEventListener('click', e => {
   if(e.target !== el) return;
