@@ -9,7 +9,7 @@ const events=[],requests=[];let rules={},session={};
 global.crypto ??= crypto.webcrypto;
 global.chrome={
   runtime:{onInstalled:{addListener(){}},sendNativeMessage:async (host,msg)=>{
-    assert.equal(host,"com.relaydownloads.desktop");events.push(msg.url);requests.push(msg.requestId);
+    assert.equal(host,"com.relaydownloads.hyperion");events.push(msg.url);requests.push(msg.requestId);
     return {ok,requestId:msg.requestId,name:'test.zip',folder:'Archives',state:'Queued'};
   }},
   downloads:{onCreated:{addListener:f=>created=f},pause:async n=>events.push("pause"),resume:async n=>events.push("resume")},

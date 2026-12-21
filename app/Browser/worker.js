@@ -1,4 +1,4 @@
-const native = "com.relaydownloads.desktop";
+const native = "com.relaydownloads.hyperion";
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => chrome.contextMenus.create({
     id: "relay", title: "Download with Relay", contexts: ["link"],

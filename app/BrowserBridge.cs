@@ -12,10 +12,10 @@ using Microsoft.Win32;
 
 namespace Relay {
 internal static class BrowserBridge {
-    public const string Origin="chrome-extension://knohcnpdgfjnnhcfngfdehcookokaceh/";
-    const string Host="com.relaydownloads.desktop";
+    public const string Origin="chrome-extension://nfafenilfiomajbmlliplijjjpknikmf/";
+    const string Host="com.relaydownloads.hyperion";
     static readonly string Exe=Assembly.GetExecutingAssembly().Location;
-    static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayDownloads");
+    static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayHyperionDev");
     public static readonly string Extension=Path.Combine(Root,"Browser");
     static readonly string Manifest=Path.Combine(Root,"native-host.json");
     static readonly string[] Keys={@"Software\Google\Chrome\NativeMessagingHosts\"+Host,@"Software\Microsoft\Edge\NativeMessagingHosts\"+Host};
@@ -43,7 +43,7 @@ internal static class BrowserBridge {
         }
     }
     static string Channel {
-        get {return "RelayDownload-"+WindowsIdentity.GetCurrent().User.Value+"-"+Process.GetCurrentProcess().SessionId;}
+        get {return "RelayHyperionDev-"+WindowsIdentity.GetCurrent().User.Value+"-"+Process.GetCurrentProcess().SessionId;}
     }
     static string Read(Stream input) {
         var reader=new BinaryReader(input);
@@ -121,7 +121,7 @@ internal static class BrowserBridge {
             if(launch) {
                 if(!Enabled)throw new InvalidOperationException();
                 Mutex running;
-                if(Mutex.TryOpenExisting("Local\\Relay.Downloads.839650",out running))running.Dispose();
+                if(Mutex.TryOpenExisting("Local\\Relay.Hyperion.Dev1",out running))running.Dispose();
                 else Process.Start(new ProcessStartInfo(Exe,"--from-browser"){UseShellExecute=false});
             }
             using(var client=new NamedPipeClientStream(".",channel,PipeDirection.InOut,PipeOptions.Asynchronous,TokenImpersonationLevel.Identification)){

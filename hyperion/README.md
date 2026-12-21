@@ -1,6 +1,6 @@
 # Isolated engineering probes
 
-These projects are never called by the 8.x installer, desktop or extension. They have no NuGet feeds, no telemetry and no update path. Use a development checkout on Windows and a .NET 10 SDK. No global runtime switch is required.
+These projects are never called by the 8.x installer, desktop or extension. Core, Lab and Probe can be built offline. The optional 9.0 Preview package restores runtime packs from NuGet through build-hyperion.ps1. Use a development checkout on Windows and a .NET 10 SDK. No global runtime switch is required.
 
 ## Transport checks
 

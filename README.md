@@ -9,10 +9,25 @@
 </p>
 <p align="center">
   <img alt="Platform: Windows x64 and x86" src="https://img.shields.io/badge/platform-Windows%20x64%20%2B%20x86-1473EF">
-  <img alt="Version 8.0" src="https://img.shields.io/badge/version-8.0-1473EF">
+  <img alt="Development 9.0.0-dev.1" src="https://img.shields.io/badge/Hyperion-9.0.0--dev.1-8b5cf6">
+  <img alt="Stable 8.0" src="https://img.shields.io/badge/stable-8.0-1473EF">
   <img alt="Runtime: .NET Framework 4.8" src="https://img.shields.io/badge/runtime-.NET%20Framework%204.8-512BD4">
   <a href="https://github.com/Zephyrex21/relay-download-manager/actions"><img alt="Build checks" src="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/ci.yml/badge.svg"></a>
 </p>
+
+## Relay 9.0 Hyperion
+
+**Main tracks 9.0.0-dev.1 experimental.** The [Hyperion preview](docs/9.0.0-dev.1.md) installs alongside Relay 8.x with a separate library. Open **Settings → About Relay → Run sample** to transfer and verify an 8 MiB file on your PC. The preview uses Hyperion for this sample and the established engine for internet downloads. For daily use, choose **8.0.0 stable**.
+
+| Stage | Progress |
+| --- | --- |
+| Baseline | Rebuilt the 8.3 development source and recorded transfer results on Windows. |
+| Compatibility | Tested copying and reopening synthetic 8.0, 8.2 and 8.3 libraries. Live migration is still pending. |
+| Transfer engine | Testing parallel writes, pause and resume, bandwidth sharing and work redistribution on x64 and x86. |
+| Next | Test storage failures and recovery across 1,000 seeded trials. Measure CPU and memory on more machines. |
+| Before release | Verify browser handoff, large libraries, accessibility, upgrade and rollback. Publish comparisons and test opt-in builds before stable. |
+
+[Roadmap](ROADMAP.md) · [Test log](docs/hyperion/PHASES.md) · [Benchmark results](BENCHMARKS.md)
 
 ![Relay desktop dashboard](website/assets/active.png)
 
@@ -57,13 +72,14 @@ Review links before sending them, check the desktop connection and return eligib
 
 ## Build from source
 
-On Windows, open PowerShell at the repository root and run
+To build both experimental setups on 64-bit Windows, install the .NET 10 SDK and run these commands from the repository root. The first build downloads runtime packs.
 
 ```powershell
-./app/build.ps1
+./build-hyperion.ps1
+python app/tests/preview.py
 ```
 
-The build uses the x64 .NET Framework C# compiler and WPF libraries included with Windows. Build on 64-bit Windows. Find both architectures and their checksums in `app/bin/releases/<version>/`. Run `python app/tests/packages.py` to verify them.
+The desktop-only command `./app/build.ps1` omits the Hyperion sample. Both builds use the x64 .NET Framework C# compiler and WPF libraries included with Windows. Build on 64-bit Windows. Find both architectures and their checksums in `app/bin/releases/<version>/`. Run `python app/tests/packages.py` to verify them.
 
 ## Website
 
@@ -92,6 +108,8 @@ The interactive desktop suite runs with `python app/tests/run.py --ui` on an ava
 | Path | Purpose |
 | --- | --- |
 | `app/` | Native C# download engine, WPF interface and installer |
+| `hyperion/` | Experimental engine, sample, compatibility checks and lab driver |
+| `lab/` | Reproducible fixtures, test scripts and measurements |
 | `app/Browser/` | Browser extension source |
 | `app/Guide/` | Embedded offline guide images |
 | `app/tests/` | Transfer, browser and desktop regression checks |

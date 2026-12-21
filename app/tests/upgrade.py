@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
         for args in [[],[previous]]:
             subprocess.run([binary/'Relay-Setup.exe','/test',*args],check=True,timeout=90)
         print('PASS isolated clean install, upgrade, reinstall and uninstall')
-    for version,source in [(legacy,previous),(83,binary)]:
+    for version,source in [(legacy,previous),(90,binary)]:
         test=Path(tmp)/(str(legacy)+'-'+str(version))
         test.mkdir()
         shutil.copyfile(source/'Relay.exe',test/'Relay.exe')

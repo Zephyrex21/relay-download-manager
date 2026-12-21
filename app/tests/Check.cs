@@ -180,7 +180,7 @@ class Check {
         BrowserBridge.Export(Path.Combine(root,"extension"));
         e.Data.Folder=root;
         BrowserBridge.Listen(channel,(link,messageId)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId));
-        Assert(Handoff(null,channel,null,"ping").Contains("8.3.0"),"native host status without queue mutation");
+        Assert(Handoff(null,channel,null,"ping").Contains("9.0.0"),"native host status without queue mutation");
         Assert(!Message("file:///C:/sample",channel),"reject local path");
         Assert(Message(url+"/bridge.pdf",channel),"browser native messaging to queue");
         Complete(e,sent,data);

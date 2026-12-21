@@ -9,7 +9,7 @@ const $=id=>document.getElementById(id);
 async function checkConnection(){
   const label=$('connection');
   try{
-    const reply=await chrome.runtime.sendNativeMessage('com.relaydownloads.desktop',{action:'ping'});
+    const reply=await chrome.runtime.sendNativeMessage('com.relaydownloads.hyperion',{action:'ping'});
     if(!reply?.ok || !reply.version)throw Error();
     label.textContent="Connected · "+reply.version+" · "+reply.arch;
     label.dataset.ready="true";
@@ -29,7 +29,7 @@ async function showFallback(){
     $('handback').disabled=true;
     try{
       if(!await pausedCopy(fallback))throw Error();
-      const reply=await chrome.runtime.sendNativeMessage('com.relaydownloads.desktop',{action:'pauseCapture',requestId:fallback.key});
+      const reply=await chrome.runtime.sendNativeMessage('com.relaydownloads.hyperion',{action:'pauseCapture',requestId:fallback.key});
       if(!reply?.ok || reply.requestId!==fallback.key || !['Paused','Failed'].includes(reply.state))throw Error();
       if(!await pausedCopy(fallback))throw Error();
       await chrome.downloads.resume(fallback.id);
@@ -131,7 +131,7 @@ $('send').onclick=async()=>{
     for(const [i,file] of queue.entries()){
       $('last').textContent='Sending '+(i+1)+' of '+queue.length;
       file.requestId??=crypto.randomUUID();
-      const response=await chrome.runtime.sendNativeMessage('com.relaydownloads.desktop',{url:file.url,requestId:file.requestId});
+      const response=await chrome.runtime.sendNativeMessage('com.relaydownloads.hyperion',{url:file.url,requestId:file.requestId});
       if(!response?.ok || (response.requestId && response.requestId!==file.requestId))throw Error();
       selected.delete(file);
       delete file.requestId;

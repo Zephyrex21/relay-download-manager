@@ -950,10 +950,10 @@ public partial class Desktop:Window {
         test=args.Length==3 && args[0]=="--self-test" && args[2].StartsWith("http://127.0.0.1:");
 #endif
         bool owner;
-        using(var single=new Mutex(true,test?Guid.NewGuid().ToString():"Local\\Relay.Downloads.839650",out owner)){
+        using(var single=new Mutex(true,test?Guid.NewGuid().ToString():"Local\\Relay.Hyperion.Dev1",out owner)){
             try {
                 if(!owner){if(!args.Contains("--from-browser"))MessageBox.Show("Relay is already running.");return 0;}
-                string path=test?Path.Combine(args[1],"ui"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayDownloads");
+                string path=test?Path.Combine(args[1],"ui"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayHyperionDev");
                 var app=new Application();
                 if(!SystemParameters.HighContrast)app.Resources[typeof(ScrollBar)]=scrollSkin;
                 var engine=new Engine(path);

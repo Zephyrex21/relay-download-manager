@@ -11,6 +11,29 @@ using Forms=System.Windows.Forms;
 
 namespace Relay {
 public partial class Desktop {
+#if HYPERION
+    internal static void RunHyperion(IProgress<int> progress){
+        string sample=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Relay.Hyperion.exe");
+        using(var file=File.OpenRead(sample))
+        using(var sha=System.Security.Cryptography.SHA256.Create()){
+            if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=SampleBuild.Hash)throw new IOException();
+            var info=new System.Diagnostics.ProcessStartInfo(sample,"--sample"){
+                UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true
+            };
+            using(var proc=System.Diagnostics.Process.Start(info)){
+                string line;
+                bool passed=false;
+                while((line=proc.StandardOutput.ReadLine())!=null){
+                    int percent;
+                    if(int.TryParse(line,out percent))progress.Report(percent);
+                    if(line=="verified")passed=true;
+                }
+                proc.WaitForExit();
+                if(!passed||proc.ExitCode!=0)throw new IOException();
+            }
+        }
+    }
+#endif
     static Border GroupCard(params UIElement[] children){
         var stack=Stack();
         foreach(var child in children){
@@ -321,6 +344,27 @@ public partial class Desktop {
         pages[7].Children.Add(GroupCard(
             SettingRow("Created by Zephyrex21",profileUrl,profile,182),
             SettingRow("Release","Local build   ·   Unsigned",T(Release.Label,14,muted,true),140)));
+#if HYPERION
+        var runSample=Btn("Run sample","play",null,true);
+        runSample.Name="RunHyperionSample";
+        var sampleText=T("8 MiB   ·   Four connections   ·   Local only",13,muted);
+        sampleText.TextWrapping=TextWrapping.Wrap;
+        var sampleBox=Stack();
+        sampleBox.Children.Add(SettingRow("Hyperion engine preview","Try a temporary file on this PC. Internet downloads still use the 8.x engine.",runSample,146));
+        sampleText.Margin=M(16,0,16,12);sampleBox.Children.Add(sampleText);
+        pages[7].Children.Add(GroupCard(sampleBox));
+        runSample.Click+=async (sender,ev)=>{
+            runSample.IsEnabled=false;
+            sampleText.Text="Preparing sample…";
+            try{
+                var progress=new Progress<int>(n=>sampleText.Text="Local transfer   ·   "+n+"%   ·   8 MiB");
+                await System.Threading.Tasks.Task.Run(()=>RunHyperion(progress));
+                sampleText.Text="Verified   ·   8 MiB transferred   ·   Sample removed";
+            }catch(Exception){
+                sampleText.Text="Sample unavailable. Use the experimental setup and check free disk space.";
+            }finally{runSample.IsEnabled=true;}
+        };
+#endif
         sectionTitle(7,"What’s new");
         Info(pages[7],"Try Download rules in Categories. Match a site's files by extension and size, preview the folder, queue and limit, then add the batch. Press F1 for the offline guide.");
         var route=new[]{1,16,2,4};

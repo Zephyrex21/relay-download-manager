@@ -18,10 +18,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - name: Build and check
         shell: pwsh
         run: |
-          ./app/build.ps1
+          ./build-hyperion.ps1
           python app/tests/regression.py
           if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
           foreach ($path in 'app/Relay.exe','app/Relay-Setup.exe') {
@@ -30,6 +33,8 @@ jobs:
           }
       - name: Check x86 and x64 package contents
         run: python app/tests/packages.py
+      - name: Test the bundled engine and the installed desktop action
+        run: python app/tests/preview.py
       - name: Test browser integration
         run: node app/tests/browser.cjs
       - name: Test packaged transfers and recovery
@@ -46,7 +51,7 @@ jobs:
         run: python app/tests/upgrade.py --published --x86
       - name: Prepare local website preview
         run: ./prepare-website.ps1
-      - name: Stage a draft for review
+      - name: Publish the requested experimental setup or stage other versions as drafts
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
@@ -63,4 +68,14 @@ jobs:
           $dir = "app/bin/releases/$($env:RELEASE_TAG.Substring(1))"
           $assets = @(Get-ChildItem -LiteralPath $dir -File | ForEach-Object FullName)
           if ($assets.Count -ne 5) { throw 'Expected four builds and a checksum manifest' }
+          if ($env:RELEASE_TAG -ceq 'v9.0.0-dev.1') {
+            # Standalone builds lack the companion and must stay out of this preview.
+            $setups = @(Get-ChildItem -LiteralPath $dir -Filter '*-Setup.exe' -File | Sort-Object Name)
+            if ($setups.Count -ne 2) { throw 'Expected both setup architectures' }
+            $manifest = Join-Path $dir 'SHA256SUMS.txt'
+            $setups | ForEach-Object { "$((Get-FileHash $_.FullName).Hash)  $($_.Name)" } | Set-Content $manifest -Encoding ascii
+            $assets = @($setups.FullName) + @($manifest)
+            $options = @('--verify-tag','--prerelease','--latest=false','--title','Relay 9.0.0-dev.1 · Hyperion experimental','--notes-file','docs/9.0.0-dev.1.md')
+          }
           gh release create $env:RELEASE_TAG @assets @options
+          if ($LASTEXITCODE) { throw 'Release creation failed' }

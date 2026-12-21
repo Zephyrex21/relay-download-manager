@@ -7,10 +7,11 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Relay Setup")]
-[assembly: AssemblyProduct("Relay Download Manager")]
+[assembly: AssemblyProduct("Relay 9 Experimental")]
 
 class RelaySetup {
     static string app, setup, desktop, menu, key, root;
+    static string sample;
     static string self = Application.ExecutablePath;
     static bool test;
     static string Hash(byte[] data) {
@@ -23,12 +24,13 @@ class RelaySetup {
     }
     static void Paths() {
         string uid="RelayTest-"+Guid.NewGuid().ToString("N");
-        root=test?Path.Combine(Path.GetTempPath(),uid):Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),"Programs","RelayDownloads");
+        root=test?Path.Combine(Path.GetTempPath(),uid):Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),"Programs","RelayHyperionDev");
         app=Path.Combine(root,"Relay.exe");
+        sample=Path.Combine(root,"Relay.Hyperion.exe");
         setup=Path.Combine(root,"RelaySetup.exe");
-        desktop=Path.Combine(test?root:Folder(Environment.SpecialFolder.DesktopDirectory),"Relay.lnk");
-        menu=Path.Combine(test?root:Folder(Environment.SpecialFolder.Programs),"Relay Download Manager.lnk");
-        key=test?@"Software\"+uid:@"Software\Microsoft\Windows\CurrentVersion\Uninstall\RelayDownloads";
+        desktop=Path.Combine(test?root:Folder(Environment.SpecialFolder.DesktopDirectory),"Relay 9 Experimental.lnk");
+        menu=Path.Combine(test?root:Folder(Environment.SpecialFolder.Programs),"Relay 9 Experimental.lnk");
+        key=test?@"Software\"+uid:@"Software\Microsoft\Windows\CurrentVersion\Uninstall\RelayHyperionDev";
     }
     static dynamic Link(string path) {
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
@@ -44,8 +46,14 @@ class RelaySetup {
         link.TargetPath=app;
         link.WorkingDirectory=root;
         link.IconLocation=app+",0";
-        link.Description="Relay Download Manager";
+        link.Description="Relay 9 Experimental";
         link.Save();
+    }
+    static byte[] Sample() {
+        using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Relay.sample")){
+            if(stream==null)return null;
+            using(var data=new MemoryStream()){ stream.CopyTo(data);return data.ToArray(); }
+        }
     }
     static byte[] Payload() {
         using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Relay.payload"))
@@ -94,6 +102,9 @@ class RelaySetup {
     }
     static void Install(bool addDesktop) {
         var bytes=Payload();
+        var preview=Sample();
+        bool hadSample=File.Exists(sample);
+        if(preview!=null)Verify(sample,preview);
         var launcher=File.ReadAllBytes(self);
         Directory.CreateDirectory(root);
         if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)throw new IOException("The installation folder is a link.");
@@ -110,21 +121,23 @@ class RelaySetup {
         try {
             if(replaceApp)Replace(app,bytes,app+suffix);else Write(app,bytes);
             if(replaceSetup)Replace(setup,launcher,setup+suffix);else Write(setup,launcher);
+            if(preview!=null)Write(sample,preview);
             Shortcut(menu);
             if(addDesktop)Shortcut(desktop);
             using(var k=Registry.CurrentUser.CreateSubKey(key)){
-                k.SetValue("DisplayName","Relay Download Manager ("+Release.Architecture+")");
+                k.SetValue("DisplayName","Relay 9 Experimental ("+Release.Architecture+")");
                 k.SetValue("DisplayVersion",Release.Label);
                 k.SetValue("DisplayIcon",app);
                 k.SetValue("InstallLocation",root);
                 k.SetValue("UninstallString","\""+setup+"\" /remove");
                 k.SetValue("NoModify",1); k.SetValue("NoRepair",1);
-                k.SetValue("EstimatedSize",(bytes.Length+launcher.Length+1023)/1024);
+                k.SetValue("EstimatedSize",(bytes.Length+launcher.Length+(preview==null?0:preview.Length)+1023)/1024);
             }
         } catch {
             if(File.Exists(app+suffix))File.Replace(app+suffix,app,null);
             if(File.Exists(setup+suffix))File.Replace(setup+suffix,setup,null);
             if(!hadDesktop && Owned(desktop))File.Delete(desktop);
+            if(preview!=null&&!hadSample&&File.Exists(sample)&&Hash(File.ReadAllBytes(sample))==Hash(preview))File.Delete(sample);
             if(!hadMenu && Owned(menu))File.Delete(menu);
             if(!hadSetup && File.Exists(setup) && Hash(File.ReadAllBytes(setup))==Hash(launcher))File.Delete(setup);
             if(!hadApp && File.Exists(app) && Hash(File.ReadAllBytes(app))==Hash(bytes))File.Delete(app);
@@ -139,11 +152,13 @@ class RelaySetup {
         }
         if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)throw new IOException("Unexpected installation folder link.");
         Verify(app,Payload()); Verify(setup,File.ReadAllBytes(self));
+        var preview=Sample();
+        if(preview!=null){Verify(sample,preview);File.Delete(sample);}
         File.Delete(app);
         if(!test){
-            string manifest=Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),"RelayDownloads","native-host.json");
+            string manifest=Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),"RelayHyperionDev","native-host.json");
             foreach(var browser in new[]{@"Google\Chrome",@"Microsoft\Edge"}){
-                string branch=@"Software\"+browser+@"\NativeMessagingHosts\com.relaydownloads.desktop";
+                string branch=@"Software\"+browser+@"\NativeMessagingHosts\com.relaydownloads.hyperion";
                 if((string)Registry.GetValue(@"HKEY_CURRENT_USER\"+branch,"",null)==manifest)
                     Registry.CurrentUser.DeleteSubKey(branch,false);
             }
@@ -166,6 +181,13 @@ class RelaySetup {
         try {
             Install(true);
             Install(true);
+            if(Sample()!=null) {
+                if(!File.Exists(sample))return 5;
+                Verify(sample,Sample());
+                using(var p=Process.Start(new ProcessStartInfo(sample,"--sample"){UseShellExecute=false,CreateNoWindow=true})){
+                    if(!p.WaitForExit(45000)||p.ExitCode!=0)return 6;
+                }
+            }
             using(var k=Registry.CurrentUser.OpenSubKey(key)){
                 if(!Owned(menu)||!Owned(desktop)||Hash(Payload())!=Hash(File.ReadAllBytes(app)) ||
                    (string)k.GetValue("DisplayVersion")!=Release.Label || Hash(File.ReadAllBytes(setup))!=Hash(File.ReadAllBytes(self)) ||
@@ -190,14 +212,14 @@ class RelaySetup {
                 return 0;
             }
             using(var f=new Form()){
-                f.Text="Relay Setup  ·  "+Release.Architecture; f.Icon=Icon.ExtractAssociatedIcon(self);
+                f.Text="Relay 9 Experimental  ·  "+Release.Architecture; f.Icon=Icon.ExtractAssociatedIcon(self);
                 f.StartPosition=FormStartPosition.CenterScreen; f.FormBorderStyle=FormBorderStyle.FixedDialog;
                 f.MaximizeBox=false; f.MinimizeBox=false; f.BackColor=Color.White;
                 f.Font=new Font("Segoe UI",10); f.ClientSize=new Size(530,326);
                 f.AutoScaleDimensions=new SizeF(96,96); f.AutoScaleMode=AutoScaleMode.Dpi;
                 var mark=new PictureBox{Image=f.Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(30,23,44,44)};
                 var title=new Label{Text="Install Relay",Font=new Font("Segoe UI",17,FontStyle.Bold),ForeColor=Color.FromArgb(23,33,58),Bounds=new Rectangle(83,26,423,44)};
-                var info=new Label{Text="Manage downloads, organize queues and track transfers in one place. Your existing library and download folders are kept.",Bounds=new Rectangle(29,87,471,51)};
+                var info=new Label{Text="Installs separately with a new library. Run the local Hyperion sample in Settings → About. Regular downloads use the 8.x engine.",Bounds=new Rectangle(29,87,471,51)};
                 var path=new Label{Text=root,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,8,0),Bounds=new Rectangle(31,141,467,44),AutoEllipsis=true,ForeColor=Color.FromArgb(68,87,115),BackColor=Color.FromArgb(243,247,254),Font=new Font("Segoe UI",9)};
                 var box=new CheckBox{Text="Create a desktop shortcut",Checked=true,Bounds=new Rectangle(32,198,430,30)};
                 var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Bounds=new Rectangle(253,259,104,40)};
@@ -214,7 +236,7 @@ class RelaySetup {
                     try {
                         if(ready){Process.Start(app); f.Close();return;}
                         Install(box.Checked);
-                        ready=true; title.Text="Relay is ready";info.Text="Find Relay Download Manager in your Start menu.";
+                        ready=true; title.Text="Relay is ready";info.Text="Find Relay 9 Experimental in your Start menu.";
                         box.Visible=false;cancel.Text="Close";go.Text="Open Relay";
                     } catch(Exception ex) { MessageBox.Show(f,ex.Message,"Relay Setup",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
                 };
