@@ -193,7 +193,7 @@ public partial class Desktop {
     }
     void ScopeMenu(bool queue){
         var menu=Flyout(queue?queueButton:categoryButton);
-        var items=queue?new[]{"All queues"}.Concat(Groups()):new[]{"All downloads","Unfinished","Finished"}.Concat(engine.Data.Categories.Select(c=>c.Name));
+        var items=queue?new[]{"All queues"}.Concat(Groups()):new[]{"All downloads","Unfinished","Finished","From browser"}.Concat(engine.Data.Categories.Select(c=>c.Name));
         foreach(string name in items){
             int count=engine.Data.Items.Count(j=>queue?(name=="All queues"||j.Group==name):Matches(j,name));
             var item=new MenuItem{Header=(name=="All downloads"?"All types":name)+"     "+count,IsChecked=name==(queue?groupFilter:filter),Padding=M(10,6,15,6)};

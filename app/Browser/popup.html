@@ -23,18 +23,27 @@ span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#last{margin:9px 
 #receipt{padding:11px 13px;border:1px solid var(--edge);border-radius:12px;background:var(--panel);margin-bottom:12px}
 #receipt strong{display:block;overflow-wrap:anywhere;margin:3px 0}
 #receipt small{overflow-wrap:anywhere}
+#connection{font-weight:600;color:var(--muted);margin-top:6px}
+#connection[data-ready=true]{color:#138566}
+@media(prefers-color-scheme:dark){#connection[data-ready=true]{color:#6ce2b9}}
+#fallback{border:1px solid var(--edge);border-radius:10px;padding:10px;margin-bottom:10px;overflow-wrap:anywhere}
+#fallback button{margin-top:7px;width:100%}
+#summary{margin:8px 0}
+#list label span{flex:1}
+#list small{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
-<header><h1><b>↓</b> Relay</h1><small>Send direct download links to your desktop.</small></header>
+<header><h1><b>↓</b> Relay</h1><small>Send direct download links to your desktop.</small><small id="connection" role="status">Checking desktop connection…</small></header>
 <main><button id="scan" class="primary">Find files on this page</button>
 <section hidden id="panel">
 <div class="row"><input id="query" type="search" placeholder="Filter by name"><select id="type"><option>All files</option><option>Media</option><option>Images</option><option>Documents</option><option>Other</option></select></div>
 <div class="row"><button id="all">Select visible</button><button id="none">Clear</button></div>
-<div id="list"></div><button id="send" class="primary">Send to Relay</button>
+<small id="summary" role="status"></small><div id="list"></div><button id="send" class="primary">Send to Relay</button>
 </section>
 <small id="last" role="status"></small>
 <section id="receipt" hidden aria-label="Last handoff">
 <small id="received"></small><strong id="filename"></strong><small id="destination"></small>
 </section>
+<section id="fallback" hidden><small id="pausedFile"></small><button id="handback">Pause in Relay and resume in browser</button></section>
 <label><input id="auto" type="checkbox"> Automatic download capture</label>
 <small>Pauses supported browser downloads and sends the URL to Relay. Keep the browser copy until Relay finishes. Login cookies stay in your browser.</small>
 <details><summary>Capture rules</summary>

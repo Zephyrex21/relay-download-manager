@@ -2,6 +2,7 @@ $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot
 try {
     $framework=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+    if (!(Test-Path "$framework\csc.exe")) { $framework=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319' }
     $refs=@('PresentationCore','PresentationFramework','WindowsBase') | ForEach-Object {"/r:$framework\WPF\$_.dll"}
     $assets=@('manifest.json','worker.js','popup.html','popup.js') | ForEach-Object {"/resource:Browser\$_,Browser.$_"}
     $topics=[regex]::Matches((Get-Content -Raw -LiteralPath Guide.cs),'(?m)(?:^|@")([a-z]+[0-9]*)\|[a-z-]+\|')
@@ -10,8 +11,23 @@ try {
         $key=$topic.Groups[1].Value
         $assets+="/resource:Guide\$key.png,Guide.$key.png"
     }
-    & "$framework\csc.exe" /nologo /optimize+ /target:winexe /platform:x64 /out:Relay.exe /win32icon:Relay.ico /codepage:65001 /r:System.Web.Extensions.dll /r:System.Xaml.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll $refs $assets /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll Release.cs Engine.cs Recovery.cs Desktop.cs BrowserBridge.cs Features.cs Workbench.cs Home.cs Monitor.cs Surface.cs Glyphs.cs Settings.cs Workspace.cs Personalize.cs Panels.cs Guide.cs
+    foreach ($arch in 'x64','x86') {
+    $out = if ($arch -eq 'x64') { '.' } else { 'bin/x86' }
+    New-Item -ItemType Directory -Force -Path $out | Out-Null
+    & "$framework\csc.exe" /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay.exe" /win32icon:Relay.ico /codepage:65001 /r:System.Web.Extensions.dll /r:System.Xaml.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll $refs $assets /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll Release.cs Engine.cs Recovery.cs Desktop.cs BrowserBridge.cs Features.cs Workbench.cs Home.cs Monitor.cs Surface.cs Glyphs.cs Settings.cs Workspace.cs Personalize.cs Panels.cs Guide.cs
     if($LASTEXITCODE){throw 'Compilation failed'}
-    & "$framework\csc.exe" /nologo /optimize+ /target:winexe /platform:x64 /out:Relay-Setup.exe /win32icon:Relay.ico /resource:Relay.exe,Relay.payload /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll Release.cs Setup.cs
+    & "$framework\csc.exe" /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay-Setup.exe" /win32icon:Relay.ico "/resource:$out/Relay.exe,Relay.payload" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll Release.cs Setup.cs
     if($LASTEXITCODE){throw 'Installer compilation failed'}
+    $version=(Get-Item "$out/Relay.exe").VersionInfo.ProductVersion
+    if ($version -cne (Get-Item "$out/Relay-Setup.exe").VersionInfo.ProductVersion) {throw 'Installer version mismatch'}
+    $release="bin/releases/$version"
+    New-Item -ItemType Directory -Force -Path $release | Out-Null
+    foreach ($kind in 'Setup','Standalone') {
+        $file=if ($kind -eq 'Setup') { 'Relay-Setup.exe' } else { 'Relay.exe' }
+        $name="Relay-$version-$arch-$kind.exe"
+        Copy-Item -LiteralPath "$out/$file" -Destination "$release/$name" -Force
+        "$((Get-FileHash "$release/$name").Hash)  $name" | Out-File -FilePath "$release/SHA256SUMS.txt" -Append:($arch -eq 'x86' -or $kind -eq 'Standalone') -Encoding ascii
+    }
+    }
+    Write-Host "Packaged Relay $version for x86 and x64 in $release"
 } finally { Pop-Location }

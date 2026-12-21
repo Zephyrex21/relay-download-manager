@@ -14,17 +14,24 @@ for browser in [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),P
         window.addEventListener("error",e=>document.body.setAttribute("data-error",e.message));
         window.addEventListener("unhandledrejection",e=>document.body.setAttribute("data-error",String(e.reason)));
         const cfg={auto:true,groups:{images:false},minKB:12,ignored:"mirror.invalid"};
-        const sent=[];
-        chrome.storage={session:{get:async()=>({}),set:async()=>{}},local:{get:async()=>cfg,set:async v=>Object.assign(cfg,v)}};
+        const sent=[];let resumed=false;
+        const fallback={id:8,key:"capture:8:today",name:"track.wav",start:"today"};
+        chrome.downloads={search:async()=>[{paused:true,state:"in_progress",startTime:"today"}],resume:async(id)=>{resumed=id===8}};
+        chrome.storage={session:{get:async()=>({fallback}),set:async()=>{}},local:{get:async()=>cfg,set:async v=>Object.assign(cfg,v)}};
         chrome.action={setBadgeText:async()=>{}};
         chrome.tabs={query:async()=>[{id:91}]};
         chrome.scripting={executeScript:async()=>[{result:["https://example.invalid/one.pdf","https://example.invalid/two.jpg"]}]};
-        chrome.runtime={sendNativeMessage:async(host,job)=>{sent.push(job.url);return {ok:true,requestId:job.requestId,name:"one.pdf",folder:"Documents",state:"Paused"}}};
+        chrome.runtime={sendNativeMessage:async(host,job)=>{if(job.action==="ping")return {ok:true,version:"8.2.0-beta.1",arch:"x86"};
+        if(job.action==="pauseCapture")return {ok:true,state:"Paused",requestId:job.requestId};
+        sent.push(job.url);return {ok:true,requestId:job.requestId,name:"one.pdf",folder:"Documents",state:"Paused"}}};
         </script>"""
         check="""<script>
         window.addEventListener("load",async()=>{
           const by=id=>document.getElementById(id);
           if(!by('auto').checked||by('images').checked||by('minKB').value!=="12")return;
+          if(!by("connection").textContent.includes("x86")||by("fallback").hidden)return;
+          await by("handback").onclick();
+          if(!resumed||!by("fallback").hidden)return;
           document.querySelector("details").open=true;
           by("ignored").value="SAMPLES.invalid";
           await by("saveRules").onclick();

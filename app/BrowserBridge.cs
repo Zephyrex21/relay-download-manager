@@ -72,7 +72,13 @@ internal static class BrowserBridge {
                             if(frame.StartsWith("{")){
                                 var serializer=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4};
                                 var message=serializer.Deserialize<System.Collections.Generic.Dictionary<string,string>>(frame);
-                                var job=accept(Engine.Parse(message["url"]).AbsoluteUri,message["requestId"]);
+                                bool handback=message.ContainsKey("action") && message["action"]=="pauseCapture";
+                                var job=accept(handback?null:Engine.Parse(message["url"]).AbsoluteUri,message["requestId"]);
+                                if(handback){
+                                    var timeout=Stopwatch.StartNew();
+                                    while(job.Busy && timeout.ElapsedMilliseconds<7000)Thread.Sleep(50);
+                                    if(job.Busy || (job.State!="Paused" && job.State!="Failed"))throw new IOException("Transfer still active.");
+                                }
                                 Write(server,serializer.Serialize(new {ok=true,requestId=job.BrowserRequestId,
                                     name=job.Name,folder=Path.GetFileName(job.Folder.TrimEnd('\\')),state=job.State}));
                             }else{
@@ -96,11 +102,22 @@ internal static class BrowserBridge {
         string receipt=null;
         try {
             var request=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4}.DeserializeObject(Read(input)) as System.Collections.Generic.Dictionary<string,object>;
-            string url=(string)request["url"];
+            object action;
+            request.TryGetValue("action",out action);
+            if((string)action=="ping"){
+                bool ready=!launch || Enabled;
+                Write(output,new JavaScriptSerializer().Serialize(new {ok=ready,version=Release.Label,arch=Release.Architecture}));
+                return ready;
+            }
+            bool handback=(string)action=="pauseCapture";
+            string url=handback?"":(string)request["url"];
             string requestId=request.ContainsKey("requestId")?(string)request["requestId"]:null;
             if(requestId!=null && (requestId.Length==0 || requestId.Length>96))throw new InvalidDataException();
             if(url.Length>8192 || url.IndexOfAny(new[]{'\n','\r','\0'})>=0)throw new InvalidDataException();
-            url=Engine.Parse(url).AbsoluteUri;
+            if(handback){
+                if(requestId==null || !requestId.StartsWith("capture:",StringComparison.Ordinal))
+                    throw new InvalidDataException();
+            }else url=Engine.Parse(url).AbsoluteUri;
             if(launch) {
                 if(!Enabled)throw new InvalidOperationException();
                 Mutex running;
@@ -115,7 +132,7 @@ internal static class BrowserBridge {
                         ok=client.ReadByte()==1;
                     }else{
                         var serializer=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4};
-                        Write(client,serializer.Serialize(new {url,requestId}));
+                        Write(client,serializer.Serialize(new {url,requestId,action}));
                         receipt=Read(client);
                         var reply=serializer.Deserialize<System.Collections.Generic.Dictionary<string,object>>(receipt);
                         ok=(bool)reply["ok"] && (string)reply["requestId"]==requestId;

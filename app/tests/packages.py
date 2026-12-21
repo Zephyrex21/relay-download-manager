@@ -1,0 +1,22 @@
+"""Check the actual public filenames, PE headers, payload bytes and hashes."""
+from pathlib import Path
+import hashlib, json, struct
+
+root = Path(__file__).resolve().parents[1]
+version = json.loads((root/'Browser/manifest.json').read_text(encoding='utf8'))['version_name']
+release = root/'bin/releases'/version
+manifest = {name:digest for digest,name in (line.split() for line in
+            (release/'SHA256SUMS.txt').read_text('ascii').splitlines())}
+assert len(manifest)==4
+for arch, machine, folder in [('x86',0x14c,root/'bin/x86'),('x64',0x8664,root)]:
+    for kind, original in [('Setup','Relay-Setup.exe'),('Standalone','Relay.exe')]:
+        name=f'Relay-{version}-{arch}-{kind}.exe'
+        data=(release/name).read_bytes()
+        assert data==(folder/original).read_bytes()
+        assert hashlib.sha256(data).hexdigest().upper()==manifest[name]
+        pe=struct.unpack_from('<I',data,60)[0]
+        assert data[pe:pe+4]==b'PE\x00\x00'
+        assert struct.unpack_from('<H',data,pe+4)[0]==machine
+        if kind=='Setup':
+            assert (folder/'Relay.exe').read_bytes() in data
+        print('PASS',name,'architecture, payload and digest')

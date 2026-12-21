@@ -83,6 +83,7 @@ public partial class Desktop {
             case "All":case "All downloads":return true;
             case "Active":return j.Busy;
             case "Waiting":return !j.Busy && (j.State=="Queued"||j.State=="Paused"||j.State=="Scheduled");
+            case "From browser":return !String.IsNullOrEmpty(j.BrowserRequestId);
             case "Missing":return Gone(j);
             case "Unfinished":return j.State!="Completed";
             case "Finished":return j.State=="Completed";

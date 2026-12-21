@@ -111,7 +111,7 @@ class RelaySetup {
             Shortcut(menu);
             if(addDesktop)Shortcut(desktop);
             using(var k=Registry.CurrentUser.CreateSubKey(key)){
-                k.SetValue("DisplayName","Relay Download Manager");
+                k.SetValue("DisplayName","Relay Download Manager ("+Release.Architecture+")");
                 k.SetValue("DisplayVersion",Release.Label);
                 k.SetValue("DisplayIcon",app);
                 k.SetValue("InstallLocation",root);
@@ -188,7 +188,7 @@ class RelaySetup {
                 return 0;
             }
             using(var f=new Form()){
-                f.Text="Relay Setup"; f.Icon=Icon.ExtractAssociatedIcon(self);
+                f.Text="Relay Setup  ·  "+Release.Architecture; f.Icon=Icon.ExtractAssociatedIcon(self);
                 f.StartPosition=FormStartPosition.CenterScreen; f.FormBorderStyle=FormBorderStyle.FixedDialog;
                 f.MaximizeBox=false; f.MinimizeBox=false; f.BackColor=Color.White;
                 f.Font=new Font("Segoe UI",10); f.ClientSize=new Size(530,326);

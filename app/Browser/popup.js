@@ -6,6 +6,41 @@ chrome.storage.local.get(["auto","last"]).then(state=>{
 checkbox.onchange=()=>chrome.storage.local.set({auto:checkbox.checked});
 chrome.action.setBadgeText({text:""});
 const $=id=>document.getElementById(id);
+async function checkConnection(){
+  const label=$('connection');
+  try{
+    const reply=await chrome.runtime.sendNativeMessage('com.relaydownloads.desktop',{action:'ping'});
+    if(!reply?.ok || !reply.version)throw Error();
+    label.textContent="Connected · "+reply.version+" · "+reply.arch;
+    label.dataset.ready="true";
+  }catch{label.textContent="Desktop unavailable · Check browser integration in Relay";}
+}
+checkConnection();
+async function pausedCopy(fallback){
+  const [copy]=await chrome.downloads.search({id:fallback.id});
+  return copy && !copy.incognito && copy.startTime===fallback.start && copy.paused && copy.state==='in_progress';
+}
+async function showFallback(){
+  const {fallback}=await chrome.storage.session.get('fallback');
+  if(!fallback || !await pausedCopy(fallback))return;
+  $('pausedFile').textContent='Paused browser copy · '+fallback.name;
+  $('fallback').hidden=false;
+  $('handback').onclick=async()=>{
+    $('handback').disabled=true;
+    try{
+      if(!await pausedCopy(fallback))throw Error();
+      const reply=await chrome.runtime.sendNativeMessage('com.relaydownloads.desktop',{action:'pauseCapture',requestId:fallback.key});
+      if(!reply?.ok || reply.requestId!==fallback.key || !['Paused','Failed'].includes(reply.state))throw Error();
+      if(!await pausedCopy(fallback))throw Error();
+      await chrome.downloads.resume(fallback.id);
+      $('fallback').hidden=true;
+      $('last').textContent='Browser download resumed. Relay kept the saved parts.';
+    }catch{
+      $('last').textContent='Could not confirm the switch. Check the transfer in both apps.';
+    }finally{$('handback').disabled=false;}
+  };
+}
+showFallback().catch(()=>{$('fallback').hidden=true;});
 function renderReceipt(receipt){
   $('receipt').hidden=!receipt?.name;
   if(!receipt?.name)return;
@@ -52,6 +87,8 @@ function visible(){
   return files.filter(f=>($('type').value==='All files'||f.kind===$('type').value) && f.name.toLowerCase().includes($('query').value.toLowerCase()));
 }
 function count(){
+  const countVisible=visible().length, sites=new Set([...selected].map(f=>new URL(f.url).hostname)).size;
+  $('summary').textContent=countVisible+' of '+files.length+' unique links · '+selected.size+' selected across '+sites+' '+(sites===1?'site':'sites');
   $('send').textContent='Send '+selected.size+' to Relay';
   $('send').disabled=sending||selected.size===0;
 }
@@ -62,7 +99,8 @@ function render(){
     title.textContent=f.name;label.title=f.url;
     input.type='checkbox';input.checked=selected.has(f);
     input.onchange=()=>{if(input.checked)selected.add(f);else selected.delete(f);count();};
-    label.append(input,title);$('list').append(label);
+    const host=document.createElement('small');host.textContent=new URL(f.url).hostname;
+    label.append(input,title,host);$('list').append(label);
   }
   count();
 }
@@ -70,7 +108,7 @@ $('scan').onclick=async()=>{
   try{
     const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
     const [out]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:scanPage});
-    files=out.result.map(url=>{
+    files=[...new Set(out.result)].map(url=>{
       const u=new URL(url),name=u.pathname.split('/').pop()||u.hostname;
       const kind=/\.(mp[34]|mkv|mpg|mov|webm|wav|ogg|flac|m4a)$/i.test(name)?'Media':
         /\.(jpe?g|png|webp|gif|svg|bmp|avif)$/i.test(name)?'Images':

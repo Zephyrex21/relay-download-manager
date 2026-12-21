@@ -20,14 +20,16 @@ with tempfile.TemporaryDirectory() as tmp:
   for legacy in ([80] if published or '--from-8' in sys.argv else [4,5,51,60,70,80]):
     data=Path(tmp)/('library'+str(legacy))
     previous=baseline if published else root/('v'+str(legacy if legacy>=51 else legacy*10)+'-backup')
+    arch='x86' if '--x86' in sys.argv else 'x64'
+    binary=root/'bin/x86' if arch=='x86' else root
     if legacy==80:
         for args in [[],[previous]]:
-            subprocess.run([root/'Relay-Setup.exe','/test',*args],check=True,timeout=90)
+            subprocess.run([binary/'Relay-Setup.exe','/test',*args],check=True,timeout=90)
         print('PASS isolated clean install, upgrade, reinstall and uninstall')
-    for version,source in [(legacy,previous),(81,root)]:
+    for version,source in [(legacy,previous),(82,binary)]:
         test=Path(tmp)/(str(legacy)+'-'+str(version))
         test.mkdir()
         shutil.copyfile(source/'Relay.exe',test/'Relay.exe')
         refs=['/r:'+str(net/'WPF'/(name+'.dll')) for name in ('WindowsBase','PresentationCore','PresentationFramework')]
-        subprocess.run([net/'csc.exe','/nologo','/platform:x64','/out:check.exe','/r:Relay.exe','/r:System.Xaml.dll',*refs,'/define:V'+str(version)+';FROM'+str(legacy),root/'tests/Upgrade.cs'],cwd=test,check=True)
+        subprocess.run([net/'csc.exe','/nologo','/platform:'+('x64' if version==legacy else arch),'/out:check.exe','/r:Relay.exe','/r:System.Xaml.dll',*refs,'/define:V'+str(version)+';FROM'+str(legacy),root/'tests/Upgrade.cs'],cwd=test,check=True)
         subprocess.run([test/'check.exe',data],cwd=test,check=True,timeout=30)

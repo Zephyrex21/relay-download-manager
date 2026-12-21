@@ -72,6 +72,8 @@ chrome.downloads.onCreated.addListener(async item => {
       try{await chrome.downloads.resume(item.id);}catch{}
       return status(false);
     }
+    if(receipt.requestId && item.startTime)
+      await chrome.storage.session.set({fallback:{id:item.id,start:item.startTime,key:receipt.requestId,name:receipt.name}});
     return status(true,receipt);
   }finally{processing.delete(item.id);}
 });

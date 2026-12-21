@@ -61,17 +61,19 @@ with tempfile.TemporaryDirectory() as tmp:
     threading.Thread(target=server.serve_forever,daemon=True).start()
     url='http://127.0.0.1:'+str(server.server_port)
     csc=pathlib.Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    arch='x86' if '--x86' in sys.argv else 'x64'
+    binary=root/'bin/x86' if arch=='x86' else root
     exe=folder/'check.exe'
     bridge=[root/'Release.cs',root/'Features.cs',root/'Recovery.cs','/r:System.Web.Extensions.dll',root/'BrowserBridge.cs']+['/resource:'+str(x)+',Browser.'+x.name for x in (root/'Browser').iterdir() if x.is_file()]
     sources=[*bridge,root/'Engine.cs']
     if '--release' in sys.argv:
         import shutil
-        shutil.copyfile(root/'Relay.exe',folder/'Relay.exe')
+        shutil.copyfile(binary/'Relay.exe',folder/'Relay.exe')
         # Engine and transfer code come from the packaged executable. Link the
         # internal browser fixture separately to keep its interface non-public.
-        sources=['/r:'+str(folder/'Relay.exe'),'/r:System.Web.Extensions.dll',root/'BrowserBridge.cs']
+        sources=[root/'Release.cs','/r:'+str(folder/'Relay.exe'),'/r:System.Web.Extensions.dll',root/'BrowserBridge.cs']
         sources+=['/resource:'+str(x)+',Browser.'+x.name for x in (root/'Browser').iterdir() if x.is_file()]
-    if '--visual' not in sys.argv: subprocess.run([csc,'/nologo','/platform:x64','/out:'+str(exe),*sources,root/'tests/Check.cs'],check=True)
+    if '--visual' not in sys.argv: subprocess.run([csc,'/nologo','/platform:'+arch,'/out:'+str(exe),*sources,root/'tests/Check.cs'],check=True)
     import ftp_fixture
     ftp=ftp_fixture.start(payload)
     if '--stress' in sys.argv: os.environ['RELAY_TRIALS']='100'
@@ -92,7 +94,7 @@ with tempfile.TemporaryDirectory() as tmp:
         extra=['/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',root/'Home.cs',root/'Monitor.cs',root/'Surface.cs',root/'Glyphs.cs',root/'Settings.cs',root/'Workspace.cs',root/'Personalize.cs',root/'Panels.cs',root/'Guide.cs']
         extra+=['/resource:'+str(x)+',Guide.'+x.name for x in (root/'Guide').glob('*.png')]
         refs=['/r:'+str(csc.parent/'WPF'/(name+'.dll')) for name in ('PresentationCore','PresentationFramework','WindowsBase')]
-        subprocess.run([csc,'/nologo','/optimize+','/platform:x64','/codepage:65001','/define:TEST_UI','/out:'+str(app),'/r:System.Xaml.dll','/r:System.Windows.Forms.dll',*extra,*refs,*bridge,root/'Engine.cs',root/'Desktop.cs',root/'Workbench.cs','/r:System.Drawing.dll'],check=True)
+        subprocess.run([csc,'/nologo','/optimize+','/platform:'+arch,'/codepage:65001','/define:TEST_UI','/out:'+str(app),'/r:System.Xaml.dll','/r:System.Windows.Forms.dll',*extra,*refs,*bridge,root/'Engine.cs',root/'Desktop.cs',root/'Workbench.cs','/r:System.Drawing.dll'],check=True)
         if '--guide' in sys.argv:
             os.environ['RELAY_GUIDE_SCALE']=sys.argv[sys.argv.index('--guide')+1]
         subprocess.run([app,'--self-test',tmp,url],check=True,timeout=180)

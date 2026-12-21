@@ -22,6 +22,8 @@ jobs:
       - name: Build Relay
         shell: pwsh
         run: ./app/build.ps1
+      - name: Verify both architectures and installer payloads
+        run: python app/tests/packages.py
       - name: Run regression checks
         run: python app/tests/regression.py
       - name: Run browser checks
@@ -32,13 +34,15 @@ jobs:
         run: python app/tests/run.py --ui --visual
       - name: Test setup and upgrade from the published stable release
         run: python app/tests/upgrade.py --published
+      - name: Verify x86 transfers
+        run: python app/tests/run.py --release --x86
+      - name: Verify x86 setup and migration
+        run: python app/tests/upgrade.py --published --x86
       - name: Prepare website
         shell: pwsh
         run: ./prepare-website.ps1
       - name: Upload Windows builds
         uses: actions/upload-artifact@v4
         with:
-          name: relay-windows-x64
-          path: |
-            app/Relay.exe
-            app/Relay-Setup.exe
+          name: relay-windows
+          path: app/bin/releases/

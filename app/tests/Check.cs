@@ -23,9 +23,9 @@ class Check {
         writer.Write(bytes.Length);writer.Write(bytes);frame.Position=0;
         return BrowserBridge.Receive(frame,new MemoryStream(),channel,false);
     }
-    static string Handoff(string url,string channel,string id){
+    static string Handoff(string url,string channel,string id,string action=null){
         var json=new System.Web.Script.Serialization.JavaScriptSerializer();
-        var bytes=System.Text.Encoding.UTF8.GetBytes(json.Serialize(new {url,requestId=id}));
+        var bytes=System.Text.Encoding.UTF8.GetBytes(json.Serialize(new {url,requestId=id,action}));
         using(var input=new MemoryStream())
         using(var output=new MemoryStream()){
             var writer=new BinaryWriter(input);
@@ -169,7 +169,8 @@ class Check {
         Job sent=null;
         BrowserBridge.Export(Path.Combine(root,"extension"));
         e.Data.Folder=root;
-        BrowserBridge.Listen(channel,(link,messageId)=>sent=e.AcceptBrowserLink(link,messageId));
+        BrowserBridge.Listen(channel,(link,messageId)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId));
+        Assert(Handoff(null,channel,null,"ping").Contains("8.2.0"),"native host status without queue mutation");
         Assert(!Message("file:///C:/sample",channel),"reject local path");
         Assert(Message(url+"/bridge.pdf",channel),"browser native messaging to queue");
         Complete(e,sent,data);
@@ -181,6 +182,9 @@ class Check {
         e=new Engine(root);
         Assert(Handoff(address,channel,key)==receipt && e.Data.Items.Count==countBefore+1,"handoff replay across restart does not duplicate");
         Assert(Handoff(url+"/other.zip",channel,key)==null && e.Data.Items.Count==countBefore+1,"reject ID reused for another link");
+        e.Resume(sent);
+        Assert(Handoff(null,channel,"unrelated","pauseCapture")==null && sent.State=="Queued","handback rejects unrelated request");
+        Assert(Handoff(null,channel,key,"pauseCapture").Contains("Paused") && sent.State=="Paused","browser handback waits for a paused job");
         e.Data.HoldBrowser=false;
         e.Remove(sent);
         Assert(Tools.Expand(url+"/x-*.zip",1,3,3)[1].EndsWith("002.zip"),"numbered batch");

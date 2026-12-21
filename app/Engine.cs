@@ -205,6 +205,16 @@ public partial class Engine {
             candidate=FitName(requested," ("+i+")");
         }
     }
+    public Job PauseBrowserCapture(string requestId){
+        lock(gate){
+            if(closing || String.IsNullOrEmpty(requestId) || !requestId.StartsWith("capture:",StringComparison.Ordinal))
+                throw new InvalidOperationException("Invalid capture.");
+            var job=Data.Items.SingleOrDefault(j=>j.BrowserRequestId==requestId);
+            if(job==null || job.State=="Completed")throw new InvalidOperationException("Capture unavailable.");
+            Pause(job);
+            return job;
+        }
+    }
     // Persist the request ID with the job, so a lost acknowledgement can be
     // retried after an app restart without creating another file.
     public Job AcceptBrowserLink(string text,string requestId){

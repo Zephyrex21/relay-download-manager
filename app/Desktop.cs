@@ -312,6 +312,7 @@ public partial class Desktop:Window {
     Job AcceptBrowser(string url,string requestId){
         return Dispatcher.Invoke(new Func<Job>(()=>{
             if(closing || !BrowserBridge.Enabled)throw new InvalidOperationException();
+            if(url==null)return engine.PauseBrowserCapture(requestId);
             var accepted=engine.AcceptBrowserLink(url,requestId);
             lastBrowser=DateTime.Now;
             RefreshGroup("All queues");

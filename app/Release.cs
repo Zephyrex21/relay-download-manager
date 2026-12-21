@@ -4,5 +4,6 @@ using System.Reflection;
 
 internal static class Release {
     public const string Version="8.2.0";
-    public const string Label=Version+"-alpha.1";
+    public const string Label=Version+"-beta.1";
+    public static string Architecture { get {return System.Environment.Is64BitProcess?"x64":"x86";} }
 }

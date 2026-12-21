@@ -310,7 +310,7 @@ public partial class Desktop {
             }),145)));
         var about=Stack();about.HorizontalAlignment=HorizontalAlignment.Center;about.Margin=M(0,32,0,32);
         var mark=Logo();mark.Width=mark.Height=78;about.Children.Add(mark);
-        foreach(var info in new[]{T("Relay",32,"#FEFFFF",true),T("Download Manager   /   "+Release.Label+"   /   x64",14,"#DAE6FF")}){
+        foreach(var info in new[]{T("Relay",32,"#FEFFFF",true),T("Download Manager   /   "+Release.Label+"   /   "+Release.Architecture,14,"#DAE6FF")}){
             info.Margin=M(0,7);info.HorizontalAlignment=HorizontalAlignment.Center;about.Children.Add(info);
         }
         var brand=Box(about,"Transparent",22);brand.Background=Ocean();brand.Margin=M(0,0,0,20);pages[7].Children.Add(brand);

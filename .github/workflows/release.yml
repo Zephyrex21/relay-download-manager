@@ -28,6 +28,8 @@ jobs:
             $version = (Get-Item $path).VersionInfo.ProductVersion
             if ("v$version" -cne $env:GITHUB_REF_NAME) { throw "Version mismatch for $path" }
           }
+      - name: Check x86 and x64 package contents
+        run: python app/tests/packages.py
       - name: Test browser integration
         run: node app/tests/browser.cjs
       - name: Test packaged transfers and recovery
@@ -36,14 +38,14 @@ jobs:
         run: python app/tests/run.py --ui --visual
       - name: Verify Windows setup and migration from 8.0.0
         run: python app/tests/upgrade.py --published
+      - name: Verify x86 transfers and browser handoff
+        run: python app/tests/run.py --release --stress --x86
+      - name: Exercise x86 desktop
+        run: python app/tests/run.py --ui --visual --x86
+      - name: Verify x86 installation and migration
+        run: python app/tests/upgrade.py --published --x86
       - name: Prepare local website preview
         run: ./prepare-website.ps1
-      - name: Generate checksums
-        shell: pwsh
-        run: |
-          Get-ChildItem app/Relay*.exe | ForEach-Object {
-            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)"
-          } | Set-Content SHA256SUMS.txt -Encoding ascii
       - name: Stage a draft for review
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,4 +60,7 @@ jobs:
           }
           $options = @('--draft','--verify-tag','--generate-notes')
           if ($env:RELEASE_TAG.Contains('-')) { $options += '--prerelease' }
-          gh release create $env:RELEASE_TAG app/Relay.exe app/Relay-Setup.exe SHA256SUMS.txt @options
+          $dir = "app/bin/releases/$($env:RELEASE_TAG.Substring(1))"
+          $assets = @(Get-ChildItem -LiteralPath $dir -File | ForEach-Object FullName)
+          if ($assets.Count -ne 5) { throw 'Expected four builds and a checksum manifest' }
+          gh release create $env:RELEASE_TAG @assets @options

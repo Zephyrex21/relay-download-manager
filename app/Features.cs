@@ -129,7 +129,7 @@ public partial class Engine {
         });
     }
     static void Scan(Job j,string staging){
-        string program=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Windows Defender","MpCmdRun.exe");
+        string program=Path.Combine(Environment.GetEnvironmentVariable("ProgramW6432")??Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Windows Defender","MpCmdRun.exe");
         if(!File.Exists(program))throw new IOException("The system scanner is unavailable. File withheld.");
         string before=Tools.Digest(staging);
         j.Check();
