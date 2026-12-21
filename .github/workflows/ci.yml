@@ -1,7 +1,7 @@
 name: Build and test
 on:
   push:
-    branches: [main]
+    branches: [main, 'hyperion/**']
   pull_request:
   workflow_dispatch:
 
@@ -24,8 +24,39 @@ jobs:
         run: ./app/build.ps1
       - name: Verify both architectures and installer payloads
         run: python app/tests/packages.py
+      - name: Set up isolated runtime probes
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify read-only WPF compatibility and rollback
+        shell: pwsh
+        run: |
+          dotnet publish hyperion/Probe -c Release -o app/bin/probe --configfile hyperion/NuGet.Config
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python hyperion/tests/compat.py --host (Get-Command dotnet.exe).Source --probe app/bin/probe/Relay.Probe.dll --arch x64 --version 8.3 --legacy app/Relay.exe
+      - name: Exercise opt-in transport on loopback
+        shell: pwsh
+        run: |
+          dotnet publish hyperion/Lab -c Release -o app/bin/lab --configfile hyperion/NuGet.Config
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python lab/transport.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
+          if ($LASTEXITCODE) { exit 1 }
+          python lab/splitting.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
+      - name: Verify process interruption on disposable copies
+        shell: pwsh
+        run: python lab/recovery.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
+      - name: Check bandwidth sharing with unequal worker counts
+        shell: pwsh
+        run: python lab/fairness.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
+      - name: Preserve partial files through storage conflicts
+        shell: pwsh
+        run: python lab/storage.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
       - name: Run regression checks
         run: python app/tests/regression.py
+      - name: Check x86 regression cases
+        run: python app/tests/regression.py --x86
+      - name: Verify deterministic lab downloads (smoke only)
+        run: python lab/baseline.py --app app/Relay.exe --out app/bin/lab-smoke.csv --reps 1 --mib 4
       - name: Run browser checks
         run: node app/tests/browser.cjs
       - name: Run transfer tests

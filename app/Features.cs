@@ -102,6 +102,7 @@ public partial class Engine {
                 j.Validator=null;j.Source=null;j.Total=-1;j.Parts=0;j.Done=0;j.Speed=0;j.Peak=0;Array.Clear(j.Samples,0,j.Samples.Length);
                 j.Error=null;if(j.State=="Failed")j.State="Paused";
             }
+            if(j.Name!=filename || j.Group!=group || j.LimitKB!=limit)j.AppliedRule=null;
             j.Name=filename;j.Group=group;j.Priority=priority;j.LimitKB=limit;j.Note=note;j.Expected=digest;Save();
         }
     }

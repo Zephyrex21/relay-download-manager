@@ -42,6 +42,16 @@ class Check {
         var e=new Engine(root);
         var inspect=e.Inspect(url+"/check");var plain=e.Inspect(url+"/plain");
         Assert(inspect.Item1==data.Length&&inspect.Item2&&!plain.Item2&&plain.Item1==data.Length,"range and single stream metadata");
+        var routedRoot=Path.Combine(root,"routed");
+        var routed=new Engine(routedRoot);
+        routed.Data.DownloadRules.Add(new DownloadRule{Name="Test route",Domain="127.0.0.1",Extensions="zip",MinMB=1,Folder=Path.Combine(routedRoot,"output"),LimitKB=8192});
+        var linksToRoute=new[]{Engine.Parse(url+"/check")};
+        var actualSizes=new System.Collections.Generic.Dictionary<string,long>{{linksToRoute[0].AbsoluteUri,inspect.Item1}};
+        var routes=routed.PreviewRules(linksToRoute,routedRoot,"test.zip","Main",true,actualSizes);
+        var routedFile=routed.AddList(linksToRoute,routedRoot,"test.zip",null,"Main",false,true,null,routes).Single();
+        Assert(routedFile.Folder==Path.Combine(routedRoot,"output") && routedFile.LimitKB==8192,"size-aware routing");
+        Complete(routed,routedFile,data);
+        Assert(!routedFile.CanUndoRule,"completed file protected from undo");
         e.Data.Parallel=1;
         Job a=e.Add(url+"/slow",root), b=e.Add(url+"/plain",root);
         Until(e,()=>a.Done>100000 || !a.Busy && a.State=="Failed");
@@ -170,7 +180,7 @@ class Check {
         BrowserBridge.Export(Path.Combine(root,"extension"));
         e.Data.Folder=root;
         BrowserBridge.Listen(channel,(link,messageId)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId));
-        Assert(Handoff(null,channel,null,"ping").Contains("8.2.0"),"native host status without queue mutation");
+        Assert(Handoff(null,channel,null,"ping").Contains("8.3.0"),"native host status without queue mutation");
         Assert(!Message("file:///C:/sample",channel),"reject local path");
         Assert(Message(url+"/bridge.pdf",channel),"browser native messaging to queue");
         Complete(e,sent,data);

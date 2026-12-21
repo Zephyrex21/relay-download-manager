@@ -1,0 +1,125 @@
+using System.Buffers;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
+
+namespace Relay.Core;
+
+public sealed partial class HttpTransfer
+{
+    // Only the lab opts in. Bounded to at most 4096 commitments per file.
+    private sealed record Map(int Version, string Identity, long Length, long PieceSize,
+                              int Generation, Dictionary<int,string> Pieces);
+
+    static async Task<string> HashRange(SafeFileHandle file, long offset, long length, CancellationToken token)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var bytes = ArrayPool<byte>.Shared.Rent(65536);
+        try
+        {
+            while (length>0)
+            {
+                int n = await RandomAccess.ReadAsync(file,bytes.AsMemory(0,(int)Math.Min(length,bytes.Length)),offset,token);
+                if (n==0) throw new EndOfStreamException();
+                hash.AppendData(bytes,0,n);
+                offset+=n;
+                length-=n;
+            }
+            return Convert.ToHexString(hash.GetHashAndReset());
+        }
+        finally { ArrayPool<byte>.Shared.Return(bytes,true); }
+    }
+
+    private static void PublishMap(string path, Map map, bool replace)
+    {
+        var pending = path + "." + Guid.NewGuid().ToString("N") + ".new";
+        bool created=false;
+        try
+        {
+            using (var stream = new FileStream(pending,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                created=true;
+                JsonSerializer.Serialize(stream,map);
+                stream.Flush(true);
+            }
+            File.Move(pending,path,replace);
+            created=false;
+        }
+        finally
+        {
+            if (created) File.Delete(pending);
+        }
+    }
+
+    private async Task<long> RecoverRanges(TransferRequest job, FileStream file, EntityTagHeaderValue tag,
+        long total, bool reopening, IProgress<ProgressSnapshot>? progress, RateBudget.Flow budgets, CancellationToken token)
+    {
+        var handle=file.SafeFileHandle;
+        string path=file.Name+".json";
+        var identity=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            JsonSerializer.Serialize(new[]{job.Source.AbsoluteUri,tag.Tag,Path.GetFullPath(job.Destination),job.ExpectedSha256}))));
+        long block=Math.Max(1048576,1+(total-1)/4096);
+        int count=checked((int)(1+(total-1)/block));
+        long Length(int i) => Math.Min(block,total-block*i);
+        Map map;
+        long completed=0;
+        // Preserve the decision made under the lease before probing the server.
+        // Losing a journal must never convert an existing file into fresh staging.
+        if (reopening)
+        {
+            using var journal=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+            StorageGuard.CheckExclusive(journal.SafeFileHandle);
+            if (journal.Length > 1048576) throw new InvalidDataException("Oversized checkpoint.");
+            try
+            {
+                map=await JsonSerializer.DeserializeAsync<Map>(journal,cancellationToken:token)
+                    ?? throw new InvalidDataException("Empty checkpoint.");
+            }
+            catch (JsonException e) { throw new InvalidDataException("Unreadable checkpoint.",e); }
+            if (map.Version!=1 || map.Identity!=identity || map.Length!=total || map.PieceSize!=block ||
+                file.Length!=total || map.Generation<0 || map.Pieces==null || map.Pieces.Count>count ||
+                map.Pieces.Keys.Any(i=>i<0 || i>=count))
+                throw new InvalidDataException("Checkpoint does not describe this file.");
+            foreach (var (index,value) in map.Pieces.ToArray())
+            {
+                if (await HashRange(handle,index*block,Length(index),token)==value)
+                    completed+=Length(index);
+                else map.Pieces.Remove(index);
+            }
+        }
+        else
+        {
+            if (Path.Exists(path)) throw new IOException("Checkpoint appeared during probe.");
+            map=new Map(1,identity,total,block,0,new());
+            file.SetLength(total);
+            RandomAccess.FlushToDisk(handle);
+            PublishMap(path,map,false);
+        }
+        // Freeze the work set before mutating the map. A completed block is
+        // immutable, so a single serialized publisher can safely flush it.
+        var missing=Enumerable.Range(0,count).Where(i=>!map.Pieces.ContainsKey(i)).ToArray();
+        using var writer=new SemaphoreSlim(1);
+        await Parallel.ForEachAsync(missing,new ParallelOptions {
+            MaxDegreeOfParallelism=job.Connections,CancellationToken=token
+        }, async (i,ct) => {
+            long offset=i*block, length=Length(i);
+            await WriteRange(job,budgets,handle,tag,offset,offset+length-1,total,_=>{},ct);
+            string digest=await HashRange(handle,offset,length,ct);
+            await writer.WaitAsync(ct);
+            try
+            {
+                RandomAccess.FlushToDisk(handle);
+                map.Pieces.Add(i,digest);
+                map=map with { Generation=checked(map.Generation+1) };
+                PublishMap(path,map,true);
+                completed+=length;
+                progress?.Report(new(TransferStage.Checkpointed,completed,total));
+            }
+            finally { writer.Release(); }
+        });
+        if (completed!=total || map.Pieces.Count!=count) throw new InvalidDataException("Incomplete checkpoint.");
+        return total;
+    }
+}

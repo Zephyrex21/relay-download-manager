@@ -1,0 +1,178 @@
+<?xml version="1.0"?>
+<Library xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Items>
+    <Job>
+      <Id>0123456789abcdef0123456789abcdef</Id>
+      <Url>https://files.example.invalid/a.zip</Url>
+      <Folder>__ISOLATED_FOLDER__</Folder>
+      <Name>a.zip</Name>
+      <Validator>"fixture"</Validator>
+      <Source>https://files.example.invalid/a.zip</Source>
+      <State>Paused</State>
+      <Total>4096</Total>
+      <Done>7</Done>
+      <Parts>2</Parts>
+      <Group>Study</Group>
+      <Note>Retain this note</Note>
+      <Expected />
+      <Priority>1</Priority>
+      <LimitKB>0</LimitKB>
+      <StartUtc>0001-01-01T00:00:00</StartUtc>
+      <AddedUtc>2026-01-01T12:00:00Z</AddedUtc>
+      <CompletedUtc>0001-01-01T00:00:00</CompletedUtc>
+      <RecoveryCopy>false</RecoveryCopy>
+      <Reused>0</Reused>
+      <RetryAfterTicks>0</RetryAfterTicks>
+      <Events />
+    </Job>
+  </Items>
+  <History>
+    <Job>
+      <Id>abcdef0123456789abcdef0123456789</Id>
+      <Url>https://example.invalid/archive</Url>
+      <Folder>__ISOLATED_FOLDER__</Folder>
+      <Name>kept.txt</Name>
+      <State>Completed</State>
+      <Total>-1</Total>
+      <Done>0</Done>
+      <Parts>0</Parts>
+      <Group>Main</Group>
+      <Note />
+      <Expected />
+      <Priority>1</Priority>
+      <LimitKB>0</LimitKB>
+      <StartUtc>0001-01-01T00:00:00</StartUtc>
+      <AddedUtc>2026-01-01T12:00:00Z</AddedUtc>
+      <CompletedUtc>0001-01-01T00:00:00</CompletedUtc>
+      <RecoveryCopy>false</RecoveryCopy>
+      <Reused>0</Reused>
+      <RetryAfterTicks>0</RetryAfterTicks>
+      <Events />
+    </Job>
+  </History>
+  <Parallel>2</Parallel>
+  <Connections>4</Connections>
+  <Adaptive>true</Adaptive>
+  <AccentIndex>1</AccentIndex>
+  <Cards>false</Cards>
+  <HideAdded>false</HideAdded>
+  <HideSpeed>false</HideSpeed>
+  <HideEta>false</HideEta>
+  <HideSize>false</HideSize>
+  <StartMinimized>false</StartMinimized>
+  <CloseToTray>false</CloseToTray>
+  <AlertFailure>false</AlertFailure>
+  <PlaySound>false</PlaySound>
+  <OpenView>All downloads</OpenView>
+  <PerHost>6</PerHost>
+  <TimeoutSeconds>20</TimeoutSeconds>
+  <WindowLimit>0</WindowLimit>
+  <WindowStart>540</WindowStart>
+  <WindowEnd>1020</WindowEnd>
+  <ReserveMB>0</ReserveMB>
+  <LimitWindow>false</LimitWindow>
+  <DefaultPaused>false</DefaultPaused>
+  <HideChart>false</HideChart>
+  <HideMap>false</HideMap>
+  <ConfirmExit>false</ConfirmExit>
+  <ShowExtensions>true</ShowExtensions>
+  <ShowHost>true</ShowHost>
+  <DefaultQueue>Main</DefaultQueue>
+  <AutoFolders>false</AutoFolders>
+  <Dark>true</Dark>
+  <Compact>false</Compact>
+  <Tray>false</Tray>
+  <Notify>false</Notify>
+  <ResumeOnOpen>false</ResumeOnOpen>
+  <SkipDuplicates>false</SkipDuplicates>
+  <Scan>false</Scan>
+  <HoldBrowser>false</HoldBrowser>
+  <FollowSystem>false</FollowSystem>
+  <Lightweight>false</Lightweight>
+  <ServerDate>false</ServerDate>
+  <FailureSound>false</FailureSound>
+  <QueueSound>false</QueueSound>
+  <ReadSeconds>30</ReadSeconds>
+  <MaxNetwork>32</MaxNetwork>
+  <SavedLimit>5120</SavedLimit>
+  <QuickA>10240</QuickA>
+  <QuickB>2048</QuickB>
+  <QuickC>256</QuickC>
+  <Volume>50</Volume>
+  <SuccessTone>0</SuccessTone>
+  <ErrorTone>1</ErrorTone>
+  <QueueTone>2</QueueTone>
+  <CustomColor>#4359BD</CustomColor>
+  <Agent />
+  <ScanTypes />
+  <ModelFolder />
+  <Retries>2</Retries>
+  <Proxy />
+  <Queues>
+    <QueueRule>
+      <Name>Main</Name>
+      <Slots>6</Slots>
+      <LimitKB>0</LimitKB>
+      <Held>false</Held>
+      <Timed>false</Timed>
+      <From>0</From>
+      <Until>0</Until>
+      <Days>1234567</Days>
+    </QueueRule>
+    <QueueRule>
+      <Name>Study</Name>
+      <Slots>2</Slots>
+      <LimitKB>0</LimitKB>
+      <Held>true</Held>
+      <Timed>false</Timed>
+      <From>0</From>
+      <Until>0</Until>
+      <Days>1234567</Days>
+    </QueueRule>
+  </Queues>
+  <DownloadRules>
+    <DownloadRule>
+      <Name>Books</Name>
+      <Domain />
+      <Extensions>pdf</Extensions>
+      <Folder />
+      <Queue>Study</Queue>
+      <MinMB>0</MinMB>
+      <MaxMB>0</MaxMB>
+      <LimitKB>0</LimitKB>
+      <Enabled>true</Enabled>
+    </DownloadRule>
+  </DownloadRules>
+  <Categories>
+    <CategoryRule>
+      <Name>Documents</Name>
+      <Extensions>pdf doc docx ppt pptx csv xls xlsx txt epub md rtf odt</Extensions>
+    </CategoryRule>
+    <CategoryRule>
+      <Name>Video</Name>
+      <Extensions>mp4 mkv mov avi webm m4v mpg mpeg</Extensions>
+    </CategoryRule>
+    <CategoryRule>
+      <Name>Audio</Name>
+      <Extensions>wav flac mp3 m4a ogg aac opus</Extensions>
+    </CategoryRule>
+    <CategoryRule>
+      <Name>Images</Name>
+      <Extensions>png jpg jpeg webp gif svg bmp avif tif tiff</Extensions>
+    </CategoryRule>
+    <CategoryRule>
+      <Name>Archives</Name>
+      <Extensions>zip 7z rar gz tar bz2 iso xz tgz</Extensions>
+    </CategoryRule>
+    <CategoryRule>
+      <Name>Apps</Name>
+      <Extensions>exe msi apk msix dmg deb</Extensions>
+    </CategoryRule>
+    <CategoryRule>
+      <Name>Other</Name>
+      <Extensions />
+    </CategoryRule>
+  </Categories>
+  <LimitKB>0</LimitKB>
+  <Folder>__ISOLATED_FOLDER__</Folder>
+</Library>

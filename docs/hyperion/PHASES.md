@@ -1,0 +1,57 @@
+# Engineering log
+
+## P0 · Baseline
+
+Baseline commit `3b6e3ba818d4e24e68acea0e8300fb718e6b9bb1`. Its local Git ZIP archive SHA-256 is `50C0E10F01DA7B85A327BDE5710413C39CE58A1925EF2EE2E9540ED09FD8E7CD`. The commit is authoritative across Git versions. Build products have compiler-generated IDs and timestamps. Reproduce the tests and source, not identical binary hashes.
+
+- Reconciled the plan against tracked implementation. See [audit](AUDIT.md), [roadmap](../../ROADMAP.md), [architecture](../../ARCHITECTURE.md) and [security](../../SECURITY.md).
+- Preserve the older local proposal in docs/ROADMAP.md outside the tracked roadmap. No existing executable, persisted library or public download changed.
+- Audit commit `d0c24c5`. Reproduction commands are in [BENCHMARKS.md](../../BENCHMARKS.md). Ran both the archived build and the following checks under its clean root. The 8.0 public upgrade fixture is hash-checked. All commands below passed locally.
+
+```powershell
+python app/tests/packages.py
+foreach ($arch in 'x64','x86') {
+    $flags = @()
+    if ($arch -eq 'x86') { $flags = @('--x86') }
+    python app/tests/regression.py @flags
+    python app/tests/run.py --release --stress @flags
+    python app/tests/run.py --ui --visual @flags
+    python app/tests/upgrade.py --published @flags
+}
+node app/tests/browser.cjs
+python app/tests/popup.py
+./prepare-website.ps1
+```
+
+- Each target passed nine regression cases, the packaged transfer suite including 100 resumed-range trials, desktop interactions and an isolated published 8.0 migration. The UI suite compiles a test harness. Popup actions used simulated browser APIs. Tests on x86 ran under x64 Windows. These are not Guardian crash trials.
+- Added the local HTTP fixture, engine driver, two raw series and Windows CI smoke coverage. Timing changed direction between series. No competitive result or 9.x performance delta.
+- P0 verified for the pinned baseline. Outstanding coverage includes physical x86, a second host, live site handback, physical power loss, removable media and third-party comparisons. Public HTTPS tests are opt-in and excluded from loopback measurements. Browser native integration is tracked separately in P1.
+- Initial hosted run [50785957234](https://github.com/Zephyrex21/relay-download-manager/actions/runs/50785957234) failed the undo destination assertion. The regression harness now canonicalizes the Windows temporary root, matching the existing transfer runner. Strict folder equality and file-content assertions remain. [Hosted rerun 50786415605](https://github.com/Zephyrex21/relay-download-manager/actions/runs/50786415605) passed on commit `a925bc3`.
+- No public release or writes to installed user data.
+
+## P1 · Offline compatibility prototype
+
+- Forked from the 8.3 development snapshot. Added immutable contracts, an offline reader, a framework-dependent WPF package, fixture generator, three golden schemas and rollback checks. See [instructions](../../hyperion/README.md). No stable files, data root or installer registration changed.
+- Tested the private .NET 10.0.405 SDK and Windows Desktop 10.0.16 runtimes using Microsoft's release metadata and SHA-512. The x86 host needs the Core runtime plus the Windows Desktop runtime. The SDK host includes the x64 desktop runtime. No machine-wide runtime was installed.
+- Ran the documented publish and compatibility checks for 8.0 x64, 8.2 Beta 1 x64/x86 and the clean 8.3 development x64/x86. The first x86 golden comparison found ordering differences in XML namespace declarations. Canonical XML comparison fixed the fixture test. Every actual copy is still compared byte for byte by digest, including unknown settings and both partials. All five import, display, rollback and negative-case sequences passed locally. The old binary reopened original state after deliberately corrupting only the disposable candidate.
+- The 8.x native messaging fixture passed on both architectures with Chromium 156.0.8078.4, a temporary extension profile and isolated host registration. Ran python app/tests/native.py with and without --x86. Existing installer migration was exercised in P0. The new runtime does not replace the native host or installer.
+- Gate verified for offline synthetic snapshots only. Reject unsupported or incomplete pieces. There is no write-back path, no live cutover, no proof of external-volume compatibility and no performance delta. Next test sequential delivery to private staging on loopback.
+
+## P2 · In progress
+
+- Single-stream commit `19a7645`. The lab requires explicit loopback selection. No fallback to the new engine in production. Ten x64 and ten x86 tests covered correct output, redirects, errors, cancellation, bad hashes, truncation and an existing destination.
+- Added fixed disjoint ranges using a strong ETag, If-Range and exact status, interval, length and encoding checks. Each reads one rented buffer and awaits its positioned write. Cancellation joins parallel owners before file disposal. Full responses to a probe are consumed from zero. Full responses to subsequent ranges fail closed.
+- Ran the expanded [transport suite](../../hyperion/README.md) locally on both architectures. All 24 cases per target passed including odd lengths, 2/4/8 owners, exact request coverage, weak validator fallback, changed representation and interrupted bodies. No final part merge. Profiling and verification against the full P2 gate remain open.
+- The separate resume experiment requires a trusted SHA-256. It uses fixed blocks, an exclusive lease and a versioned, source-bound JSON checkpoint. Data flush precedes metadata flush and rename. On restart each claimed block is hashed and uncertain blocks are fetched again. No legacy piece is opened by this transport.
+- Ran lab/recovery.py with the same driver and host arguments as lab/transport.py. Seven process kills per architecture after the first published checkpoint verified restart with a different worker count, damaged data, malformed JSON, an identity change, invalid indexes, truncation and a name conflict. No power-loss or full P3 claim. A kill before the initial checkpoint or after rename may still need manual reconciliation.
+- [Hosted run 50788056067](https://github.com/Zephyrex21/relay-download-manager/actions/runs/50788056067) passed for checkpoint commit 2a10ea6. The following timing wrapper and [paired series](../../BENCHMARKS.md) in 7ff0376 found higher CPU costs for four workers and overlapping wall times. Keep experimental paths off.
+- Added RateBudget and RequestPolicy. Republished the lab and ran transport.py and recovery.py on x64 and x86. All 29 transport cases per architecture passed. At 2 MiB/s, 4 MiB including process startup took 2.36 and 2.20 seconds respectively. Two concurrent 4 MiB files took 4.39 and 4.20 seconds sharing a queue limit, 4.36 and 4.49 seconds sharing an engine limit. These are lower-bound checks, not a fairness or precision benchmark. The fixture verified one retry of each 429 and 503 probe after at least 990 ms for a one-second server delay.
+- Both recovery runs repeated the seven kill cases. Each also paused cooperatively after one commitment, restarted with four owners and skipped that block. A competing writer was rejected before any network request. No installed files or partials were involved. Rate and pause checks landed in 54596e1.
+- Added a separate --split experiment in SplitRanges.cs. Under a single lock a worker removes its next interval before issuing it. An idle worker can take half of a peer's unissued tail if both sides retain 512 KiB. Two consecutive full fast or slow leases adjust the preferred size between 512 KiB and 4 MiB. Fixed ranges and durable checkpoints remain separate controls.
+- Published the lab and ran lab/splitting.py with both runtime hosts. All seven cases per target passed. The fixture observed a second request within the stalled worker's original partition before the first lease finished. Checked exact, gap-free and disjoint intervals, independent digests, odd length, changed identity, cancellation and short bodies. The paired x64 [results](../../BENCHMARKS.md) show a benefit in one constructed case and more requests in both.
+- Review found that a checkpoint disappearing during a probe could change the recovery decision. Address this before further optimization. Cross-host fairness, storage fault handling, consent for legacy restarts and representative workload parity remain open.
+- [Hosted run 50789531415](https://github.com/Zephyrex21/relay-download-manager/actions/runs/50789531415) passed for 54596e1. Splitting and its evidence landed separately in bf5ddb8.
+- Reproduced a checkpoint race on x64. Removing the journal while the probe was pending returned success and rewrote existing staging. The corrected path preserves the reopen decision, checks the open Windows handles and fails on lost metadata. New maps use no-overwrite publication. A failed temporary map publication cleans up its own pending file.
+- Published the lab, then ran lab/storage.py with the same host and driver arguments. All six storage cases passed on x64 and x86. Covered lost metadata, a newly occupied journal path, a hard-linked partial, an unowned partial and late destination conflicts on fresh and resumed jobs. After moving the synthetic conflict aside the next request only probed the server, revalidated committed blocks and published the correct file. No physical power or disk failure was simulated. See [limitations](../../SECURITY.md).
+- Storage fixes landed in 922592c. The next test exposed a bandwidth imbalance. When a seven-worker job finished 4 MiB, its one-worker peer had written only 999,424 bytes on x64. Each transfer now queues at most one debit at a time. In the next x64 run the single worker finished first and its peer had written 4,079,616 bytes. Both final files matched. This test requires at least 75% of the peer's payload by first completion. It covers one origin and a shared 2 MiB/s limit. Cross-origin fairness is still open.
+- Rebuilt the lab. Ran lab/fairness.py, storage.py, splitting.py, recovery.py and transport.py on both x64 and x86 hosts. All passed. This covers an isolated test program. No desktop integration, release, migration of installed data or competitive claim. Next check mixed origins, disk failures and legacy restart decisions before broadening the recovery matrix.

@@ -14,7 +14,7 @@ try {
     foreach ($arch in 'x64','x86') {
     $out = if ($arch -eq 'x64') { '.' } else { 'bin/x86' }
     New-Item -ItemType Directory -Force -Path $out | Out-Null
-    & "$framework\csc.exe" /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay.exe" /win32icon:Relay.ico /codepage:65001 /r:System.Web.Extensions.dll /r:System.Xaml.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll $refs $assets /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll Release.cs Engine.cs Recovery.cs Desktop.cs BrowserBridge.cs Features.cs Workbench.cs Home.cs Monitor.cs Surface.cs Glyphs.cs Settings.cs Workspace.cs Personalize.cs Panels.cs Guide.cs
+    & "$framework\csc.exe" /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay.exe" /win32icon:Relay.ico /codepage:65001 /r:System.Web.Extensions.dll /r:System.Xaml.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll $refs $assets /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll Release.cs Engine.cs Rules.cs RulePanel.cs Recovery.cs Desktop.cs BrowserBridge.cs Features.cs Workbench.cs Home.cs Monitor.cs Surface.cs Glyphs.cs Settings.cs Workspace.cs Personalize.cs Panels.cs Guide.cs
     if($LASTEXITCODE){throw 'Compilation failed'}
     & "$framework\csc.exe" /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay-Setup.exe" /win32icon:Relay.ico "/resource:$out/Relay.exe,Relay.payload" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll Release.cs Setup.cs
     if($LASTEXITCODE){throw 'Installer compilation failed'}

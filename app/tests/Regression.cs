@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Relay;
 class Regression {
     static int failed;
@@ -43,6 +44,64 @@ class Regression {
             var j=e.Add("https://example.invalid/file",dir,null,null,"Main",true);
             try{e.Edit(j,j.Url,"changed","Missing",9,0,"","");}catch(ArgumentException){}
             Need(j.Name=="file"&&j.Priority==1&&j.Group=="Main");
+        },root);
+        Test("rules preview, precedence, duplicate and size boundaries",dir=>{
+            var e=new Engine(dir);var d=e.Data;
+            string dest=Path.Combine(dir,"Video");
+            d.Queues.Add(new QueueRule{Name="Large"});
+            var primary=new DownloadRule{Name="Movies",Domain="example.org",Extensions="mp4 .MOV",MinMB=2,MaxMB=3,Folder=dest,Queue="Large",LimitKB=512};
+            primary.Validate(d);d.DownloadRules.Add(primary);
+            d.DownloadRules.Add(new DownloadRule{Name="Everything",Extensions="mov",LimitKB=128});
+            var links=new[]{"https://cdn.example.org/file.MOV","https://badexample.org/file.mov","https://cdn.example.org/file.MOV#fragment","https://example.org/a.txt"}.Select(Engine.Parse).ToArray();
+            var unknown=e.PreviewRules(links,dir,null,"Main",true,null);
+            Need(unknown[0].NeedsSize && unknown[0].LimitKB==128 && !unknown[1].NeedsSize && unknown[2].Duplicate);
+            Need(!unknown[3].NeedsSize && unknown[3].LimitKB==0);
+            var sizes=new System.Collections.Generic.Dictionary<string,long>();
+            foreach(var size in new long[]{2097151,2097152,3145728,3145729}){
+                sizes[links[0].AbsoluteUri]=size;
+                var plan=e.PreviewRules(links,dir,null,"Main",true,sizes)[0];
+                bool both=size>=2097152 && size<=3145728;
+                Need(plan.Conflict==both && plan.LimitKB==(both?512:128));
+            }
+            Need(d.Items.Count==0 && !Directory.Exists(dest));
+            primary.Enabled=false;
+            Need(!e.PreviewRules(links,dir,null,"Main",true,null)[0].NeedsSize);
+        },root);
+        Test("rule routing and collision-safe undo survive restart",dir=>{
+            var e=new Engine(dir);var d=e.Data;
+            string dest=Path.Combine(dir,"Images");
+            d.Queues.Add(new QueueRule{Name="Study"});
+            d.DownloadRules.Add(new DownloadRule{Name="Artwork",Extensions="png",Folder=dest,Queue="Study",LimitKB=321});
+            var links=new[]{Engine.Parse("https://example.org/file.png"),Engine.Parse("https://example.org/file.png")};
+            var plans=e.PreviewRules(links,dir,null,"Main",true,null);
+            var added=e.AddList(links,dir,null,null,"Main",true,true,null,plans);
+            Need(added.Count==1 && Directory.Exists(dest));
+            var restored=new Engine(dir);var job=restored.Data.Items.Single();
+            Need(restored.Data.DownloadRules.Count==1 && job.CanUndoRule && job.State=="Paused" &&
+                job.Group=="Study" && job.LimitKB==321 && job.Folder==dest);
+            job.Done=1;
+            try{restored.UndoRule(job);Need(false);}catch(InvalidOperationException){}
+            job.Done=0;
+            File.WriteAllText(Path.Combine(dir,"file.png"),"untouched");
+            restored.UndoRule(job);
+            var saved=new Engine(dir).Data.Items.Single();
+            Need(!saved.CanUndoRule && saved.Group=="Main" && saved.LimitKB==0 && saved.Folder==dir && saved.Name=="file (2).png");
+            Need(File.ReadAllText(Path.Combine(dir,"file.png"))=="untouched");
+        },root);
+        Test("invalid rules and stale plans fail safely",dir=>{
+            var e=new Engine(dir);
+            foreach(var rule in new[]{new DownloadRule{Domain="https://site/path",LimitKB=1},
+                new DownloadRule{Extensions="pdf",Folder="relative"},new DownloadRule{Extensions="zip",Queue="Gone"},
+                new DownloadRule{MinMB=7,MaxMB=1,LimitKB=4},new DownloadRule{Domain="a.b"},new DownloadRule{LimitKB=3}}){
+                rule.Name="Test";
+                try{rule.Validate(e.Data);Need(false);}catch(ArgumentException){}
+            }
+            e.Data.DownloadRules.Add(new DownloadRule{Name="Second",Extensions="png",LimitKB=4});
+            var links=new[]{"https://example.org/document.pdf","https://example.org/image.png"}.Select(Engine.Parse).ToArray();
+            var plans=e.PreviewRules(links,dir,null,"Main",true,null);
+            e.Data.DownloadRules.Clear();
+            try{e.AddList(links,dir,null,null,"Main",false,true,null,plans);Need(false);}catch(InvalidOperationException){}
+            Need(e.Data.Items.Count==0);
         },root);
         return failed;
     }

@@ -1,0 +1,111 @@
+using System.Buffers;
+using System.Net;
+using System.Net.Http.Headers;
+using Microsoft.Win32.SafeHandles;
+
+namespace Relay.Core;
+
+public sealed partial class HttpTransfer
+{
+    private static void ValidateRange(HttpResponseMessage message, long start, long end, long total,
+        EntityTagHeaderValue tag)
+    {
+        var range = message.Content.Headers.ContentRange;
+        if (message.StatusCode != HttpStatusCode.PartialContent ||
+            range == null || !range.Unit.Equals("bytes", StringComparison.OrdinalIgnoreCase) ||
+            range.From != start || range.To != end || range.Length != total ||
+            !tag.Equals(message.Headers.ETag) || tag.IsWeak || tag.Tag=="*" ||
+            (message.Content.Headers.ContentLength is long length && length != end-start+1))
+            throw new InvalidDataException("Unverified interval or changed representation.");
+        ValidateEncoding(message);
+    }
+
+    private async Task<long> Ranged(TransferRequest job, FileStream file, bool reopening,
+        IProgress<ProgressSnapshot>? progress, RateBudget.Flow budgets, CancellationToken token)
+    {
+        long total;
+        EntityTagHeaderValue tag;
+        using (var response = await Send(job,0,0,null,token))
+        {
+            if (job.Resume && (response.StatusCode != HttpStatusCode.PartialContent ||
+                response.Headers.ETag is not { IsWeak:false }))
+                throw new InvalidDataException("Resume requires verified range support.");
+            if (response.StatusCode == HttpStatusCode.OK)
+                return await FullBody(job,file,response,progress,budgets,token);
+            if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable ||
+                (response.StatusCode == HttpStatusCode.PartialContent &&
+                 response.Headers.ETag is not { IsWeak:false }))
+            {
+                response.Dispose();
+                return await Single(job,file,progress,budgets,token);
+            }
+            tag = response.Headers.ETag ?? throw new InvalidDataException("Missing validator.");
+            total = response.Content.Headers.ContentRange?.Length ?? 0;
+            if (total<=0) throw new InvalidDataException("Unknown range length.");
+            ValidateRange(response,0,0,total,tag);
+            using var probeTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            probeTimeout.CancelAfter(idleTimeout);
+            await using var probe = await response.Content.ReadAsStreamAsync(probeTimeout.Token);
+            byte[] one = new byte[1];
+            if (await probe.ReadAsync(one,probeTimeout.Token)!=1 ||
+                await probe.ReadAsync(one,probeTimeout.Token)!=0)
+                throw new InvalidDataException("Malformed probe.");
+        }
+        if (job.Resume)
+            return await RecoverRanges(job,file,tag,total,reopening,progress,budgets,token);
+        // Length reservation is not a durable checkpoint or proof of free space.
+        file.SetLength(total);
+        long written = 0;
+        int count = (int)Math.Min(job.Connections,Math.Max(1,total/(512*1024)));
+        long Boundary(int index) => total/count*index + total%count*index/count;
+        var handle = file.SafeFileHandle;
+        var reportGate = new object();
+        void Report(int n)
+        {
+            lock (reportGate)
+            {
+                written += n;
+                progress?.Report(new(TransferStage.Transferring,written,total));
+            }
+        }
+        // Exactly one owner per disjoint interval. Wait for every owner before
+        // disposing the file, even when a peer fails or the user cancels.
+        if (job.Split)
+            await SplitRanges(job,budgets,handle,tag,total,Report,count,Boundary,token);
+        else
+            await Parallel.ForEachAsync(Enumerable.Range(0,count),
+                new ParallelOptions{ MaxDegreeOfParallelism=count, CancellationToken=token },
+                async (index,ct) => await WriteRange(job,budgets,handle,tag,Boundary(index),
+                    Boundary(index+1)-1,total,Report,ct));
+        if (written!=total) throw new InvalidDataException("Incomplete transfer.");
+        return total;
+    }
+
+    private async Task WriteRange(TransferRequest job, RateBudget.Flow budgets, SafeFileHandle handle, EntityTagHeaderValue tag,
+        long start, long end, long total, Action<int> report,CancellationToken token)
+    {
+        using var response = await Send(job,start,end,tag,token);
+        ValidateRange(response,start,end,total,tag);
+        await using var body = await response.Content.ReadAsStreamAsync(token);
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var buffer = ArrayPool<byte>.Shared.Rent(65536);
+        try
+        {
+            long position=start;
+            while (true)
+            {
+                idle.CancelAfter(idleTimeout);
+                int n = await body.ReadAsync(buffer.AsMemory(0,!budgets.Limited?buffer.Length:RateBudget.Quantum),idle.Token);
+                idle.CancelAfter(Timeout.InfiniteTimeSpan);
+                if (n==0) break;
+                if (n>end-position+1) throw new InvalidDataException("Range overflow.");
+                if (budgets.Limited) await budgets.Charge(n,token);
+                await RandomAccess.WriteAsync(handle,buffer.AsMemory(0,n),position,token);
+                position+=n;
+                report(n);
+            }
+            if (position!=end+1) throw new InvalidDataException("Short range.");
+        }
+        finally { ArrayPool<byte>.Shared.Return(buffer,true); }
+    }
+}
