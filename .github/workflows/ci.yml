@@ -28,6 +28,10 @@ jobs:
         run: node app/tests/browser.cjs
       - name: Run transfer tests
         run: python app/tests/run.py --release
+      - name: Test desktop recovery and relinking
+        run: python app/tests/run.py --ui --visual
+      - name: Test setup and upgrade from the published stable release
+        run: python app/tests/upgrade.py --published
       - name: Prepare website
         shell: pwsh
         run: ./prepare-website.ps1

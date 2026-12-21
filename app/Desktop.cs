@@ -505,7 +505,8 @@ public partial class Desktop:Window {
         File.WriteAllBytes(wrong,new byte[file.Total]);
         try{await Relink(file,wrong);throw new Exception("Wrong hash allowed");}catch(IOException){}
         await Relink(file,moved);
-        if(shown.Length!=0||file.Output!=moved)throw new Exception("Relink");
+        if(shown.Length!=0 || !String.Equals(file.Output,new FileInfo(moved).FullName,StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Relink: missing rows="+shown.Length+", actual="+file.Output+", expected="+moved);
         SelectFilter("Finished");ToggleSelection(true);
         archiveSet.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if(!engine.Data.History.Contains(file)||!File.Exists(moved))throw new Exception("Selection archive");

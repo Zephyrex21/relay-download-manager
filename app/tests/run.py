@@ -51,7 +51,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if self.path=='/drop' and start==0 and i>80000: return
         except OSError: pass
 with tempfile.TemporaryDirectory() as tmp:
-    folder=pathlib.Path(tmp)
+    # Windows runners may return a short USERPR~1 path while FileInfo
+    # expands the same path during relinking. Use one canonical test root.
+    folder=pathlib.Path(tmp).resolve()
+    tmp=str(folder)
     (folder/'fixture').write_bytes(payload)
     (folder/'big').write_bytes(big)
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
