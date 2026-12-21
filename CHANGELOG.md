@@ -1,0 +1,11 @@
+# Changes
+
+## Unreleased · HYPERION engineering branch
+
+- Established a separate development line from 8.3.0-dev.1. Documented feature parity, dependencies, compatibility and security review requirements. No production runtime or release channel change.
+
+## Existing 8.x lines
+
+- [8.3 development rules](docs/8.3-download-rules.md)
+- [8.2 Beta 1 browser handoff and x86 packages](docs/8.2.0-beta.1.md)
+- [8.1 Beta 1 recovery](docs/8.1.0-beta.1.md)
