@@ -1,7 +1,7 @@
 name: Build and test
 on:
   push:
-    branches: [main]
+    branches: [main, 'hyperion/**']
   pull_request:
   workflow_dispatch:
 
@@ -26,6 +26,10 @@ jobs:
         run: python app/tests/packages.py
       - name: Run regression checks
         run: python app/tests/regression.py
+      - name: Check x86 regression cases
+        run: python app/tests/regression.py --x86
+      - name: Verify deterministic lab downloads (smoke only)
+        run: python lab/baseline.py --app app/Relay.exe --out app/bin/lab-smoke.csv --reps 1 --mib 4
       - name: Run browser checks
         run: node app/tests/browser.cjs
       - name: Run transfer tests

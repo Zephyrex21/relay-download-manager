@@ -6,8 +6,8 @@ Work proceeds in order. Verify the exit criteria before advancing. Keep 8.x avai
 
 | Phase | Status | Evidence needed to advance |
 |---|---|---|
-| 0 Audit | In progress | Rebuild a pinned commit in a clean directory, document dependencies, parity, threats and tests, run the local lab and identify gaps. |
-| 1 Compatibility | Planned | Isolated current-runtime WPF and packaging experiments on x86/x64, native messaging, immutable old library and part fixtures, reversible migration and rollback. |
+| 0 Audit | Verified | Rebuild a pinned commit in a clean directory, document dependencies, parity, threats and tests, run the local lab and identify gaps. |
+| 1 Compatibility | In progress | Isolated current-runtime WPF and packaging experiments on x86/x64, native messaging, immutable old library and part fixtures, reversible migration and rollback. |
 | 2 Transfer engine | Planned | Opt-in reusable HTTP transport. Verify sequential reads first, then strict ranges, bounded positional writes, durable resume and splitting. Prove ownership, cancellation, no merge, correct hashes, backoff, fairness and limits against 8.x. Keep FTP separate. |
 | 3 Guardian | Planned | Version and flush the journal, reconcile uncertain bytes, test kill points, corrupt records, full disks, changes and finalization failures. At least 1,000 seeded trials without silent corruption. Power loss is a separate hardware test. |
 | 4 Adaptation | Planned | Fixed-policy controls for connection tuning, expiring host summaries, storage and resource feedback. Require measurable benefit without fairness or correctness regressions. |
