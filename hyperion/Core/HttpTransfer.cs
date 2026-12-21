@@ -4,25 +4,28 @@ using System.Security.Cryptography;
 
 namespace Relay.Core;
 
-// Test-only transport. No production queue entry point or URL log.
+// The lab stays loopback-only. Desktop mode also accepts direct HTTPS.
 public sealed partial class HttpTransfer : ITransferEngine, IDisposable
 {
     private readonly HttpClient client;
     private readonly TimeSpan idleTimeout;
     private readonly RateBudget? global;
-    public HttpTransfer(TimeSpan? idleTimeout = null, RateBudget? global = null)
+    public HttpTransfer(TimeSpan? idleTimeout = null, RateBudget? global = null, DesktopTransfer? desktop = null)
     {
+        this.desktop = desktop;
         this.global = global;
         this.idleTimeout = idleTimeout ?? TimeSpan.FromSeconds(15);
         client = new HttpClient(new SocketsHttpHandler {
             AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.None,
             UseCookies = false,
-            UseProxy = false,
+            UseProxy = desktop!=null,
+            Proxy = string.IsNullOrWhiteSpace(desktop?.Proxy) ? null : new WebProxy(desktop.Proxy),
             MaxConnectionsPerServer = 8,
-            ConnectTimeout = TimeSpan.FromSeconds(5),
+            ConnectTimeout = TimeSpan.FromSeconds(desktop?.HeaderTimeout??5),
             PooledConnectionLifetime = TimeSpan.FromMinutes(5)
-        }) { Timeout = TimeSpan.FromSeconds(15) };
+        }) { Timeout = TimeSpan.FromSeconds(desktop?.HeaderTimeout??15) };
+        if (desktop!=null) client.DefaultRequestHeaders.UserAgent.ParseAdd(desktop.UserAgent);
         client.DefaultRequestHeaders.AcceptEncoding.ParseAdd("identity");
     }
 
@@ -32,8 +35,8 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
         IProgress<ProgressSnapshot>? progress, CancellationToken cancellation)
     {
         if (!job.Source.IsAbsoluteUri || job.Source.Scheme is not ("http" or "https") ||
-            job.Source.UserInfo.Length != 0 || !job.Source.IsLoopback)
-            throw new ArgumentException("This development transport only accepts loopback fixtures.");
+            job.Source.UserInfo.Length != 0 || (!job.Source.IsLoopback && (desktop==null || job.Source.Scheme!="https")))
+            throw new ArgumentException("Expected a loopback fixture or an opted-in direct HTTPS link.");
         if (job.Connections is < 1 or > 8) throw new ArgumentOutOfRangeException(nameof(job));
         if (job.Split && (job.Resume || job.Connections<2))
             throw new ArgumentException("Splitting requires multiple workers and fresh staging.");
@@ -47,7 +50,7 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
         cancellation.ThrowIfCancellationRequested();
         string target = Path.GetFullPath(job.Destination);
         if (Path.Exists(target)) throw new IOException("Destination exists.");
-        if (job.Resume && expected==null)
+        if (job.Resume && expected==null && desktop==null)
             throw new ArgumentException("The recovery prototype requires a trusted hash.");
         string staging = job.Resume ? target + ".partial"
             : Path.Combine(Path.GetDirectoryName(target)!, ".relay-" + Guid.NewGuid().ToString("N"));
@@ -80,6 +83,10 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
                 if (expected != null && !digest.AsSpan().SequenceEqual(expected))
                     throw new InvalidDataException("SHA-256 mismatch.");
             }
+            // Let the queue persist the digest before the final staging rename.
+            // A restart can then recognize either a checkpoint or the verified file.
+            string verified = Convert.ToHexString(digest);
+            desktop?.Verified(total,verified);
             cancellation.ThrowIfCancellationRequested();
             File.Move(staging, target, false);
             owned = false;
@@ -90,7 +97,7 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
                 catch (UnauthorizedAccessException) { }
             }
             progress?.Report(new(TransferStage.Completed, total, total));
-            return new(total, Convert.ToHexString(digest));
+            return new(total, verified);
         }
         finally
         {
@@ -119,6 +126,7 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             throw new InvalidDataException("Expected a full response.");
         ValidateEncoding(response);
         var length = response.Content.Headers.ContentLength;
+        Plan(response,length??-1,1);
         if (!length.HasValue && job.ExpectedSha256 == null)
             throw new InvalidDataException("A length or trusted checksum is required.");
         await using var body = await response.Content.ReadAsStreamAsync(token);
@@ -135,6 +143,7 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
                 if (read == 0) break;
                 if (length.HasValue && read > length.Value-done)
                     throw new InvalidDataException("Unexpected body length.");
+                desktop?.Debit(read);
                 if (budgets.Limited) await budgets.Charge(read,token);
                 await file.WriteAsync(buffer.AsMemory(0,read),token);
                 done = checked(done+read);

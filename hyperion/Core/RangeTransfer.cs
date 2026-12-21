@@ -27,7 +27,7 @@ public sealed partial class HttpTransfer
         EntityTagHeaderValue tag;
         using (var response = await Send(job,0,0,null,token))
         {
-            if (job.Resume && (response.StatusCode != HttpStatusCode.PartialContent ||
+            if (job.Resume && (desktop==null || reopening) && (response.StatusCode != HttpStatusCode.PartialContent ||
                 response.Headers.ETag is not { IsWeak:false }))
                 throw new InvalidDataException("Resume requires verified range support.");
             if (response.StatusCode == HttpStatusCode.OK)
@@ -43,6 +43,7 @@ public sealed partial class HttpTransfer
             total = response.Content.Headers.ContentRange?.Length ?? 0;
             if (total<=0) throw new InvalidDataException("Unknown range length.");
             ValidateRange(response,0,0,total,tag);
+            Plan(response,total,Math.Min(job.Connections,(int)Math.Min(4096,1+(total-1)/1048576)));
             using var probeTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             probeTimeout.CancelAfter(idleTimeout);
             await using var probe = await response.Content.ReadAsStreamAsync(probeTimeout.Token);
@@ -99,6 +100,7 @@ public sealed partial class HttpTransfer
                 idle.CancelAfter(Timeout.InfiniteTimeSpan);
                 if (n==0) break;
                 if (n>end-position+1) throw new InvalidDataException("Range overflow.");
+                desktop?.Debit(n);
                 if (budgets.Limited) await budgets.Charge(n,token);
                 await RandomAccess.WriteAsync(handle,buffer.AsMemory(0,n),position,token);
                 position+=n;

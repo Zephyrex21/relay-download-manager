@@ -9,7 +9,7 @@ namespace Relay.Core;
 
 public sealed partial class HttpTransfer
 {
-    // Only the lab opts in. Bounded to at most 4096 commitments per file.
+    // Opt-in recovery is bounded to at most 4096 commitments per file.
     private sealed record Map(int Version, string Identity, long Length, long PieceSize,
                               int Generation, Dictionary<int,string> Pieces);
 
@@ -97,6 +97,7 @@ public sealed partial class HttpTransfer
             RandomAccess.FlushToDisk(handle);
             PublishMap(path,map,false);
         }
+        desktop?.Reuse(completed);
         // Freeze the work set before mutating the map. A completed block is
         // immutable, so a single serialized publisher can safely flush it.
         var missing=Enumerable.Range(0,count).Where(i=>!map.Pieces.ContainsKey(i)).ToArray();
