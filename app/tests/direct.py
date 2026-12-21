@@ -19,7 +19,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def run(folder,url,mode):
         print(arch,mode,flush=True)
-        subprocess.run([root/'direct.exe',folder,url,mode],cwd=root,check=True,timeout=90)
+        # Isolate the code page change from the caller's console.
+        flags=subprocess.CREATE_NO_WINDOW if mode=='utf8' else 0
+        subprocess.run([root/'direct.exe',folder,url,mode],cwd=root,check=True,timeout=90,creationflags=flags)
 
     if args.public:
         url='https://raw.githubusercontent.com/Zephyrex21/relay-download-manager/41158244ba93f63b6f51298d155776964937a0ba/README.md'
@@ -37,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 ('range','collision'),('range','limited'),('range','bad-digest'),('wrong','invalid'),
                 ('changed','invalid'),('drop','invalid'),('redirect','invalid'),('range','reserve'),
                 ('slow','cancel'),('range','staged'),('range','corrupt'),('range','resized'),
-                ('retry503','retry'),('range','mixed')]):
+                ('retry503','retry'),('range','mixed'),('range','utf8')]):
                 folder=root/str(i)
                 url=base+'/'+case
                 start=len(requests)

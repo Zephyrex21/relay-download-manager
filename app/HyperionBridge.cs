@@ -60,6 +60,8 @@ public partial class Engine {
                     }
                     j.Check();
                     if(child.ExitCode!=0 || j.HyperionDigest==null || !File.Exists(target)){
+                        if(child.ExitCode==2 || child.ExitCode==4)
+                            throw new IOException("Hyperion could not process the download request. Check your link and connection settings.");
                         if(child.ExitCode==8)throw new IOException("Hyperion could not read or write the staged file.");
                         if(child.ExitCode==7)throw new IOException("Hyperion connection interrupted. Retry this transfer.");
                         throw new InvalidDataException("Hyperion could not verify the response. Check the direct link and checksum, or start a separate copy.");

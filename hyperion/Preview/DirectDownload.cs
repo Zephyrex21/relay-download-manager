@@ -1,10 +1,15 @@
 using Relay.Core;
 using System.Text.Json;
+using System.Text;
 using System.Collections.Concurrent;
 using System.Globalization;
 
 internal sealed class DirectDownload : IProgress<ProgressSnapshot>
 {
+    // Framework's redirected writer can emit an encoding preamble on startup.
+    // The protocol itself is ASCII (base64 followed by acknowledgment lines).
+    private readonly StreamReader input = new(Console.OpenStandardInput(), Encoding.UTF8,
+        detectEncodingFromByteOrderMarks:true);
     private readonly BlockingCollection<bool> permits = new(1);
     private readonly CancellationTokenSource stop = new();
     private readonly object sync = new();
@@ -15,7 +20,7 @@ internal sealed class DirectDownload : IProgress<ProgressSnapshot>
     {
         try
         {
-            while (Console.ReadLine()=="ok") permits.Add(true,stop.Token);
+            while (input.ReadLine()=="ok") permits.Add(true,stop.Token);
         }
         catch (IOException) { }
         catch (OperationCanceledException) { }
@@ -43,7 +48,7 @@ internal sealed class DirectDownload : IProgress<ProgressSnapshot>
         var session=new DirectDownload();
         try
         {
-            var line=Console.ReadLine();
+            var line=session.input.ReadLine();
             if (line==null || line.Length>131072) return 2;
             var fields=JsonSerializer.Deserialize<string[]>(Convert.FromBase64String(line));
             if (fields is not [var url,var folder,var hash,var connections,var retries,

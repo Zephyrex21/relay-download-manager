@@ -15,6 +15,15 @@ class Direct {
         Require(!j.Busy,"Worker did not stop");
     }
     static void Main(string[] args) {
+        if(args[2]!="utf8"){Run(args);return;}
+        // Exercise the UTF-8 preamble emitted by the Framework console writer.
+        var previous=Console.InputEncoding;
+        try{
+            Console.InputEncoding=System.Text.Encoding.UTF8;
+            Run(args);
+        }finally{Console.InputEncoding=previous;}
+    }
+    static void Run(string[] args) {
         string path=args[0],url=args[1],mode=args[2];
         var engine=new Engine(path);
         engine.Data.Connections=4;
