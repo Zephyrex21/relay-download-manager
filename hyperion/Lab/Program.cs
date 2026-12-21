@@ -1,12 +1,13 @@
 using Relay.Core;
 using System.Diagnostics;
 
-if (args.Length != 5 || args[0] is not ("--loopback" or "--resume" or "--measure" or "--file" or "--global" or "--queue" or "--retry")) return 2;
+if (args.Length != 5 || args[0] is not ("--loopback" or "--resume" or "--measure" or "--file" or "--global" or "--queue" or "--retry" or "--split" or "--measure-split")) return 2;
 const int rate=2*1024*1024;
 using var engine = new HttpTransfer(global:args[0]=="--global"?new RateBudget(rate):null);
 using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 var request = new TransferRequest(new Uri(args[1]),args[2],args[3],int.Parse(args[4]),args[0]=="--resume",
-    args[0]=="--file"?rate:0,args[0]=="--queue"?new RateBudget(rate):null,args[0]=="--retry"?1:0);
+    args[0]=="--file"?rate:0,args[0]=="--queue"?new RateBudget(rate):null,args[0]=="--retry"?1:0,
+    args[0] is "--split" or "--measure-split");
 var watch = new WatchProgress(cancel);
 try
 {
@@ -18,7 +19,7 @@ try
         await Task.WhenAll(tasks);
         return 0;
     }
-    if (args[0]=="--measure")
+    if (args[0] is "--measure" or "--measure-split")
     {
         using var process = Process.GetCurrentProcess();
         var before = process.TotalProcessorTime;

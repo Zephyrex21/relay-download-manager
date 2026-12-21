@@ -70,10 +70,13 @@ public sealed partial class HttpTransfer
         }
         // Exactly one owner per disjoint interval. Wait for every owner before
         // disposing the file, even when a peer fails or the user cancels.
-        await Parallel.ForEachAsync(Enumerable.Range(0,count),
-            new ParallelOptions{ MaxDegreeOfParallelism=count, CancellationToken=token },
-            async (index,ct) => await WriteRange(job,budgets,handle,tag,Boundary(index),
-                Boundary(index+1)-1,total,Report,ct));
+        if (job.Split)
+            await SplitRanges(job,budgets,handle,tag,total,Report,count,Boundary,token);
+        else
+            await Parallel.ForEachAsync(Enumerable.Range(0,count),
+                new ParallelOptions{ MaxDegreeOfParallelism=count, CancellationToken=token },
+                async (index,ct) => await WriteRange(job,budgets,handle,tag,Boundary(index),
+                    Boundary(index+1)-1,total,Report,ct));
         if (written!=total) throw new InvalidDataException("Incomplete transfer.");
         return total;
     }

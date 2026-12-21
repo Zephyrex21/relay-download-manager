@@ -40,6 +40,8 @@ jobs:
           dotnet publish hyperion/Lab -c Release -o app/bin/lab --configfile hyperion/NuGet.Config
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python lab/transport.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
+          if ($LASTEXITCODE) { exit 1 }
+          python lab/splitting.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
       - name: Verify process interruption on disposable copies
         shell: pwsh
         run: python lab/recovery.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll

@@ -12,7 +12,10 @@ cli.add_argument('--mib',type=int,choices=range(4,129),default=32)
 cli.add_argument('--reps',type=int,default=5)
 cli.add_argument('--driver',type=Path,help='Add the experimental .NET x64 driver to the same run')
 cli.add_argument('--host',type=Path,help='Path to the matching x64 .NET host')
+cli.add_argument('--split',action='store_true',help='Run two four-worker prototype policies on normal and uneven inputs')
 opts = cli.parse_args()
+if opts.split and not opts.driver:
+    cli.error('--split requires --driver and --host')
 if bool(opts.driver)!=bool(opts.host):
     cli.error('Supply both --driver and --host to compare engines')
 if not 1 <= opts.reps <= 50:
@@ -21,6 +24,9 @@ opts.out.parent.mkdir(parents=True,exist_ok=True)
 compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 cases = [('ignore',1), ('range',1), ('range',4)]
 engines = ['legacy','prototype'] if opts.driver else ['legacy']
+if opts.split:
+    cases = [('range',4),('uneven',4)]
+    engines = ['prototype','split']
 cases = [(engine,case,count) for engine in engines for case,count in cases]
 order = cases * opts.reps
 random.Random(opts.seed).shuffle(order)
@@ -48,7 +54,7 @@ with tempfile.TemporaryDirectory(dir=opts.app.resolve().parent) as tmp:
                     command=[root/'measure.exe',folder,base+'/'+case,str(count),digest]
                 else:
                     folder.mkdir()
-                    command=[opts.host.resolve(),opts.driver.resolve(),'--measure',base+'/'+case,
+                    command=[opts.host.resolve(),opts.driver.resolve(),'--measure-split' if engine=='split' else '--measure',base+'/'+case,
                              folder/'fixture.bin',digest,str(count)]
                 proc = subprocess.run(command,
                                       cwd=root,capture_output=True,text=True,timeout=100)

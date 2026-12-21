@@ -35,6 +35,8 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             job.Source.UserInfo.Length != 0 || !job.Source.IsLoopback)
             throw new ArgumentException("This development transport only accepts loopback fixtures.");
         if (job.Connections is < 1 or > 8) throw new ArgumentOutOfRangeException(nameof(job));
+        if (job.Split && (job.Resume || job.Connections<2))
+            throw new ArgumentException("Splitting requires multiple workers and fresh staging.");
         if (job.FileBytesPerSecond<0 || job.Retries is < 0 or > 4)
             throw new ArgumentOutOfRangeException(nameof(job));
         var budgets = new[]{job.FileBytesPerSecond>0 ? new RateBudget(job.FileBytesPerSecond) : null,

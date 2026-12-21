@@ -45,6 +45,17 @@ A fresh driver process per trial sets one active download, adaptive scheduling o
 
 The prototype is slower in both one-connection cases. Four workers finish 27 ms sooner at the median but cost 313 ms more CPU. All elapsed-time ranges overlap. The prototype single-stream path skips probing. Its two single-connection cases therefore both make an ordinary GET. Only the legacy path includes queue persistence and Windows zone marking. The prototype adds an explicit data flush. The driver excludes app startup and includes transfer, whole-file verification and publication. This is not feature-equivalent, statistically conclusive or a reason to switch engines.
 
+## P2 splitting experiment
+
+[Raw results](lab/results/split-p2.csv) compare the two non-resumable prototype paths on the same x64 machine. Add `--split --mib 16` to the paired command, choosing a separate CSV. Case order was shuffled with seed 903 after one warm-up per case. The 24 independent hash checks all passed, including warm-ups. All tests used four workers. The parts column records configured workers for these prototype cases. Requests include the probe.
+
+| HTTP/1.1 fixture | Fixed median ms (range) | Split median ms (range) | Median CPU ms, fixed / split | Requests, fixed / split |
+|---|---:|---:|---:|---:|
+| Ordinary | 337 (329–368) | 329 (313–400) | 718 / 546 | 5 / 13 |
+| Slow first range | 1,921 (1,875–1,950) | 693 (673–694) | 2,281 / 906 | 5 / 14 |
+
+The server sleeps 25 ms per 64 KiB only for a data request starting at offset zero. The policy shrinks that request from 4 MiB to 1 MiB and redistributes its unclaimed tail. This intentionally favors shorter initial leases. It does not separate their effect from stealing. Normal timing ranges overlap. The extra requests could regress on high latency or quota-limited hosts. Keep the policy opt-in and test latency and server limits before selecting a default.
+
 ## Further evidence required
 
 Use identical conditions and randomized tool order, warm up and run at least five trials per scenario. Record exact hardware, builds, protocol, limits, cache and network. Report medians, variation, CPU, peak and steady RAM, handles, I/O, latency and failed checks. Separate local ceilings from real networks. Cover 1 GiB and 10+ GiB on SSD and HDD, low-memory devices, idle process trees, throttling, fairness, 10,000 jobs and fault recovery. Compare only available licensed versions of Prism, aria2, curl and IDM under equivalent conditions. No competitive benchmark has been run.

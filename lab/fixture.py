@@ -49,7 +49,7 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None):
                 self.send_header('Content-Length', '0')
                 self.end_headers()
                 return
-            if path not in ('/range','/ignore','/wrong','/changed','/drop','/full-after-probe','/slow','/weak','/bad-probe','/odd','/short-header'):
+            if path not in ('/range','/ignore','/wrong','/changed','/drop','/full-after-probe','/slow','/weak','/bad-probe','/odd','/uneven','/short-header'):
                 self.send_error(404)
                 return
             n = len(payload) - (13 if path=='/odd' else 0)
@@ -78,6 +78,10 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None):
                     data = memoryview(payload)[pos:min(pos+65536,b+1)]
                     if kib_per_second:
                         time.sleep(len(data)/(kib_per_second*1024))
+                    if path=='/uneven' and a==0 and b>0:
+                        time.sleep(.025)
+                        if timeline is not None and pos+len(data)==b+1:
+                            timeline.append((path,'finished-first',time.monotonic()))
                     if path == '/slow':
                         time.sleep(.025)
                     self.wfile.write(bytes(reversed(data)) if changed else data)
