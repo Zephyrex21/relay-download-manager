@@ -23,13 +23,16 @@ class Regression {
             e.Add("https://example.invalid/a",dir,new string('a',159)+"\ud83d\udcc1.pdf",null,"Main",true);
             Need(new Engine(dir).Data.Items.Count==1);
         },root);
-        Test("changed URL discards stale progress",dir=>{
+        Test("unverified replacement preserves original across restart",dir=>{
             var e=new Engine(dir);
             var j=e.Add("https://example.invalid/a",dir,null,null,"Main",true);
             j.Parts=1;j.Total=1000;j.Done=40;j.Written[0]=40;
             Directory.CreateDirectory(j.Temp);File.WriteAllBytes(j.Piece(0),new byte[40]);
+            e.Save();
             e.Edit(j,"https://example.invalid/b",j.Name,j.Group,1,0,"","");
-            Need(j.Done==0 && j.Total==-1 && new Engine(dir).Data.Items[0].Done==0);
+            var saved=new Engine(dir).Data.Items[0];
+            Need(saved.Url=="https://example.invalid/a" && saved.Done==40 && saved.Total==1000);
+            Need(File.ReadAllBytes(saved.Piece(0)).Length==40);
         },root);
         Test("URL fragments do not duplicate transfers",dir=>{
             var e=new Engine(dir);

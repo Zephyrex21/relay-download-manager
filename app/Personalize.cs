@@ -290,7 +290,7 @@ public partial class Desktop {
     }
     void DiagnosticReport(string path){
         var d=engine.Data;
-        var summary=new{Version="8.0",OS=Environment.OSVersion.VersionString,DesktopHelper=BrowserBridge.Enabled,
+        var summary=new{Version=Release.Label,OS=Environment.OSVersion.VersionString,DesktopHelper=BrowserBridge.Enabled,
             d.Connections,d.MaxNetwork,d.Parallel,d.Retries,d.TimeoutSeconds,d.ReadSeconds,d.Scan,
             Queues=d.Queues.Count,Categories=d.Categories.Count,Transfers=d.Items.GroupBy(j=>j.State).ToDictionary(g=>g.Key,g=>g.Count())};
         using(var stream=File.Create(path))using(var zip=new ZipArchive(stream,ZipArchiveMode.Create))

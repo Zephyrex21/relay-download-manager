@@ -17,7 +17,6 @@ using System.Globalization;
 using Shapes=System.Windows.Shapes;
 using Forms=System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyVersion("8.0.0.0")]
 [assembly: System.Reflection.AssemblyProduct("Relay Download Manager")]
 namespace Relay {
 public partial class Desktop:Window {
@@ -62,6 +61,7 @@ public partial class Desktop:Window {
         <Grid><ContentPresenter HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='Center'/><Border Name='hover' IsHitTestVisible='False' CornerRadius='7'/></Grid></Border>
         <ControlTemplate.Triggers>
         <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='surface' Property='Opacity' Value='0.78'/><Setter TargetName='surface' Property='BorderBrush' Value='#9096E6'/></Trigger>
+        <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='surface' Property='BorderBrush' Value='#7488FF'/><Setter TargetName='surface' Property='BorderThickness' Value='2'/></Trigger>
         <Trigger Property='IsPressed' Value='True'><Setter TargetName='surface' Property='Opacity' Value='0.6'/></Trigger>
         <Trigger Property='IsEnabled' Value='False'><Setter TargetName='surface' Property='Opacity' Value='0.45'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
     Button Btn(string text,string icon,Action action,bool primary=false,bool bare=false){
@@ -146,12 +146,13 @@ public partial class Desktop:Window {
     void Menu(Button b,Job j) {
         var menu=Flyout(b);
         Action<string,Action> item=(text,action)=>{
-            string glyph=text=="Details"?"info":text.StartsWith("Edit")?"options":text.StartsWith("Locate")?"search":text.StartsWith("Calculate")?"shield":
+            string glyph=text=="Recover download"?"retry":text=="Details"?"info":text.StartsWith("Edit")?"options":text.StartsWith("Locate")?"search":text.StartsWith("Calculate")?"shield":
                 text=="Download again"?"download":text=="Pause schedule"?"clock":text=="Archive history"?"history":text.StartsWith("Copy")?"copy":text=="Show in folder"?"folder":"trash";
             var entry=new MenuItem{Header=text,Icon=Icon(glyph,glyph=="trash"?"#C04150":muted,16)};
             entry.Click+=(s,e)=>Guard(action);menu.Items.Add(entry);
         };
         item("Details",()=>Details(j));
+        if(!j.Busy && (j.State=="Failed" || j.State=="Paused"))item("Recover download",()=>RecoveryPanel(j));
         if(!j.Busy && j.State!="Completed")item("Edit link, queue or priority",()=>EditTransfer(j));
         if(Gone(j))item("Locate moved file…",()=>Locate(j));
         if(j.State=="Completed"){if(!Gone(j))item("Calculate SHA-256",()=>HashFile(j));item("Download again",()=>Dialog(false,j.Url,j));}
@@ -161,7 +162,7 @@ public partial class Desktop:Window {
         if(j.State=="Completed")item("Copy file path",()=>Clipboard.SetText(j.Output));
         item("Show in folder",()=>Reveal(j));
         if(!j.Busy)item(j.State=="Completed"?"Remove from list":"Cancel and remove",()=>{
-            if(j.State=="Completed" || MessageBox.Show(this,"Remove "+j.Name+" and discard any unfinished parts?","Cancel transfer",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes){
+            if(j.State=="Completed" || MessageBox.Show(this,"Remove "+j.Name+" and discard "+Size(j.Done)+" of saved progress?","Cancel transfer",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes){
                 engine.Remove(j);previous.Remove(j);Refresh();
             }
         });
@@ -235,6 +236,7 @@ public partial class Desktop:Window {
         var toggle=Btn("",null,()=>{
             if(Gone(j)){w.Close();Locate(j);return;}
             if(j.State=="Completed"){Reveal(j);return;}
+            if(!j.Busy && j.State=="Failed"){w.Close();RecoveryPanel(j);return;}
             if(j.Busy||j.State=="Queued")engine.Pause(j);else engine.Resume(j);
             Tick();
         },true);toggle.Name="TransferAction";Put(actions,toggle,1);
@@ -266,11 +268,11 @@ public partial class Desktop:Window {
                 long wrote=done?length:j.Written[i];block.Width=slot.ActualWidth*(length>0?Math.Min(1,(double)wrote/length):0);
                 slot.ToolTip="Range "+(i+1)+"   ·   "+Size(wrote)+" of "+Size(length);
             }
-            tip.Text=j.Error??(gone?"Use Locate to reconnect this entry to the saved file.":done?"Saved to disk.":j.Parts==0?"Waiting for the server.":j.Validator==null?"Single stream. Resuming starts over because the source could not be verified.":"Resume supported. Hover over a range to inspect its progress.");
+            tip.Text=j.Busy && j.RetryMessage!=""?j.RetryMessage:j.Error??(gone?"Use Locate to reconnect this entry to the saved file.":done?"Saved to disk."+(j.Reused>0?" Reused "+Size(j.Reused)+".":"")+(String.IsNullOrEmpty(j.Expected)?"":" SHA-256 verified."):j.Parts==0?"Waiting for the server.":j.Validator==null?"Single stream. Use Recover download for restart options.":"Resume supported. Hover over a range to inspect its progress.");
             tip.Foreground=B(j.State=="Failed"?"#C04150":muted);
             Func<int,string> limit=k=>k==0?"Off":Size(k*1024L)+"/s";
             capInfo.Text="File  "+limit(j.LimitKB)+"     ·     Queue  "+limit(engine.Rule(j.Group).LimitKB)+"     ·     Global  "+limit(engine.LimitAt(DateTime.Now));
-            string action=gone?"Locate":done?"Show in folder":j.Busy||j.State=="Queued"?"Pause":j.State=="Failed"?"Retry":j.State=="Scheduled"?"Start now":"Resume";
+            string action=gone?"Locate":done?"Show in folder":j.Busy||j.State=="Queued"?"Pause":j.State=="Failed"?"Recover":j.State=="Scheduled"?"Start now":"Resume";
             if((string)toggle.Tag!=action){toggle.Tag=action;toggle.Content=T(action,13,"#FEFFFF",true);Accessible(toggle,action);}
             toggle.IsEnabled=!j.Stop||!j.Busy;hash.IsEnabled=done&&!gone;
         };
@@ -333,7 +335,9 @@ public partial class Desktop:Window {
                 probe.IsEnabled=false;linkInfo.Text="Checking…";
                 var details=await System.Threading.Tasks.Task.Run(()=>engine.Inspect(value));
                 if(url.Text.Trim()!=value)return;
-                linkInfo.Text=Size(details.Item1)+"   ·   "+(details.Item2?"Resume supported":"Single stream")+"   ·   "+details.Item3;
+                int parts=details.Item2?Engine.PieceCount(details.Item1,engine.Data.Connections,engine.Data.Adaptive):1;
+                linkInfo.Text=Size(details.Item1)+"   ·   "+(details.Item2?"Resume supported":"Single stream")+
+                    (details.Item1<0?"":"   ·   "+Size(Engine.PeakAdditional(details.Item1,0,parts))+" peak disk");
             }catch(Exception ex){if(url.Text.Trim()==value)linkInfo.Text=ex.Message;}finally{probe.IsEnabled=true;}
         });probe.Height=31;Put(checkRow,linkInfo);Put(checkRow,probe,2);
         var chooseGroup=Pick(Groups(),repeat!=null?repeat.Group:groupFilter=="All queues"?engine.Data.DefaultQueue:groupFilter);
@@ -404,7 +408,7 @@ public partial class Desktop:Window {
 
     public Desktop(Engine e,bool test){
         engine=e;testing=test;
-        Title="Relay 8.0  •  Download Manager";Width=Math.Min(1480,SystemParameters.WorkArea.Width-20);Height=Math.Min(956,SystemParameters.WorkArea.Height-18);MinWidth=975;MinHeight=630;
+        Title="Relay "+Release.Label+"  •  Download Manager";Width=Math.Min(1480,SystemParameters.WorkArea.Width-20);Height=Math.Min(956,SystemParameters.WorkArea.Height-18);MinWidth=975;MinHeight=630;
         filter=engine.Data.OpenView;InstallChrome();
         WindowStartupLocation=WindowStartupLocation.CenterScreen;FontFamily=new FontFamily("Segoe UI");Background=B(paper);
         if(testing){Width=1480;Height=944;ShowInTaskbar=false;WindowStartupLocation=WindowStartupLocation.Manual;Left=-5000;Top=-5000;}
@@ -799,8 +803,28 @@ public partial class Desktop:Window {
             } else if(stage==2 && !j.Busy){
                 if(j.State!="Paused")throw new Exception("UI pause failed");
                 SelectFilter("Paused"); if(shown.Length!=1)throw new Exception("Filter failed");
-                bulk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                SelectFilter("All downloads");stage++;
+                timer.Stop();
+                long saved=j.Done;
+                j.State="Failed";j.Error="Link unavailable (HTTP 403). Check for a fresh link.";
+                SelectFilter("All downloads");Tab("Failed");
+                if(shown.Length!=1 || title.Text!="Needs attention")throw new Exception("Recovery filter failed");
+                var recoveryStep=Dispatcher.BeginInvoke(new Action(()=>{
+                    var dlg=Application.Current.Windows.OfType<Window>().First(w=>w!=this);
+                    var ui=(FrameworkElement)dlg.Content;ui.UpdateLayout();
+                    var submit=Descend(ui).OfType<Button>().Single(x=>x.Name=="RecoverTransfer");
+                    var replacement=Descend(ui).OfType<TextBox>().Single(x=>x.Name=="ReplacementUrl");
+                    replacement.Text=url+"/new-source";
+                    if(AutomationProperties.GetName(submit)!="Check & resume")throw new Exception("Replacement action missing");
+                    replacement.Clear();ui.UpdateLayout();
+                    var bmp=new RenderTargetBitmap((int)ui.ActualWidth,(int)ui.ActualHeight,96,96,PixelFormats.Pbgra32);bmp.Render(ui);
+                    var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));
+                    using(var stream=File.Create(Path.Combine(path,"recovery.png")))encoder.Save(stream);
+                    submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }),DispatcherPriority.ApplicationIdle);
+                RecoveryPanel(j);await recoveryStep;
+                if(j.Done<saved || j.PendingUrl!=null)throw new Exception("Recovery did not preserve bytes");
+                Console.WriteLine("PASS recovery filter, replacement input and retry original");
+                SelectFilter("All downloads");stage++;timer.Start();
             } else if(stage==3 && !j.Busy && j.State!="Queued"){
                 if(j.State!="Completed" || !File.ReadAllBytes(j.Output).SequenceEqual(File.ReadAllBytes(Path.Combine(path,"fixture"))))throw new Exception("UI download failed "+j.State+" "+j.Error);
                 search.Text="nonmatching";if(shown.Length!=0)throw new Exception("Search failed");

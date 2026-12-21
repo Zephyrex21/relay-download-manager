@@ -166,7 +166,7 @@ public partial class Desktop {
             SettingRow("Response timeout • seconds","Wait 5–300 seconds for the server to respond.",timeout,96),
             SettingRow("Read timeout • seconds","Allow 5–300 seconds between web reads.",read,96),
             SettingRow("Retries before failing","Up to 30 retries with delays doubling to 30 seconds.",retries,96),
-            FullField("User agent  ·  Leave empty for Relay/8.0",agent)));
+            FullField("User agent  ·  Leave empty for Relay/"+Release.Version,agent)));
         var proxyType=Pick(new[]{"System default","HTTP proxy"},String.IsNullOrWhiteSpace(d.Proxy)?"System default":"HTTP proxy");proxyType.Width=166;
         proxy.IsEnabled=proxyType.SelectedIndex==1;proxyType.SelectionChanged+=(s,e)=>proxy.IsEnabled=proxyType.SelectedIndex==1;
         sectionTitle(8,"Network route");
@@ -310,7 +310,7 @@ public partial class Desktop {
             }),145)));
         var about=Stack();about.HorizontalAlignment=HorizontalAlignment.Center;about.Margin=M(0,32,0,32);
         var mark=Logo();mark.Width=mark.Height=78;about.Children.Add(mark);
-        foreach(var info in new[]{T("Relay",32,"#FEFFFF",true),T("Download Manager   /   8.0   /   x64",14,"#DAE6FF")}){
+        foreach(var info in new[]{T("Relay",32,"#FEFFFF",true),T("Download Manager   /   "+Release.Label+"   /   x64",14,"#DAE6FF")}){
             info.Margin=M(0,7);info.HorizontalAlignment=HorizontalAlignment.Center;about.Children.Add(info);
         }
         var brand=Box(about,"Transparent",22);brand.Background=Ocean();brand.Margin=M(0,0,0,20);pages[7].Children.Add(brand);
@@ -319,7 +319,7 @@ public partial class Desktop {
         profile.Name="CreatorProfile";profile.ToolTip=profileUrl;
         pages[7].Children.Add(GroupCard(
             SettingRow("Created by Zephyrex21",profileUrl,profile,182),
-            SettingRow("Release","Local build   ·   Unsigned",T("8.0.0",14,muted,true),90)));
+            SettingRow("Release","Local build   ·   Unsigned",T(Release.Label,14,muted,true),140)));
         sectionTitle(7,"What’s new");
         Info(pages[7],"Press F1 for the illustrated offline guide. Try weekly queue presets, preview numbered links and search archived files by name, site or note.");
         var route=new[]{1,16,2,4};

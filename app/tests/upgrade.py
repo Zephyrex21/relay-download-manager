@@ -1,12 +1,30 @@
 """Validate historical queues and a staged partial with the actual release assemblies."""
 from pathlib import Path
-import os,shutil,subprocess,tempfile
+import os,shutil,subprocess,tempfile,sys,hashlib,urllib.request
 root=Path(__file__).resolve().parents[1]
 net=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319'
 with tempfile.TemporaryDirectory() as tmp:
-  for legacy in [4,5,51,60,70]:
+  published='--published' in sys.argv
+  if published:
+    baseline=Path(tmp)/'published'
+    baseline.mkdir()
+    for name,digest in {
+        'Relay.exe':'14F2F4E5567862C253B1D552E2B5E9813816EF8B1C72AE450207248652E9F391',
+        'Relay-Setup.exe':'B9D7FE48409746E3FA75D1276960F39BDA94794DB02B5E1E11AA923CBC804349',
+    }.items():
+        with urllib.request.urlopen('https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/'+name,timeout=60) as response:
+            payload=response.read(16000000)
+        if hashlib.sha256(payload).hexdigest().upper()!=digest:
+            raise RuntimeError('Unexpected v8.0.0 baseline for '+name)
+        (baseline/name).write_bytes(payload)
+  for legacy in ([80] if published or '--from-8' in sys.argv else [4,5,51,60,70,80]):
     data=Path(tmp)/('library'+str(legacy))
-    for version,source in [(legacy,root/('v'+str(legacy if legacy>=51 else legacy*10)+'-backup')),(80,root)]:
+    previous=baseline if published else root/('v'+str(legacy if legacy>=51 else legacy*10)+'-backup')
+    if legacy==80:
+        for args in [[],[previous]]:
+            subprocess.run([root/'Relay-Setup.exe','/test',*args],check=True,timeout=90)
+        print('PASS isolated clean install, upgrade, reinstall and uninstall')
+    for version,source in [(legacy,previous),(81,root)]:
         test=Path(tmp)/(str(legacy)+'-'+str(version))
         test.mkdir()
         shutil.copyfile(source/'Relay.exe',test/'Relay.exe')

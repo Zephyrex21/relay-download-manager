@@ -39,6 +39,23 @@ class Check {
         Assert(old>0 && old<data.Length,"pause");
         e=new Engine(root); a=e.Data.Items.Last(); b=e.Data.Items.First();
         Assert(a.State=="Paused" && a.Done==old,"persistent progress");
+        e.Edit(a,url+"/404",a.Name,a.Group,1,0,"","");
+        e.Resume(a);
+        Until(e,()=>a.State=="Failed" && !a.Busy);
+        e=new Engine(root); a=e.Data.Items.Last(); b=e.Data.Items.First();
+        Assert(a.Url==url+"/slow" && a.PendingUrl==url+"/404" && a.Done==old,"invalid replacement retains original link and saved ranges");
+        e.Edit(a,url+"/signin",a.Name,a.Group,1,0,"","");
+        e.Resume(a);Until(e,()=>a.State=="Failed" && !a.Busy);
+        Assert(a.Done==old && a.Error.Contains("web page") && !File.Exists(a.Output),"HTML response blocked");
+        e.Edit(a,url+"/impostor",a.Name,a.Group,1,0,"","");
+        e.Resume(a);Until(e,()=>a.State=="Failed" && !a.Busy);
+        Assert(a.Done==old && a.Error.Contains("verify") && !File.Exists(a.Output),"no cross-resource reuse without saved checksum");
+        e.Edit(a,a.Url,a.Name,a.Group,1,0,"","");
+        string moved=a.Temp+"-offline";
+        Directory.Move(a.Temp,moved);
+        e=new Engine(root);a=e.Data.Items.Last();b=e.Data.Items.First();
+        Assert(a.State=="Failed" && a.Done==old,"unavailable drive preserves progress metadata");
+        Directory.Move(moved,a.Temp);
         e.Data.ServerDate=true;e.Data.MaxNetwork=1;
         e.Resume(a); Complete(e,a,data);
         e.Resume(b); Complete(e,b,data);
@@ -54,7 +71,47 @@ class Check {
         Until(e,()=>c.Done>100000);
         e.Pause(c); while(c.Busy) Thread.Sleep(10);
         File.WriteAllText(Path.Combine(root,"switch"),"go");
-        e.Resume(c); Complete(e,c,data.Reverse().ToArray());
+        long before=c.Done;
+        e.Resume(c);Until(e,()=>!c.Busy && c.State=="Failed");
+        Assert(c.Done==before && !File.Exists(c.Output),"changed original requires a separate restart");
+        var separate=e.SeparateCopy(c,c.Url);Complete(e,separate,data.Reverse().ToArray());
+        Assert(c.Done==before && c.State=="Paused" && c.Output!=separate.Output,"separate copy preserves original");
+        e.Remove(c);
+
+        var recover=e.Add(url+"/slow/protected",root);
+        string expectedHash=Tools.Digest(Path.Combine(root,"fixture"));
+        e.Edit(recover,recover.Url,recover.Name,"Main",1,0,"",expectedHash);
+        Until(e,()=>recover.Done>50000);
+        e.Pause(recover);while(recover.Busy)Thread.Sleep(10);
+        var pieces=Enumerable.Range(0,recover.Parts).Select(i=>recover.Existing(i)>0?Tools.Digest(recover.Piece(i)):"").ToArray();
+        long saved=recover.Done;
+        e.Edit(recover,url+"/slow/replacement",recover.Name,"Main",1,0,"",expectedHash);
+        e.Resume(recover);Until(e,()=>recover.Done>saved);
+        e.Pause(recover);while(recover.Busy)Thread.Sleep(10);
+        Assert(recover.Done==saved && !File.Exists(Path.Combine(recover.Temp,"assembled.tmp")),"cancelled replacement rolls back staging");
+        e.Edit(recover,url+"/impostor",recover.Name,"Main",1,0,"",expectedHash);
+        e.Resume(recover);Until(e,()=>recover.State=="Failed"&&!recover.Busy);
+        Assert(!File.Exists(recover.Output) && recover.Error.Contains("SHA") && recover.Done==saved &&
+               pieces.SequenceEqual(Enumerable.Range(0,recover.Parts).Select(i=>recover.Existing(i)>0?Tools.Digest(recover.Piece(i)):"")),
+               "same ETag and size on another resource cannot publish mixed bytes");
+        e.Edit(recover,url+"/fresh",recover.Name,"Main",1,0,"",expectedHash);
+        e=new Engine(root);recover=e.Data.Items.First();
+        e.Resume(recover);Complete(e,recover,data);
+        Assert(recover.Url==url+"/fresh" && recover.PendingUrl==null && recover.Reused==saved,"verified replacement reuses saved parts after restart");
+        Assert(Engine.PeakAdditional(1000,400,4)==1600 && Engine.PeakAdditional(1000,400,1)==600 &&
+            Engine.PeakAdditional(1000,400,4,true)==1000 && Engine.PeakAdditional(-1,0,1)==-1,"peak storage includes assembly and staged recovery");
+
+        var cooldown=System.Diagnostics.Stopwatch.StartNew();
+        Complete(e,e.Add(url+"/limited-once",root),data);
+        Assert(cooldown.ElapsedMilliseconds>=1950,"server Retry-After observed");
+        var waiting=e.Add(url+"/wait",root);
+        Until(e,()=>waiting.RetryAfterTicks>0);
+        e.Pause(waiting);Until(e,()=>!waiting.Busy);
+        Assert(waiting.State=="Paused" && new Engine(root).Data.Items.First().RetryAfterTicks>0,"manual pause overrides retry and preserves deadline");
+        var longWait=e.Add(url+"/long-wait",root);
+        Until(e,()=>!longWait.Busy && longWait.State=="Failed");
+        Assert(longWait.Error.Contains("longer wait") && longWait.RetryMessage!="","long retry releases slot");
+        e.Remove(waiting);e.Remove(longWait);
         var bad=e.Add(url+"/bad",root);
         Until(e,()=>!bad.Busy && bad.State=="Failed");
         Assert(!File.Exists(bad.Output),"invalid range rejected");
@@ -120,8 +177,9 @@ class Check {
         e.Edit(wrong,wrong.Url,wrong.Name,"Main",1,0,"",new string('0',64));
         Until(e,()=>wrong.State=="Failed"&&!wrong.Busy);
         Assert(!File.Exists(wrong.Output)&&wrong.Error.Contains("SHA"),"hash failure withholds output");
-        e.Edit(wrong,url+"/fresh.pdf","updated.pdf","Night",1,0,"new link","");
-        e.Resume(wrong);Complete(e,wrong,data);
+        e.Edit(wrong,wrong.Url,"updated.pdf","Night",1,0,"new link",expectedHash);
+        var corrected=e.SeparateCopy(wrong,url+"/fresh.pdf");
+        Complete(e,corrected,data);
         e=new Engine(root);Assert(e.Data.Queues.Count==2&&e.Data.Categories.Count==7&&e.Data.Items.First().Note=="new link","upgrade preferences persist");
         Complete(e,e.Add(args[2],root),data);
         e.Data.Proxy=url;
@@ -185,5 +243,23 @@ class Check {
         Assert(watch.ElapsedMilliseconds>=2800,"combined queue speed cap");
         Assert(new Engine(root).Rule("Study").LimitKB==1900,"queue cap saved");
         e.Shutdown();
+        if(Environment.GetEnvironmentVariable("RELAY_TRIALS")=="100"){
+            var rand=new Random(810);
+            for(int n=0;n<100;n++){
+                string dir=Path.Combine(root,"trial-"+n);
+                var engine=new Engine(dir);
+                var job=engine.Add(url+"/trial-"+n,dir,null,null,"Main",true);
+                job.Parts=4;job.Total=262144;job.Source=job.Url;job.Validator="\"test\"";
+                Directory.CreateDirectory(job.Temp);
+                for(int i=0;i<4;i++){
+                    int count=i==0?65536:rand.Next(0,65536);
+                    File.WriteAllBytes(job.Piece(i),data.Skip(i*65536).Take(count).ToArray());
+                }
+                engine.Save();
+                engine=new Engine(dir);job=engine.Data.Items.Single();
+                engine.Resume(job);Complete(engine,job,data.Take(262144).ToArray());
+                engine.Shutdown();
+            }
+        }
     }
 }

@@ -15,22 +15,47 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Build and check
         shell: pwsh
         run: |
           ./app/build.ps1
           python app/tests/regression.py
           if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
+          foreach ($path in 'app/Relay.exe','app/Relay-Setup.exe') {
+            $version = (Get-Item $path).VersionInfo.ProductVersion
+            if ("v$version" -cne $env:GITHUB_REF_NAME) { throw "Version mismatch for $path" }
+          }
+      - name: Test browser integration
+        run: node app/tests/browser.cjs
+      - name: Test packaged transfers and recovery
+        run: python app/tests/run.py --release --stress
+      - name: Exercise desktop controls
+        run: python app/tests/run.py --ui --visual
+      - name: Verify Windows setup and migration from 8.0.0
+        run: python app/tests/upgrade.py --published
+      - name: Prepare local website preview
+        run: ./prepare-website.ps1
       - name: Generate checksums
         shell: pwsh
         run: |
           Get-ChildItem app/Relay*.exe | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Name)"
           } | Set-Content SHA256SUMS.txt -Encoding ascii
-      - name: Create release
+      - name: Stage a draft for review
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         shell: pwsh
         run: |
-          gh release create $env:RELEASE_TAG app/Relay.exe app/Relay-Setup.exe SHA256SUMS.txt --verify-tag --generate-notes
+          $existing = gh release list --limit 100 --json tagName | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to check existing releases' }
+          if ($existing.tagName -contains $env:RELEASE_TAG) {
+            Write-Host 'Release already exists. Leaving its tested assets intact.'
+            exit 0
+          }
+          $options = @('--draft','--verify-tag','--generate-notes')
+          if ($env:RELEASE_TAG.Contains('-')) { $options += '--prerelease' }
+          gh release create $env:RELEASE_TAG app/Relay.exe app/Relay-Setup.exe SHA256SUMS.txt @options

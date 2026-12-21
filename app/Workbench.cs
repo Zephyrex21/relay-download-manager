@@ -193,12 +193,81 @@ public partial class Desktop {
             groupFilter=label;filter="All downloads";statusTab="All";Compose();
         });
     }
+    void RecoveryPanel(Job j){
+        if(j.Busy || j.State=="Completed")return;
+        var w=Popup("Recover download",635);
+        var p=Stack();
+        var card=Stack();
+        var title=GridOf(48,0,95);
+        Put(title,Tile(Kind(j),Hue(Kind(j)),38));
+        var file=Stack();
+        var filename=T(j.Name,16,ink,true);filename.ToolTip=j.Name;
+        file.Children.Add(filename);file.Children.Add(T(new Uri(j.Url).Host+"   ·   "+j.Group+" queue",13,muted));
+        Put(title,file,1);
+        double fraction=j.Total>0?Math.Min(1,(double)j.Done/j.Total):0;
+        var pct=T(j.Total>0?fraction.ToString("0.#%"):"—",19,blue,true);
+        pct.TextAlignment=TextAlignment.Right;Put(title,pct,2);card.Children.Add(title);
+        var rail=GridOf(0);var fill=Box(null,blue,4);fill.HorizontalAlignment=HorizontalAlignment.Left;
+        rail.Children.Add(fill);rail.SizeChanged+=(s,e)=>fill.Width=rail.ActualWidth*fraction;
+        var track=Box(rail,MutedFill(),4);track.Height=7;track.Margin=M(0,15,0,12);card.Children.Add(track);
+        var meters=GridOf(0,0,0);
+        var peak=T("",15,ink,true);
+        int index=0;
+        foreach(var caption in new[]{"Saved progress","Remaining","Extra disk space"}){
+            var pair=Stack();pair.Children.Add(T(caption,12,muted));
+            pair.Children.Add(index==2?peak:T(index==0?Size(j.Done):j.Total<0?"Unknown":Size(j.Total-j.Done),15,ink,true));
+            Put(meters,pair,index++);
+        }
+        card.Children.Add(meters);p.Children.Add(Inset(card));
+        var reason=T(j.Error??"This download is paused.",14,j.Error==null?ink:"#C04150",true);
+        reason.TextWrapping=TextWrapping.Wrap;reason.Margin=M(0,15);p.Children.Add(reason);
+        if(j.RetryMessage!="")Info(p,j.RetryMessage+". Relay respects the server’s waiting period.");
+        var link=Input(j.PendingUrl??"");link.Name="ReplacementUrl";
+        System.Windows.Automation.AutomationProperties.SetName(link,"Replacement link");
+        Field(p,"Replacement link  ·  leave empty to retry the original",link);
+        var help=T("",13,muted);help.TextWrapping=TextWrapping.Wrap;help.Margin=M(0,8);p.Children.Add(help);
+        if(!String.IsNullOrEmpty(j.Events)){
+            var events=T(j.Events,12.5,muted);events.LineHeight=21;events.TextWrapping=TextWrapping.Wrap;
+            Field(p,"Recent activity",events);
+        }
+        var actions=GridOf(0,100,10,175);
+        var copy=Btn("Start separate copy","copy",()=>{
+            var created=engine.SeparateCopy(j,String.IsNullOrWhiteSpace(link.Text)?j.Url:link.Text);
+            w.Close();search.Clear();SelectFilter("All downloads");focus=created;Tick();
+        });
+        copy.HorizontalAlignment=HorizontalAlignment.Left;
+        copy.ToolTip="Start from zero with a new filename. Keep the original paused and preserve its parts.";
+        Put(actions,copy);
+        var cancel=Btn("Cancel",null,w.Close);cancel.IsCancel=true;Put(actions,cancel,1);
+        var submit=Btn("",null,()=>{
+            string value=String.IsNullOrWhiteSpace(link.Text)?j.Url:link.Text;
+            engine.Edit(j,value,j.Name,j.Group,j.Priority,j.LimitKB,j.Note,j.Expected??"");
+            engine.Resume(j);w.Close();shown=null;Tab("All");Tick();
+        },true);
+        submit.Name="RecoverTransfer";Put(actions,submit,3);
+        Action update=()=>{
+            bool replacement=!String.IsNullOrWhiteSpace(link.Text) && link.Text.Trim()!=j.Url;
+            bool verified=!String.IsNullOrEmpty(j.Expected);
+            string action=replacement?"Check & resume":"Retry original";
+            submit.Content=T(action,13,"#FEFFFF",true);Accessible(submit,action);
+            peak.Text=Size(Engine.PeakAdditional(j.Total,j.Done,j.Parts,replacement&&verified));
+            peak.ToolTip="Estimated peak for recovery, including file assembly. A separate copy needs additional space.";
+            help.Text=j.Done==0?"Relay will try the link from the beginning.":
+                j.Validator==null?"The original ranges cannot be verified. Start a separate copy to keep your saved parts.":
+                replacement && verified?"Relay will check the recovered file against your saved SHA-256 before saving it.":
+                replacement?"Without a saved checksum, only a link to the same verified source can resume. A separate copy starts from zero.":
+                "Relay checks the source before resuming. A separate copy keeps the original paused.";
+            submit.IsEnabled=j.Done==0 || j.Validator!=null;
+        };
+        link.TextChanged+=(s,e)=>update();update();
+        Present(w,p,actions,"retry","Your original parts stay on disk until recovery succeeds or you remove the download.");
+    }
     void EditTransfer(Job j){
         Window w;var p=Sheet(out w,"Transfer properties");
-        var link=Input(j.Url);var name=Input(j.Name);var group=Pick(Groups(),j.Group);
+        var link=Input(j.RequestUrl);var name=Input(j.Name);var group=Pick(Groups(),j.Group);
         var level=Pick(new[]{"Low","Normal","High"},"Normal");level.SelectedIndex=j.Priority;
         var limit=Input(j.LimitKB.ToString());var digest=Input(j.Expected);var note=Input(j.Note);
-        Field(p,"Source URL • changing this restarts the file",link);Field(p,"Filename",name);
+        Field(p,"Source URL  ·  new links are checked before reusing saved parts",link);Field(p,"Filename",name);
         Fields(p,Captioned("Queue",group),Captioned("Priority",level),Captioned("Limit in KB/s  ·  0 off",limit));
         Field(p,"Expected SHA-256 • optional",digest);Field(p,"Description",note);
         FinishSheet(w,p,"Save changes",()=>engine.Edit(j,link.Text,name.Text,(string)group.SelectedItem,level.SelectedIndex,Number(limit,0,1000000),note.Text,digest.Text.Trim()));

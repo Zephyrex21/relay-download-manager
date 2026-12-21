@@ -8,7 +8,6 @@ using System.Security.Cryptography;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Relay Setup")]
 [assembly: AssemblyProduct("Relay Download Manager")]
-[assembly: AssemblyVersion("8.0.0.0")]
 
 class RelaySetup {
     static string app, setup, desktop, menu, key, root;
@@ -76,7 +75,11 @@ class RelaySetup {
         string v51=path==app?"258C174D4ADD19C2C86EF7673E05DFC58982452DD29B1C835AF9FFE24F21FDCC":"63F5878D20B7EE181B1A5C350884D303C706E339C3969D14432E562387FA7423";
         string v60=path==app?"15477E0C23B85C860FD7207612616C914991B3031BA11ABCE86BF461ED4AB9E8":"9416071040EF2709CD6495516D7A39A42D2C80A8B115CA99419CDF633A5E2CBB";
         string v70=path==app?"C9A6375C82B6B315EF446F60494C54CC04D839478C5D4D2D95FF0FD71E1635C4":"53F11F2A3EC029C7B7F674BAB2BB0CBF846F406B977409B62167930668A12401";
-        if(actual!=v70 && actual!=v60 && actual!=v51 && actual!=v1Hash && actual!=v11 && actual!=v20 && actual!=v30 && actual!=v40 && actual!=v50)throw new IOException("Unknown version at "+path+". Existing files were preserved.");
+        // Published v8.0.0 and two known local builds.
+        string v80=path==app?"14F2F4E5567862C253B1D552E2B5E9813816EF8B1C72AE450207248652E9F391":"B9D7FE48409746E3FA75D1276960F39BDA94794DB02B5E1E11AA923CBC804349";
+        string v80Local=path==app?"88EA82A30A4AD62594B3418194093487992E474A46EEC141C68C00B76DC853B2":"D5856490C5E86010F059EAE9DD6B9D022B2069770F728B3B757C84032D4B23E3";
+        string v80Workspace=path==app?"27368BB65E461E4EBD60966AEF42C17A6DF8161E25495DEDA3A4BB239032EBD1":"BE4AA2BFD0017D46E4542AD47D3DC432E161B3420D199237E2AC62EB7C0E6A16";
+        if(actual!=v80 && actual!=v80Local && actual!=v80Workspace && actual!=v70 && actual!=v60 && actual!=v51 && actual!=v1Hash && actual!=v11 && actual!=v20 && actual!=v30 && actual!=v40 && actual!=v50)throw new IOException("Unknown version at "+path+". Existing files were preserved.");
         return true;
     }
     static void Replace(string path,byte[] bytes,string backup){
@@ -108,7 +111,7 @@ class RelaySetup {
             if(addDesktop)Shortcut(desktop);
             using(var k=Registry.CurrentUser.CreateSubKey(key)){
                 k.SetValue("DisplayName","Relay Download Manager");
-                k.SetValue("DisplayVersion","8.0.0");
+                k.SetValue("DisplayVersion",Release.Label);
                 k.SetValue("DisplayIcon",app);
                 k.SetValue("InstallLocation",root);
                 k.SetValue("UninstallString","\""+setup+"\" /remove");
@@ -162,7 +165,7 @@ class RelaySetup {
             Install(true);
             using(var k=Registry.CurrentUser.OpenSubKey(key)){
                 if(!Owned(menu)||!Owned(desktop)||Hash(Payload())!=Hash(File.ReadAllBytes(app)) ||
-                   (string)k.GetValue("DisplayVersion")!="8.0.0" || Hash(File.ReadAllBytes(setup))!=Hash(File.ReadAllBytes(self)) ||
+                   (string)k.GetValue("DisplayVersion")!=Release.Label || Hash(File.ReadAllBytes(setup))!=Hash(File.ReadAllBytes(self)) ||
                    (string)k.GetValue("UninstallString")!="\""+setup+"\" /remove")return 3;
             }
             Remove();
@@ -190,7 +193,7 @@ class RelaySetup {
                 f.Font=new Font("Segoe UI",10); f.ClientSize=new Size(530,326);
                 f.AutoScaleDimensions=new SizeF(96,96); f.AutoScaleMode=AutoScaleMode.Dpi;
                 var mark=new PictureBox{Image=f.Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(30,23,44,44)};
-                var title=new Label{Text="Install Relay",Font=new Font("Segoe UI",19,FontStyle.Bold),ForeColor=Color.FromArgb(23,33,58),Bounds=new Rectangle(83,26,423,44)};
+                var title=new Label{Text="Install Relay",Font=new Font("Segoe UI",17,FontStyle.Bold),ForeColor=Color.FromArgb(23,33,58),Bounds=new Rectangle(83,26,423,44)};
                 var info=new Label{Text="Manage downloads, organize queues and track transfers in one place. Your existing library and download folders are kept.",Bounds=new Rectangle(29,87,471,51)};
                 var path=new Label{Text=root,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,8,0),Bounds=new Rectangle(31,141,467,44),AutoEllipsis=true,ForeColor=Color.FromArgb(68,87,115),BackColor=Color.FromArgb(243,247,254),Font=new Font("Segoe UI",9)};
                 var box=new CheckBox{Text="Create a desktop shortcut",Checked=true,Bounds=new Rectangle(32,198,430,30)};
@@ -199,10 +202,10 @@ class RelaySetup {
                 cancel.FlatStyle=FlatStyle.Flat;cancel.FlatAppearance.BorderColor=Color.FromArgb(216,225,239);
                 go.FlatAppearance.BorderSize=0;go.Font=new Font("Segoe UI",10,FontStyle.Bold);
                 if(File.Exists(app)){
-                    title.Text="Update Relay to 8.0";
+                    title.Text="Update Relay to "+Release.Label;
                     info.Text="Close Relay before updating. Your queue, settings and partial downloads will be kept.";
                     go.Text="Update";
-                } else title.Text="Install Relay 8.0";
+                } else title.Text="Install Relay "+Release.Label;
                 bool ready=false;
                 go.Click+=(s,e)=>{
                     try {

@@ -90,12 +90,19 @@ public partial class Engine {
             if(digest!="" && !Regex.IsMatch(digest,"^[0-9a-fA-F]{64}$"))throw new ArgumentException("Enter a 64-character SHA-256 value.");
             if(priority<0||priority>2||!Data.Queues.Any(q=>q.Name==group))throw new ArgumentException("Choose a valid queue and priority.");
             string filename=Unique(j,Clean(name));
-            if(j.Url!=url){
-                j.ClearPieces();Array.Clear(j.Written,0,j.Written.Length);
+            if(j.Done>0){
+                if(url!=j.Url && !String.Equals(j.Expected,digest,StringComparison.OrdinalIgnoreCase))
+                    throw new ArgumentException("Keep the original checksum when checking a replacement.");
+                j.PendingUrl=url==j.Url?null:url;
+                j.Record(j.PendingUrl==null?"Original link selected":"Replacement saved for checking");
+                if(j.PendingUrl!=null)j.State="Paused";
+            }else if(j.Url!=url){
+                j.PendingUrl=null;j.Url=url;j.RecoveryCopy=true;
+                Array.Clear(j.Written,0,j.Written.Length);
                 j.Validator=null;j.Source=null;j.Total=-1;j.Parts=0;j.Done=0;j.Speed=0;j.Peak=0;Array.Clear(j.Samples,0,j.Samples.Length);
                 j.Error=null;if(j.State=="Failed")j.State="Paused";
             }
-            j.Url=url;j.Name=filename;j.Group=group;j.Priority=priority;j.LimitKB=limit;j.Note=note;j.Expected=digest;Save();
+            j.Name=filename;j.Group=group;j.Priority=priority;j.LimitKB=limit;j.Note=note;j.Expected=digest;Save();
         }
     }
     void Proxy(WebRequest r){
@@ -115,7 +122,7 @@ public partial class Engine {
             try{
                 using(var r=(FtpWebResponse)req.GetResponse())
                 using(var fs=File.Create(j.Piece(0))){
-                    j.Total=r.ContentLength;j.Done=0;Space(j,j.Total);
+                    j.Total=r.ContentLength;j.Done=0;Reserve(j,j.Total);
                     Copy(j,r.GetResponseStream(),fs,j.Total,true);j.Total=j.Done;
                 }
             } finally{lock(j.Requests)j.Requests.Remove(req);}

@@ -9,6 +9,14 @@ foreach ($name in @('Relay-Setup.exe','Relay.exe')) {
 }
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 Copy-Item -Path (Join-Path $source '*') -Destination $output -Recurse -Force
+$version = (Get-Item (Join-Path $app 'Relay.exe')).VersionInfo.ProductVersion
+if ($version -cne (Get-Item (Join-Path $app 'Relay-Setup.exe')).VersionInfo.ProductVersion) {
+    throw "The app and installer versions differ."
+}
+if ($version.Contains('-')) {
+    Write-Host "Preview keeps published download links. Skipping prerelease $version."
+    return
+}
 $downloads = Join-Path $output 'downloads'
 New-Item -ItemType Directory -Path $downloads -Force | Out-Null
 Copy-Item -Path (Join-Path $app 'Relay-Setup.exe'),(Join-Path $app 'Relay.exe') -Destination $downloads -Force

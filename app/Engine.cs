@@ -10,7 +10,7 @@ using System.Diagnostics;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace Relay {
-public class Job {
+public partial class Job {
     public string Id = Guid.NewGuid().ToString("N");
     public string Url, Folder, Name, Validator, Source, Error;
     public volatile string State = "Queued";
@@ -88,12 +88,17 @@ public partial class Engine {
         return Data.LimitWindow && active?Data.WindowLimit:Data.LimitKB;
     }
     internal void Space(Job j,long needed){
-        if(Data.ReserveMB<=0)return;
         string root=Path.GetPathRoot(j.Folder);
         if(root.Length>3)return;
         var drive=new DriveInfo(root);
-        if(drive.AvailableFreeSpace-(long)Data.ReserveMB*1048576L<Math.Max(0,needed))
-            throw new InvalidDataException("Insufficient free disk space for the configured reserve.");
+        long free=drive.AvailableFreeSpace-(long)Data.ReserveMB*1048576L;
+        lock(gate){
+            foreach(var other in Data.Items)
+                if(other!=j && other.Busy && String.Equals(root,Path.GetPathRoot(other.Folder),StringComparison.OrdinalIgnoreCase))
+                    free-=Math.Max(0,Interlocked.Read(ref other.ReservedBytes));
+        }
+        if(free<Math.Max(0,needed))
+            throw new InvalidDataException("Low disk space. Need "+Math.Ceiling(Math.Max(0,needed)/1048576.0)+" MB beyond active transfers and the configured reserve.");
     }
     static void Credit(int limit,long now,ref long last,ref double balance){
         double rate=limit*1024.0;
@@ -136,9 +141,16 @@ public partial class Engine {
             if(!Regex.IsMatch(j.Id,"^[a-f0-9]{32}$") || j.Parts<0 || j.Parts>Job.MaxPieces || !ValidStoredName(j.Name))
                 throw new InvalidDataException("Invalid queue entry.");
             j.Url=Parse(j.Url).AbsoluteUri;
+            if(j.PendingUrl!=null)j.PendingUrl=Parse(j.PendingUrl).AbsoluteUri;
             j.Priority=Math.Max(0,Math.Min(2,j.Priority));
             if(j.State!="Completed" && j.State!="Failed" && j.State!="Scheduled" && j.State!="Paused") j.State=Data.ResumeOnOpen?"Queued":"Paused";
-            if(j.State!="Completed") j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
+            if(j.State!="Completed" && j.Parts>0){
+                if(Directory.Exists(j.Temp))
+                    j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
+                else if(j.Done>0){
+                    j.State="Failed";j.Error="Saved parts unavailable. Reconnect the destination drive.";
+                }
+            }
         }
     }
     public void Save() {
@@ -280,10 +292,10 @@ public partial class Engine {
                 if(slots<=0)break;
                 var rule=Rule(j.Group);
                 if(!rule.Open(now)||Data.Items.Count(x=>x.Busy && x.Group==j.Group)>=rule.Slots)continue;
-                if(Data.PerHost<Data.Parallel && Data.Items.Count(x=>x.Busy && String.Equals(new Uri(x.Url).Host,new Uri(j.Url).Host,StringComparison.OrdinalIgnoreCase))>=Data.PerHost)continue;
+                if(Data.PerHost<Data.Parallel && Data.Items.Count(x=>x.Busy && String.Equals(new Uri(x.RequestUrl).Host,new Uri(j.RequestUrl).Host,StringComparison.OrdinalIgnoreCase))>=Data.PerHost)continue;
                 slots--;j.ActiveQueue=rule;j.WindowPaused=false;j.Stop=false;j.NextWrite=0;
                 Job target=j;
-                j.Busy=true; j.State="Downloading";
+                j.Record("Started transfer");j.Busy=true; j.State="Downloading";
                 new Thread(()=>Run(target)){IsBackground=true}.Start();
             }
         }
@@ -298,6 +310,7 @@ public partial class Engine {
     readonly object networkGate=new object();
     int networkCount;
     void Fetch(Job j,long start,long end,string validator,Action<HttpWebResponse> consume) {
+        WaitForServer(j);
         lock(networkGate){
             while(networkCount>=Math.Max(1,Data.MaxNetwork)){
                 j.Check();Monitor.Wait(networkGate,150);
@@ -308,9 +321,9 @@ public partial class Engine {
         finally{lock(networkGate){networkCount--;Monitor.PulseAll(networkGate);}}
     }
     void Request(Job j,long start,long end,string validator,Action<HttpWebResponse> consume) {
-        var r=(HttpWebRequest)WebRequest.Create(j.Url);
+        var r=(HttpWebRequest)WebRequest.Create(j.RequestUrl);
         Proxy(r);
-        r.UserAgent=String.IsNullOrWhiteSpace(Data.Agent)?"Relay/8.0":Data.Agent;
+        r.UserAgent=String.IsNullOrWhiteSpace(Data.Agent)?"Relay/"+Release.Version:Data.Agent;
         r.Timeout=Data.TimeoutSeconds*1000;
         r.ReadWriteTimeout=Data.ReadSeconds*1000;
         r.Headers[HttpRequestHeader.AcceptEncoding]="identity";
@@ -320,14 +333,25 @@ public partial class Engine {
         lock(j.Requests) { j.Check(); j.Requests.Add(r); }
         try {
             using(var res=(HttpWebResponse)r.GetResponse()) {
-                if(res.ResponseUri.Scheme!="https" && (res.ResponseUri.Scheme!="http" || Parse(j.Url).Scheme=="https"))
+                if(res.ResponseUri.Scheme!="https" && (res.ResponseUri.Scheme!="http" || Parse(j.RequestUrl).Scheme=="https"))
                     throw new InvalidDataException("Unexpected redirect protocol.");
                 if(res.ContentEncoding!="" && !res.ContentEncoding.Equals("identity",StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Unexpected content encoding.");
                 consume(res);
             }
         } catch(WebException e) {
-            if(e.Response!=null) e.Response.Close();
+            var response=e.Response as HttpWebResponse;
+            try{
+                if(response!=null && ((int)response.StatusCode==429 || (int)response.StatusCode==503)){
+                    var until=RetryAfter(response.Headers["Retry-After"],DateTime.UtcNow);
+                    lock(gate){
+                        if(until.Ticks>j.RetryAfterTicks){
+                            Interlocked.Exchange(ref j.RetryAfterTicks,until.Ticks);
+                            if(j.Busy)Save();
+                        }
+                    }
+                }
+            }finally{if(e.Response!=null)e.Response.Close();}
             throw;
         } finally { lock(j.Requests) j.Requests.Remove(r); }
     }
@@ -364,7 +388,7 @@ public partial class Engine {
         if(DateTimeOffset.TryParse(modified,out date) && date<=DateTimeOffset.UtcNow.AddMinutes(-1)) return modified;
         return null;
     }
-    void Copy(Job j,Stream src,Stream dst,long count,bool progress,int part=0) {
+    void Copy(Job j,Stream src,Stream dst,long count,bool progress,int part=0,long offset=0) {
         byte[] buf=new byte[65536];
         while(count!=0) {
             j.Check();
@@ -381,7 +405,8 @@ public partial class Engine {
                 }
             }
             dst.Write(buf,0,n);
-            if(progress){ Interlocked.Add(ref j.Done,n);j.Written[part]=dst.Position; }
+            Interlocked.Add(ref j.ReservedBytes,-n);
+            if(progress){ Interlocked.Add(ref j.Done,n);j.Written[part]=dst.Position-offset; }
             if(count>0) count-=n;
         }
     }
@@ -390,13 +415,25 @@ public partial class Engine {
             j.Check();
             try { work(); return; }
             catch(Exception e) {
+                j.Check();
                 var web=e as WebException;
                 if(web!=null && web.Response is HttpWebResponse){
                     int status=(int)((HttpWebResponse)web.Response).StatusCode;
                     if(status>=400 && status<500 && status!=408 && status!=429)throw;
                 }
                 if(i>=Data.Retries || !(e is WebException || e is IOException)) throw;
-                for(int k=0;k<Math.Min(300,5<<Math.Min(6,i));k++) { j.Check(); Thread.Sleep(100); }
+                long next=DateTime.UtcNow.AddMilliseconds(Math.Min(30000,500<<Math.Min(6,i))).Ticks;
+                lock(j.RateLock)if(j.RetryTicks<next)Interlocked.Exchange(ref j.RetryTicks,next);
+                if(j.Done>0 && j.Validator==null)throw;
+                j.Record("Retry "+(i+1)+" of "+Data.Retries);
+                while(DateTime.UtcNow.Ticks<next){j.Check();Thread.Sleep(100);}
+                if(web!=null && web.Response==null){
+                    // Avoid burning the entire retry budget during a short outage.
+                    var deadline=DateTime.UtcNow.AddSeconds(30);
+                    while(!System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable() && DateTime.UtcNow<deadline){
+                        j.Check();Thread.Sleep(200);
+                    }
+                }
             }
         }
     }
@@ -406,11 +443,8 @@ public partial class Engine {
             long first=j.Boundary(i)+j.Existing(i);
             if(first>last) return;
             Fetch(j,first,last,j.Validator,r=>{
-                string expected="bytes "+first+"-"+last+"/"+j.Total;
-                if((int)r.StatusCode!=206 || r.Headers["Content-Range"]!=expected ||
-                   Identity(r)!=j.Validator || r.ResponseUri.AbsoluteUri!=j.Source ||
-                   (r.ContentLength>=0 && r.ContentLength!=last-first+1))
-                    throw new InvalidDataException("The server changed the file or returned an invalid range. Retry to recheck.");
+                CheckRange(r,first,last,j.Total,j.Validator,j.Source);
+                if(j.RecoveryCopy && IsPage(r))throw new InvalidDataException("Expected a file, received a web page.");
                 using(var output=new FileStream(j.Piece(i),FileMode.Append,FileAccess.Write,FileShare.Read))
                     Copy(j,r.GetResponseStream(),output,last-first+1,true,i);
             });
@@ -451,10 +485,21 @@ public partial class Engine {
         Directory.CreateDirectory(j.Folder);
         if(Directory.Exists(j.Temp) && (File.GetAttributes(j.Temp)&FileAttributes.ReparsePoint)!=0)
             throw new IOException("Unexpected temporary folder link.");
+        if(j.Parts>0 && Directory.Exists(j.Temp)){
+            long saved=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
+            if(saved<j.Done)throw new InvalidDataException("Saved parts unavailable. Reconnect the destination drive.");
+            j.Done=saved;
+        }
         Space(j,0);
-        if(Parse(j.Url).Scheme=="ftp")Ftp(j);else Http(j);
+        string candidate=null;
+        j.Reused=0;
+        if(j.Done>0 && !Directory.Exists(j.Temp))throw new InvalidDataException("Saved parts unavailable. Reconnect the destination drive.");
+        if(Parse(j.RequestUrl).Scheme=="ftp"){
+            if(j.Done>0 || j.PendingUrl!=null)throw new InvalidDataException("FTP cannot verify saved bytes. Start a separate copy.");
+            Ftp(j);
+        }else candidate=Http(j);
         Space(j,0);
-        Finish(j);
+        Finish(j,candidate);
     }
     static DateTime Modified(HttpWebResponse response){
         DateTimeOffset value;
@@ -462,23 +507,37 @@ public partial class Engine {
             System.Globalization.DateTimeStyles.AssumeUniversal,out value) && value.Year>=1602)return value.UtcDateTime;
         return DateTime.MinValue;
     }
-    void Http(Job j){
+    string Http(Job j){
         j.ServerUtc=DateTime.MinValue;
         string token=null, source=null;
         long length=-1;
         try {
             Retry(j,()=>Fetch(j,0,0,null,r=>{
+                if((j.Done>0 || j.PendingUrl!=null || j.RecoveryCopy) && IsPage(r))
+                    throw new InvalidDataException("The link returned a web page. Check for a fresh download link.");
                 var match=Regex.Match(r.Headers["Content-Range"]??"", @"^bytes 0-0/(\d+)$");
                 if((int)r.StatusCode==206 && match.Success && long.TryParse(match.Groups[1].Value,out length) && length>0) {
                     j.ServerUtc=Modified(r);token=Identity(r); source=r.ResponseUri.AbsoluteUri;
                 }
             }));
         } catch(WebException e) {
-            if(!RangeRejected(e))throw;
+            if(!RangeRejected(e) || j.Done>0)throw;
         }
         j.Check();
-        bool reuse=token!=null && j.Validator==token && j.Source==source && j.Total==length && j.Parts>0 &&
+        bool compatible=token!=null && j.Total==length && j.Parts>0 &&
             Enumerable.Range(0,j.Parts).All(i=>j.Existing(i)<=j.Boundary(i+1)-j.Boundary(i));
+        bool reuse=compatible && j.Validator==token && j.Source==source;
+        if(j.Done>0 || j.PendingUrl!=null){
+            long saved=Enumerable.Range(0,j.Parts).Sum(i=>j.Existing(i));
+            if(saved!=j.Done)throw new InvalidDataException("Saved parts have changed. Check the destination drive.");
+            if(!reuse){
+                if(!compatible || String.IsNullOrEmpty(j.Expected) || j.Validator==null)
+                    throw new InvalidDataException("Cannot verify the saved ranges. Try the original link or start a separate copy.");
+                j.Reused=saved;
+                return RecoverCandidate(j,token,source);
+            }
+            j.Reused=saved;
+        }
         if(!reuse) {
             j.ClearPieces();
             Array.Clear(j.Written,0,j.Written.Length);j.Done=0;
@@ -486,28 +545,31 @@ public partial class Engine {
         }
         Directory.CreateDirectory(j.Temp);
         j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
-        Space(j,Math.Max(0,length-j.Done));
+        File.Delete(Path.Combine(j.Temp,"assembled.tmp"));
+        Reserve(j,PeakAdditional(length,j.Done,j.Parts));
         j.Total=length; j.Validator=token; j.Source=source;
         Save();
         if(token==null) {
             Retry(j,()=>Fetch(j,-1,-1,null,r=>{
                 if((int)r.StatusCode!=200) throw new InvalidDataException("Expected a complete response.");
-                j.ServerUtc=Modified(r);j.Total=r.ContentLength; j.Done=0;Space(j,j.Total);
+                if(j.RecoveryCopy && IsPage(r))throw new InvalidDataException("Expected a file, received a web page.");
+                j.ServerUtc=Modified(r);j.Total=r.ContentLength; j.Done=0;Reserve(j,j.Total);
                 using(var output=File.Create(j.Piece(0))) Copy(j,r.GetResponseStream(),output,j.Total,true);
                 j.Total=j.Done;
             }));
         } else {
             DownloadRanges(j);
         }
+        return null;
     }
     public static bool ShouldScan(string name,string extensions){
         return String.IsNullOrWhiteSpace(extensions)||new CategoryRule{Extensions=extensions}.Matches(name);
     }
-    void Finish(Job j){
+    void Finish(Job j,string candidate){
         j.Check();
         j.State="Assembling";
-        string staging=j.Piece(0);
-        if(j.Parts>1) {
+        string staging=candidate??j.Piece(0);
+        if(candidate==null && j.Parts>1) {
             staging=Path.Combine(j.Temp,"assembled.tmp");
             Space(j,j.Total-(File.Exists(staging)?new FileInfo(staging).Length:0));
             using(var output=File.Create(staging)) {
@@ -517,8 +579,8 @@ public partial class Engine {
         }
         if(new FileInfo(staging).Length!=j.Total) throw new IOException("File length mismatch.");
         if(!String.IsNullOrEmpty(j.Expected) && !String.Equals(Tools.Digest(staging),j.Expected,StringComparison.OrdinalIgnoreCase)){
-            j.Validator=null;
-            throw new InvalidDataException("SHA-256 mismatch. File withheld. Retry to download again.");
+            if(candidate==null)j.Validator=null;
+            throw new InvalidDataException("SHA-256 mismatch. File withheld. Check the source and expected checksum.");
         }
         if(Data.Scan && ShouldScan(j.Name,Data.ScanTypes)){
             j.State="Scanning";
@@ -533,6 +595,8 @@ public partial class Engine {
             j.Name=Unique(j,j.Name);
             if(Data.ServerDate && j.ServerUtc!=DateTime.MinValue)File.SetLastWriteTimeUtc(staging,j.ServerUtc);
             File.Move(staging,j.Output);
+            j.Url=j.RequestUrl;j.PendingUrl=null;
+            j.Record(String.IsNullOrEmpty(j.Expected)?"Saved to disk":"SHA-256 verified and saved");
             j.CompletedUtc=DateTime.UtcNow;
             j.State="Completed";
         }
@@ -541,13 +605,20 @@ public partial class Engine {
     void Run(Job j) {
         try { Transfer(j); }
         catch(Exception ex) {
-            j.Error=j.Stop?null:ex.Message;
+            j.Error=j.Stop?null:Explain(ex);
+            j.Record(j.Stop?"Paused":"Needs attention");
+            j.Reused=0;
             j.State=j.Stop?(j.WindowPaused || closing && Data.ResumeOnOpen?"Queued":"Paused"):"Failed";
-            try { j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Existing(i)); }
-            catch(IOException) { j.Done=0; } catch(UnauthorizedAccessException) { j.Done=0; }
+            try {
+                if(Directory.Exists(j.Temp)){
+                    j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
+                    if((File.GetAttributes(j.Temp)&FileAttributes.ReparsePoint)==0)
+                        File.Delete(Path.Combine(j.Temp,"assembled.tmp"));
+                }
+            }catch(IOException){}catch(UnauthorizedAccessException){}
         } finally {
             lock(gate) {
-                j.Speed=0;
+                j.Speed=0;j.ReservedBytes=0;j.RetryTicks=0;
                 try { Save(); } catch(Exception ex) { j.Error="Queue save failed. "+ex.Message; }
                 j.Busy=false;
             }

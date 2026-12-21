@@ -12,7 +12,7 @@ with TemporaryDirectory() as tmp:
         shutil.copyfile(root/'Relay.exe',library)
         sources=['/r:'+str(library)]
     else:
-        sources=[root/'Engine.cs',root/'Features.cs']
+        sources=[root/'Release.cs',root/'Engine.cs',root/'Recovery.cs',root/'Features.cs']
     subprocess.run([csc,'/nologo','/out:'+str(exe),*sources,root/'tests/PublicLink.cs'],check=True)
     reference=folder/'expected.html'
     url="https://example.com/"

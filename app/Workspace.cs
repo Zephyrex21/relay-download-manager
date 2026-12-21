@@ -230,6 +230,7 @@ public partial class Desktop {
             if(Gone(j))Dialog(false,j.Url,j);
             else if(j.State=="Completed")Reveal(j);
             else if(j.Busy||j.State=="Queued")engine.Pause(j);
+            else if(j.State=="Failed")RecoveryPanel(j);
             else engine.Resume(j);
             Tick();
         },31);
@@ -260,7 +261,9 @@ public partial class Desktop {
             total.Text=j.Total<0?"—":Size(j.Total);
             sub.Text=(gone?"File missing  ·  ":"")+(engine.Data.ShowHost?host+"  ·  ":"")+(card||narrow||engine.Data.HideSize?total.Text:type)+(j.Group=="Main"?"":"  ·  "+j.Group);
             if(state=="Scheduled")sub.Text="Starts "+j.StartUtc.ToLocalTime().ToString("MMM d, HH:mm");
-            if(state=="Failed")sub.Text=j.Error;
+            if(state=="Failed")sub.Text=Size(j.Done)+" saved  ·  "+j.Error;
+            if(busy && j.RetryMessage!="")sub.Text=j.RetryMessage;
+            sub.ToolTip=sub.Text;
             sub.Foreground=B(gone?(dark?"#F4B861":"#AE620F"):state=="Failed"?"#C04150":muted);
             sub.Visibility=compact&&!card&&!gone&&state!="Failed"&&state!="Scheduled"?Visibility.Collapsed:Visibility.Visible;
             details.Text=j.Total<0&&!done?"—":pct.ToString("0.#%");
@@ -275,8 +278,8 @@ public partial class Desktop {
             var solid=(SolidColorBrush)status.Foreground;
             badge.Background=new SolidColorBrush(Color.FromArgb(dark?(byte)37:(byte)22,solid.Color.R,solid.Color.G,solid.Color.B));
             status.ToolTip=j.Error??state;fill.Background=B(done?"#1DB692":color);
-            primary.Content=Icon(gone?"retry":done?"folder-open":busy?"pause":"play",muted,17);
-            Accessible(primary,gone?"Download again":done?"Show in folder":busy?"Pause":state=="Failed"?"Retry":state=="Scheduled"?"Start now":"Resume");
+            primary.Content=Icon(gone?"retry":done?"folder-open":busy?"pause":state=="Failed"?"retry":"play",muted,17);
+            Accessible(primary,gone?"Download again":done?"Show in folder":busy?"Pause":state=="Failed"?"Recover download":state=="Scheduled"?"Start now":"Resume");
             primary.IsEnabled=state!="Pausing";
         };
         return wrap;
@@ -285,7 +288,7 @@ public partial class Desktop {
         if(rows==null)return;
         var all=engine.Data.Items;
         UpdateOverview(all);
-        title.Text="Downloads";
+        title.Text=statusTab=="Failed"?"Needs attention":"Downloads";
         categoryCaption.Text=filter=="All downloads"?"All types":filter;
         queueCaption.Text=groupFilter;
         categoryButton.ToolTip=categoryCaption.Text;queueButton.ToolTip=groupFilter;
@@ -297,7 +300,7 @@ public partial class Desktop {
         foreach(var pair in segments){
             string key=pair.Key;
             var b=pair.Value;bool on=key==statusTab;
-            string label=key+"  "+scoped.Count(j=>IsStatus(j,key));
+            string label=(key=="Failed"&&!narrow?"Needs attention":key)+"  "+scoped.Count(j=>IsStatus(j,key));
             if((string)b.Tag!=label+on){
                 b.Content=T(label,13,on?blue:muted,on);b.Tag=label+on;
                 b.Background=B(on?Tint():"Transparent");b.BorderBrush=Brushes.Transparent;

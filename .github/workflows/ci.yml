@@ -27,7 +27,7 @@ jobs:
       - name: Run browser checks
         run: node app/tests/browser.cjs
       - name: Run transfer tests
-        run: python app/tests/run.py
+        run: python app/tests/run.py --release
       - name: Prepare website
         shell: pwsh
         run: ./prepare-website.ps1

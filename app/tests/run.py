@@ -7,11 +7,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def do_GET(self):
         changed=self.path=='/changed' and (folder/'switch').exists()
+        if self.path in ('/limited-once','/wait','/long-wait'):
+            marker=folder/self.path[1:]
+            if not marker.exists() or self.path!='/limited-once':
+                marker.touch()
+                self.send_response(429)
+                self.send_header("Retry-After",{'/limited-once':'2','/wait':'8','/long-wait':'120'}[self.path])
+                self.end_headers()
+                return
+        if self.path=='/signin':
+            self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.end_headers()
+            self.wfile.write(b'<html>Sign in to continue</html>');return
         if self.path=='/404':
             self.send_error(404);return
         if self.path=='/redirect':
             self.send_response(302);self.send_header('Location','/final-location');self.end_headers();return
-        data=payload[::-1] if changed else payload
+        data=payload[::-1] if changed or self.path=='/impostor' else payload
+        if self.path.startswith('/trial-'): data=payload[:262144]
         if self.path=='/empty': data=b''
         if self.path.startswith('/bench'): data=big
         if self.path=='/large': data=big+big
@@ -47,15 +59,29 @@ with tempfile.TemporaryDirectory() as tmp:
     url='http://127.0.0.1:'+str(server.server_port)
     csc=pathlib.Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     exe=folder/'check.exe'
-    bridge=[root/'Features.cs','/r:System.Web.Extensions.dll',root/'BrowserBridge.cs']+['/resource:'+str(x)+',Browser.'+x.name for x in (root/'Browser').iterdir() if x.is_file()]
-    if '--visual' not in sys.argv: subprocess.run([csc,'/nologo','/out:'+str(exe),*bridge,root/'Engine.cs',root/'tests/Check.cs'],check=True)
+    bridge=[root/'Release.cs',root/'Features.cs',root/'Recovery.cs','/r:System.Web.Extensions.dll',root/'BrowserBridge.cs']+['/resource:'+str(x)+',Browser.'+x.name for x in (root/'Browser').iterdir() if x.is_file()]
+    sources=[*bridge,root/'Engine.cs']
+    if '--release' in sys.argv:
+        import shutil
+        shutil.copyfile(root/'Relay.exe',folder/'Relay.exe')
+        # Engine and transfer code come from the packaged executable. Link the
+        # internal browser fixture separately to keep its interface non-public.
+        sources=['/r:'+str(folder/'Relay.exe'),'/r:System.Web.Extensions.dll',root/'BrowserBridge.cs']
+        sources+=['/resource:'+str(x)+',Browser.'+x.name for x in (root/'Browser').iterdir() if x.is_file()]
+    if '--visual' not in sys.argv: subprocess.run([csc,'/nologo','/platform:x64','/out:'+str(exe),*sources,root/'tests/Check.cs'],check=True)
     import ftp_fixture
     ftp=ftp_fixture.start(payload)
-    if '--visual' not in sys.argv: subprocess.run([exe,tmp,url,'ftp://127.0.0.1:'+str(ftp.server_address[1])+'/sample.dat'],check=True,timeout=120)
+    if '--stress' in sys.argv: os.environ['RELAY_TRIALS']='100'
+    if '--visual' not in sys.argv: subprocess.run([exe,tmp,url,'ftp://127.0.0.1:'+str(ftp.server_address[1])+'/sample.dat'],check=True,timeout=300)
     ftp.shutdown()
     if '--visual' not in sys.argv: assert any(p=='/slow' and a>0 and a not in [len(payload)*n//4 for n in range(4)] for p,a,b in seen)
     if '--visual' not in sys.argv:
         print('PASS resumed from non-boundary offset')
+        if '--stress' in sys.argv:
+            for i in range(100):
+                ranges=[(a,b) for p,a,b in seen if p=='/trial-'+str(i) and b>0]
+                assert all(a>=65536 for a,b in ranges), (i,ranges)
+            print('PASS 100 trials never re-requested a completed range')
         assert (folder/'Other'/'large:Zone.Identifier').read_text().strip().endswith('ZoneId=3')
         print('PASS internet zone marker')
     if '--ui' in sys.argv:
@@ -70,9 +96,10 @@ with tempfile.TemporaryDirectory() as tmp:
         if '--guide' in sys.argv:
             (root/'Guide').mkdir(exist_ok=True)
             for shot in (folder/'Guide').glob('*.png'): (root/'Guide'/shot.name).write_bytes(shot.read_bytes())
-        for name in ('empty.png','completed.png','active.png','dark.png','settings0.png','settings1.png','settings2.png','cards.png','narrow.png','details.png','Relay.ico'):
+        for name in ('empty.png','completed.png','active.png','dark.png','settings0.png','settings1.png','settings2.png','cards.png','narrow.png','details.png','recovery.png'):
             (root/name).write_bytes((folder/name).read_bytes())
         for shot in folder.glob('settings*.png'): (root/shot.name).write_bytes(shot.read_bytes())
+        if '--guide' in sys.argv: (root/'Relay.ico').write_bytes((folder/'Relay.ico').read_bytes())
         if (folder/'help.png').exists(): (root/'help.png').write_bytes((folder/'help.png').read_bytes())
         print('PASS UI submit, pause, filter, resume, completed bytes, search and close')
     server.shutdown()
