@@ -35,18 +35,22 @@ jobs:
         run: python app/tests/packages.py
       - name: Test the bundled engine and the installed desktop action
         run: python app/tests/preview.py
+      - name: Test Hyperion downloads and restart on x64
+        run: python app/tests/direct.py
+      - name: Test Hyperion downloads and restart on x86
+        run: python app/tests/direct.py --x86
       - name: Test browser integration
         run: node app/tests/browser.cjs
       - name: Test packaged transfers and recovery
         run: python app/tests/run.py --release --stress
       - name: Exercise desktop controls
-        run: python app/tests/run.py --ui --visual
+        run: python app/tests/run.py --ui --visual --hyperion-ui
       - name: Verify Windows setup and migration from 8.0.0
         run: python app/tests/upgrade.py --published
       - name: Verify x86 transfers and browser handoff
         run: python app/tests/run.py --release --stress --x86
       - name: Exercise x86 desktop
-        run: python app/tests/run.py --ui --visual --x86
+        run: python app/tests/run.py --ui --visual --hyperion-ui --x86
       - name: Verify x86 installation and migration
         run: python app/tests/upgrade.py --published --x86
       - name: Prepare local website preview
