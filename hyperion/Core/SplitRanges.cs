@@ -43,7 +43,7 @@ public sealed partial class HttpTransfer
         }
     }
 
-    private async Task SplitRanges(TransferRequest job,RateBudget[] budgets,SafeFileHandle file,
+    private async Task SplitRanges(TransferRequest job,RateBudget.Flow budgets,SafeFileHandle file,
         EntityTagHeaderValue tag,long total,Action<int> report,int count,Func<int,long> boundary,
         CancellationToken token)
     {

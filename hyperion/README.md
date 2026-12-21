@@ -9,7 +9,7 @@ dotnet publish hyperion/Lab -c Release -o app/bin/lab --configfile hyperion/NuGe
 python lab/transport.py --host (Get-Command dotnet.exe).Source --driver app/bin/lab/Relay.Lab.dll
 ```
 
-Use the x86 host for the second architecture. Replace lab/transport.py with lab/recovery.py for the checkpoint test. That test kills only its own disposable child process after the first committed range. Select --loopback for fixed transfers, --measure for timing or --resume for trusted recovery. The --file, --queue and --global cases set a 2 MiB/s budget. The --retry case permits one retry. Test scripts supply disposable destinations. Use lab/splitting.py with the same arguments for the --split experiment. Use lab/storage.py for missing metadata, stale names, hard links and finalization conflicts on a Windows file system supporting hard links. The production app never selects this path.
+Use the x86 host for the second architecture. Replace lab/transport.py with lab/recovery.py for the checkpoint test. That test kills only its own disposable child process after the first committed range. Select --loopback for fixed transfers, --measure for timing or --resume for trusted recovery. The --file, --queue and --global cases set a 2 MiB/s budget. The --retry case permits one retry. Test scripts supply disposable destinations. Use lab/splitting.py with the same arguments for the --split experiment. Use lab/storage.py for missing metadata, stale names, hard links and finalization conflicts on a Windows file system supporting hard links. Use lab/fairness.py for a seven-worker download sharing a rate limit with a single worker. The production app never selects this path.
 
 ## WPF compatibility
 

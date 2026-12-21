@@ -39,8 +39,8 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             throw new ArgumentException("Splitting requires multiple workers and fresh staging.");
         if (job.FileBytesPerSecond<0 || job.Retries is < 0 or > 4)
             throw new ArgumentOutOfRangeException(nameof(job));
-        var budgets = new[]{job.FileBytesPerSecond>0 ? new RateBudget(job.FileBytesPerSecond) : null,
-            job.QueueBudget,global}.OfType<RateBudget>().Distinct().ToArray();
+        var budgets = new RateBudget.Flow(new[]{job.FileBytesPerSecond>0 ? new RateBudget(job.FileBytesPerSecond) : null,
+            job.QueueBudget,global}.OfType<RateBudget>().Distinct().ToArray());
         var expected = job.ExpectedSha256 is null ? null : Convert.FromHexString(job.ExpectedSha256);
         if (expected != null && expected.Length != SHA256.HashSizeInBytes)
             throw new ArgumentException("Supply a complete SHA-256 value.");
@@ -106,14 +106,14 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
     }
 
     private async Task<long> Single(TransferRequest job, FileStream file,
-        IProgress<ProgressSnapshot>? progress, RateBudget[] budgets, CancellationToken token)
+        IProgress<ProgressSnapshot>? progress, RateBudget.Flow budgets, CancellationToken token)
     {
         using var response = await Send(job,null,null,null,token);
         return await FullBody(job,file,response,progress,budgets,token);
     }
 
     private async Task<long> FullBody(TransferRequest job, FileStream file, HttpResponseMessage response,
-        IProgress<ProgressSnapshot>? progress, RateBudget[] budgets, CancellationToken token)
+        IProgress<ProgressSnapshot>? progress, RateBudget.Flow budgets, CancellationToken token)
     {
         if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentRange != null)
             throw new InvalidDataException("Expected a full response.");
@@ -130,12 +130,12 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             while (true)
             {
                 idle.CancelAfter(idleTimeout);
-                int read = await body.ReadAsync(buffer.AsMemory(0,budgets.Length==0?buffer.Length:RateBudget.Quantum),idle.Token);
+                int read = await body.ReadAsync(buffer.AsMemory(0,!budgets.Limited?buffer.Length:RateBudget.Quantum),idle.Token);
                 idle.CancelAfter(Timeout.InfiniteTimeSpan);
                 if (read == 0) break;
                 if (length.HasValue && read > length.Value-done)
                     throw new InvalidDataException("Unexpected body length.");
-                if (budgets.Length>0) await RateBudget.Charge(budgets,read,token);
+                if (budgets.Limited) await budgets.Charge(read,token);
                 await file.WriteAsync(buffer.AsMemory(0,read),token);
                 done = checked(done+read);
                 progress?.Report(new(TransferStage.Transferring,done,length));

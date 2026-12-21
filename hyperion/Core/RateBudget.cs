@@ -42,10 +42,21 @@ public sealed class RateBudget
         finally { turn.Release(); }
     }
 
-    internal static async ValueTask Charge(RateBudget[] budgets,int bytes,CancellationToken token)
+    // One job can queue at most one quantum across all its workers. No bucket
+    // permit is held across scopes. Cancellation may forfeit a partial debit.
+    internal sealed class Flow(RateBudget[] scopes)
     {
-        // Wait on the narrowest scope first. No shared permit is held while a
-        // different bucket waits. Cancellation conservatively forfeits credit.
-        foreach (var bucket in budgets) await bucket.Debit(bytes,token);
+        private readonly SemaphoreSlim jobTurn = new(1,1);
+        public bool Limited => scopes.Length!=0;
+
+        public async ValueTask Charge(int bytes,CancellationToken token)
+        {
+            await jobTurn.WaitAsync(token);
+            try
+            {
+                foreach (var bucket in scopes) await bucket.Debit(bytes,token);
+            }
+            finally { jobTurn.Release(); }
+        }
     }
 }

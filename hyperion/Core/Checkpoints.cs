@@ -54,7 +54,7 @@ public sealed partial class HttpTransfer
     }
 
     private async Task<long> RecoverRanges(TransferRequest job, FileStream file, EntityTagHeaderValue tag,
-        long total, bool reopening, IProgress<ProgressSnapshot>? progress, RateBudget[] budgets, CancellationToken token)
+        long total, bool reopening, IProgress<ProgressSnapshot>? progress, RateBudget.Flow budgets, CancellationToken token)
     {
         var handle=file.SafeFileHandle;
         string path=file.Name+".json";

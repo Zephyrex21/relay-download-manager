@@ -21,7 +21,7 @@ public sealed partial class HttpTransfer
     }
 
     private async Task<long> Ranged(TransferRequest job, FileStream file, bool reopening,
-        IProgress<ProgressSnapshot>? progress, RateBudget[] budgets, CancellationToken token)
+        IProgress<ProgressSnapshot>? progress, RateBudget.Flow budgets, CancellationToken token)
     {
         long total;
         EntityTagHeaderValue tag;
@@ -81,7 +81,7 @@ public sealed partial class HttpTransfer
         return total;
     }
 
-    private async Task WriteRange(TransferRequest job, RateBudget[] budgets, SafeFileHandle handle, EntityTagHeaderValue tag,
+    private async Task WriteRange(TransferRequest job, RateBudget.Flow budgets, SafeFileHandle handle, EntityTagHeaderValue tag,
         long start, long end, long total, Action<int> report,CancellationToken token)
     {
         using var response = await Send(job,start,end,tag,token);
@@ -95,11 +95,11 @@ public sealed partial class HttpTransfer
             while (true)
             {
                 idle.CancelAfter(idleTimeout);
-                int n = await body.ReadAsync(buffer.AsMemory(0,budgets.Length==0?buffer.Length:RateBudget.Quantum),idle.Token);
+                int n = await body.ReadAsync(buffer.AsMemory(0,!budgets.Limited?buffer.Length:RateBudget.Quantum),idle.Token);
                 idle.CancelAfter(Timeout.InfiniteTimeSpan);
                 if (n==0) break;
                 if (n>end-position+1) throw new InvalidDataException("Range overflow.");
-                if (budgets.Length>0) await RateBudget.Charge(budgets,n,token);
+                if (budgets.Limited) await budgets.Charge(n,token);
                 await RandomAccess.WriteAsync(handle,buffer.AsMemory(0,n),position,token);
                 position+=n;
                 report(n);
