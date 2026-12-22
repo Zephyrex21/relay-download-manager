@@ -79,3 +79,11 @@ Local verification used disposable directories on one 64-bit Windows PC. The x86
 The first hosted Windows run failed before the first request. Reproduced on both local builds by using UTF-8 for the Framework input writer. The worker now detects encoding preambles on the redirected stream. A nineteenth test covers UTF-8 input. Additional local checks on the initial builds included matching a 4,906,536-byte HTTPS package to the SDK cache and exiting the test desktop without shutdown after the first checkpoint. Both architectures resumed without fetching the first block again.
 
 P2 remains open. Next measure per-job worker overhead, transfer fairness and recovery under longer mixed workloads and real storage faults. This build does not change the public release channels.
+
+## 9.0.0-dev.3 · Connection allocation during P2
+
+The desktop reserves slots before probing and gives back the difference when the worker reports its plan. The remaining reservation follows the job until the worker exits.
+
+The share case in app/tests/direct.py uses two connection slots, a 4 MiB single stream limited to 512 KiB/s and a second standard transfer. Both must finish correctly, with the second finishing while the limited transfer is still busy. The published Dev 2 x64 build reproduced the blockage. Dev 3 passed on x64 and x86. This tests scheduling, not internet throughput.
+
+Both target builds passed all 20 local direct-transfer cases, the pinned public HTTPS comparison, package verification and disposable upgrade, reinstall and removal checks using published Dev 2 files. x86 ran on a 64-bit host.

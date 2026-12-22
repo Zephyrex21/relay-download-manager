@@ -273,7 +273,7 @@ public partial class Engine {
 #if HYPERION
         if(urls.Length!=1 || !(urls[0].Scheme=="https" || (urls[0].Scheme=="http" && urls[0].IsLoopback)))
             throw new ArgumentException("Choose one direct HTTPS link for Hyperion.");
-        if(!File.Exists(WorkerPath))throw new IOException("Install the Dev 2 setup to use Hyperion.");
+        if(!File.Exists(WorkerPath))throw new IOException("Install the Hyperion setup to use Hyperion.");
         return AddBatch(urls,folder,name,startUtc,group,held,skip,repeat,routes,true);
 #else
         throw new InvalidOperationException("Hyperion requires the experimental setup.");
