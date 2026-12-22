@@ -241,8 +241,8 @@
     </div>
     <ol>
       <li><h3>New in Dev 6</h3><p>Dev 6 shares capped bandwidth by download. Larger files use larger blocks to reduce the number of requests.</p></li>
-      <li><h3>Recovery checks</h3><p>In 12 local tests on each Windows build, Relay resumed interrupted downloads and fetched damaged blocks again.</p></li>
-      <li><h3>Up next</h3><p>Expand the local tests to 10 GiB files and check how much work Relay repeats after a download is interrupted.</p></li>
+      <li><h3>Recovery checks</h3><p>Relay resumed 1,000 interrupted downloads in a local 64-bit test. Half the runs included a damaged block. Every file matched the original.</p></li>
+      <li><h3>Up next</h3><p>Test recovery with several connections at once and compare results across more Windows PCs.</p></li>
     </ol>
     <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/BENCHMARKS.md#dev-6-range-counts">See test details <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
   </div>

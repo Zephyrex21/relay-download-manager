@@ -94,4 +94,23 @@ Run `python lab/large_jobs.py <x64-worker> <x86-worker>` with the local Dev 6 sa
 | x64 | 18.241 | 21.094 | 93.21 |
 | x86 | 20.010 | 20.922 | 83.69 |
 
-These are single observations with a local data generator competing for CPU. They exclude desktop scheduling and cannot establish throughput on real networks or a comparison with 8.x. The 10 GiB option remains untested. See the [recovery pilot](docs/hyperion/PHASES.md) for separate interruption checks.
+These are single observations with a local data generator competing for CPU. They exclude desktop scheduling and cannot establish throughput on real networks or a comparison with 8.x. See the [recovery pilot](docs/hyperion/PHASES.md) for separate interruption checks.
+
+## 10 GiB transfer check
+
+Run `python lab/large_jobs.py <x64-worker> --mib 10240` with the local Dev 6 worker. The 10 GiB file used exactly 1,280 data ranges of 8 MiB each. A second origin served 16 MiB in 16 ranges. Both sets of byte boundaries and final SHA-256 digests matched. The large worker took 335.254 seconds wall time, 172.391 CPU seconds and 94.25 MiB peak working set. Concurrent recovery trials and local data generation affected timing. This single run checks correctness and does not measure comparative speed.
+
+## Direct engine comparison
+
+[Windows run and logs](https://github.com/Zephyrex21/relay-download-manager/actions/runs/50997003749) · [Pinned harness and build recipe](https://github.com/Zephyrex21/relay-download-manager/tree/5e2f468a7e8eb7c36558173a806ce8e1c1f5ec34) · [Reference source](https://github.com/FortoGraphy/prism-download-manager/tree/2942993a047980db16f60f670ef222ebdbdfe9a9)
+
+Relay Dev 6 and the Prism 1.3.4 source tree's prism-get example each ran in a fresh process with a four-connection setting on the same Windows 2022 runner. The loopback server served identical 64 MiB data and delayed each GET by either 0 or 30 ms. Both clients received the expected SHA-256. Independent verification of the file after timing passed for all 28 transfers. Each condition had one discarded warmup per client and six timed runs per client with alternating order.
+
+| Added delay per GET | Client | Median seconds | Min–max seconds | GETs per measured run |
+| --- | --- | ---: | ---: | ---: |
+| 0 ms | Relay | 1.873 | 1.689–2.752 | 65 |
+| 0 ms | Prism | 0.531 | 0.462–1.009 | 10–13 |
+| 30 ms | Relay | 1.385 | 1.322–2.879 | 65 |
+| 30 ms | Prism | 0.593 | 0.534–1.124 | 13–14 |
+
+Prism finished sooner in both conditions. These observations include process startup and client-specific verification and checkpoint costs. They exclude interactive UI, desktop queueing and internet variability. GET counts exclude HEAD requests. Relay's lower median at 30 ms than at 0 ms is a reason to repeat on other hosts. Isolate startup, per-block flushes and request count before changing block sizing or durability.

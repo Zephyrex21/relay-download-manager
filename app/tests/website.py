@@ -9,6 +9,10 @@ base = 'https://github.com/Zephyrex21/relay-download-manager/releases/download/'
 readme = (root/'README.md').read_text(encoding='utf8')
 
 
+# Keep the stable report link valid when merging the release branch.
+assert "(docs/8.2.0.md)" in readme and (root / "docs/8.2.0.md").is_file()
+
+
 class Downloads(HTMLParser):
     def __init__(self):
         super().__init__()

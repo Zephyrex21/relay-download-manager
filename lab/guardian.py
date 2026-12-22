@@ -1,5 +1,6 @@
 """Seeded process interruptions after committed blocks on a disposable download."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -42,15 +43,29 @@ if __name__ == "__main__":
     parser.add_argument("worker", type=Path)
     parser.add_argument("--seed", type=int, default=9007)
     parser.add_argument("--trials", type=int, default=12)
+    parser.add_argument("--workers", type=int, choices=range(1, 9), default=1)
     args = parser.parse_args()
     if args.trials < 1:
         parser.error("trials must be positive")
     rng = random.Random(args.seed)
-    with serve(8) as source:
-        for trial in range(args.trials):
-            stop = rng.randint(1, 7)
-            damage = rng.randrange(stop * 1048576) if trial % 2 else None
-            print("Trial", trial + 1, "seed", args.seed, "stop", stop, "damage", damage, flush=True)
-            with tempfile.TemporaryDirectory() as tmp:
-                check(args.worker.resolve(), Path(tmp).resolve(), source, stop, damage)
+    cases = []
+    for trial in range(args.trials):
+        stop = rng.randint(1, 7)
+        damage = rng.randrange(stop * 1048576) if trial % 2 else None
+        cases.append((trial + 1, stop, damage))
+
+    def batch(items):
+        # Each lane owns a server and request log. Trial inputs are independent of scheduling.
+        with serve(8) as source:
+            for index, stop, damage in items:
+                with tempfile.TemporaryDirectory() as tmp:
+                    try:
+                        check(args.worker.resolve(), Path(tmp).resolve(), source, stop, damage)
+                    except Exception as error:
+                        raise RuntimeError(f"seed={args.seed} trial={index} stop={stop} damage={damage}") from error
+                print("PASS trial", index, "seed", args.seed, "stop", stop, "damage", damage, flush=True)
+
+    lanes = min(args.trials, args.workers)
+    with ThreadPoolExecutor(max_workers=lanes) as pool:
+        list(pool.map(batch, [cases[i::lanes] for i in range(lanes)]))
     print("PASS", args.worker, args.trials, "recoveries")

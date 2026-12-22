@@ -108,4 +108,14 @@ Run `python lab/large_resume.py <Dev5-worker> <Dev6-worker>` for each architectu
 
 Run `python lab/guardian.py <worker> --seed 9007 --trials 12` once per architecture. On one x64 Windows host, both local Dev 6 builds passed the same 12 cases each. Each case killed a disposable worker after it reported a committed block on a single-connection 8 MiB job. Six cases per architecture also changed one byte in a saved block. Each restart fetched exactly the missing and damaged blocks and produced the expected digest. No final file appeared before restart.
 
-These are 12 scenarios repeated on two builds. They cover only the interval after checkpoint commits. Interruptions during writes, disk exhaustion, final publication, a broader 1,000-trial matrix and physical power loss remain unverified. Phase 2 remains open.
+These are 12 scenarios repeated on two builds. They cover only the interval after checkpoint commits. Subsequent work extends this pilot below. Phase 2 remains open.
+
+### Publication boundaries
+
+`python lab/publication.py <dotnet.exe> <x64-worker>` built a disposable test copy with the offline .NET 10 SDK. All five checks passed. The test interrupted the second journal update before its explicit flush, after flush before replacement, and just before and after publishing the final file. A fifth case simulated a disk-full exception while writing the journal. In the four pre-publication cases the original Dev 6 worker resumed using the last committed generation and produced the expected digest. After final publication the output already matched. Simulated disk exhaustion does not cover a physically full device or power loss.
+
+### 1,000 seeded checkpoint recoveries
+
+Run `python lab/guardian.py <Dev6-x64-worker> --trials 1000 --workers 6 --seed 9008`. Each lane owns an independent loopback server. The seed determines inputs before parallel scheduling. On one Windows x64 machine all 1,000 distinct trial numbers passed. The test stopped a single-connection worker after one to seven saved blocks of an 8 MiB file. Half the trials also flipped one bit at a randomly chosen saved byte. All restarts fetched exactly the missing or damaged ranges and produced the expected digest. No incomplete final file appeared.
+
+This is a process-interruption result for one architecture and one block size. It does not cover every failure point, device or storage condition. The five publication tests above are separate. Physical power loss, real disk exhaustion and multi-connection interruption coverage remain open.
