@@ -1,6 +1,12 @@
 # Changes
 
-## 9.0.0-dev.5 · In development
+## 9.0.0-dev.6 · Hyperion experimental
+
+- Share capped bandwidth by download instead of allowing multiple workers to claim separate turns.
+- Reduce request counts on new large Hyperion jobs. Reuse the original block size when opening older checkpoints.
+- Avoid copying the checkpoint dictionary while checking saved blocks. Support local Dev 5 upgrades.
+
+## 9.0.0-dev.5 · Checkpoint efficiency
 
 - Return excess connections after checking a saved file and as the remaining block count drops below the active connection budget.
 - Calculate each new block checksum during writes, including retried bytes. Keep the final file hash and recheck saved blocks on resume.

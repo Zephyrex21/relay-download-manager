@@ -18,6 +18,12 @@ The worker writes directly to one file in the job's temporary directory. It pers
 
 See [Dev 2 limits](docs/9.0.0-dev.2.md). A process per transfer and synchronous acknowledgments incur overhead. Measure memory and throughput before expanding the default path.
 
+## Dev 6 scheduling and large transfers
+
+Under a shared rate cap each download queues one pending debit of up to 16 KiB. Other workers on that job wait outside the shared limiter. A queue without its own credit cannot block a different queue. Cancellation removes a waiting debit before releasing its turn.
+
+New Hyperion jobs use 1 MiB blocks below 128 MiB, 2 MiB from 128 MiB, 4 MiB from 512 MiB and 8 MiB from 2 GiB. The 4,096-block maximum still takes precedence. A previously accepted journal keeps the legacy size. Larger blocks reduce requests and journal updates at the cost of redoing more uncommitted work after a stop.
+
 ## Pending decisions
 
 | Decision | Direction and reason | Gate |

@@ -60,7 +60,10 @@ public sealed partial class HttpTransfer
         string path=file.Name+".json";
         var identity=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             JsonSerializer.Serialize(new[]{job.Source.AbsoluteUri,tag.Tag,Path.GetFullPath(job.Destination),job.ExpectedSha256}))));
-        long block=Math.Max(1048576,1+(total-1)/4096);
+        const long MiB=1048576;
+        long legacy=Math.Max(MiB,1+(total-1)/4096);
+        long tier=total>=2048*MiB?8:total>=512*MiB?4:total>=128*MiB?2:1;
+        long block=desktop==null?legacy:Math.Max(legacy,tier*MiB);
         int count=checked((int)(1+(total-1)/block));
         long Length(int i) => Math.Min(block,total-block*i);
         Map map;
@@ -78,11 +81,18 @@ public sealed partial class HttpTransfer
                     ?? throw new InvalidDataException("Empty checkpoint.");
             }
             catch (JsonException e) { throw new InvalidDataException("Unreadable checkpoint.",e); }
+            // Old journals keep their exact byte boundaries, even across a tier change.
+            if (map.PieceSize==legacy)
+            {
+                block=legacy;
+                count=checked((int)(1+(total-1)/block));
+            }
             if (map.Version!=1 || map.Identity!=identity || map.Length!=total || map.PieceSize!=block ||
                 file.Length!=total || map.Generation<0 || map.Pieces==null || map.Pieces.Count>count ||
                 map.Pieces.Keys.Any(i=>i<0 || i>=count))
                 throw new InvalidDataException("Checkpoint does not describe this file.");
-            foreach (var (index,value) in map.Pieces.ToArray())
+            // Dictionary.Remove preserves an active enumerator on .NET 10.
+            foreach (var (index,value) in map.Pieces)
             {
                 if (await HashRange(handle,index*block,Length(index),token)==value)
                     completed+=Length(index);

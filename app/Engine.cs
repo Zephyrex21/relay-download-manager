@@ -16,6 +16,8 @@ public partial class Job {
     [System.ComponentModel.DefaultValue(0L)] public long HyperionSaved;
     public string HyperionDigest;
     [XmlIgnore] internal Action StopWorker;
+    internal readonly object DebitGate=new object();
+    internal int PendingDebit;
     public string Id = Guid.NewGuid().ToString("N");
     public string Url, Folder, Name, Validator, Source, Error;
     public volatile string State = "Queued";
@@ -119,23 +121,48 @@ public partial class Engine {
         balance=Math.Min(Math.Max(16384,rate/10),balance+(now-last)*rate/1000);
         last=now;
     }
+    // Each job can have only one pending debit regardless of its worker count.
+    // A queue that is out of credit must not hold up unrelated queues.
+    readonly List<Job> turns=new List<Job>();
+    bool HasTurn(Job j,bool global,long now){
+        foreach(var other in turns){
+            if(other==j)break;
+            if(other.Stop)continue;
+            var q=other.ActiveQueue;
+            if(q==j.ActiveQueue)return false;
+            if(!global)continue;
+            int cap=q==null?0:q.LimitKB;
+            if(cap<=0)return false;
+            Credit(cap,now,ref q.LastBudgetTick,ref q.Budget);
+            if(q.Budget>=other.PendingDebit)return false;
+        }
+        return true;
+    }
     void Throttle(Job j,int size) {
         var queue=j.ActiveQueue;
-        while(true){
-            j.Check();
-            int global=LimitAt(DateTime.Now), local=queue==null?0:queue.LimitKB;
-            if(global<=0 && local<=0)return;
-            lock(limiter){
-                long now=elapsed.ElapsedMilliseconds;
-                if(global>0)Credit(global,now,ref lastTick,ref budget);
-                if(local>0)Credit(local,now,ref queue.LastBudgetTick,ref queue.Budget);
-                if((global<=0 || budget>=size) && (local<=0 || queue.Budget>=size)){
-                    if(global>0)budget-=size;
-                    if(local>0)queue.Budget-=size;
-                    return;
+        if(LimitAt(DateTime.Now)<=0 && (queue==null || queue.LimitKB<=0))return;
+        lock(j.DebitGate)lock(limiter){
+            j.PendingDebit=size;
+            turns.Add(j);
+            try{
+                while(true){
+                    j.Check();
+                    int global=LimitAt(DateTime.Now), local=queue==null?0:queue.LimitKB;
+                    if(global<=0 && local<=0)return;
+                    long now=elapsed.ElapsedMilliseconds;
+                    if(global>0)Credit(global,now,ref lastTick,ref budget);
+                    if(local>0)Credit(local,now,ref queue.LastBudgetTick,ref queue.Budget);
+                    if((global<=0 || budget>=size) && (local<=0 || queue.Budget>=size) && HasTurn(j,global>0,now)){
+                        if(global>0)budget-=size;
+                        if(local>0)queue.Budget-=size;
+                        return;
+                    }
+                    Monitor.Wait(limiter,8);
                 }
+            }finally{
+                turns.Remove(j);
+                if(turns.Count>0)Monitor.PulseAll(limiter);
             }
-            Thread.Sleep(8);
         }
     }
     static readonly XmlSerializer serializer = new XmlSerializer(typeof(Library));

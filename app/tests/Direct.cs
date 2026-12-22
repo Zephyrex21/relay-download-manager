@@ -28,6 +28,26 @@ class Direct {
         var engine=new Engine(path);
         engine.Data.Connections=4;
         engine.Data.Retries=0;
+        if(mode=="global-share" || mode=="queue-share"){
+            engine.Data.Parallel=engine.Data.PerHost=2;
+            engine.Data.Adaptive=false;
+            if(mode=="global-share")engine.Data.LimitKB=2048;
+            else engine.Data.Queues.Single(q=>q.Name=="Main").LimitKB=2048;
+            var multi=engine.Add(url,path,"test.bin");
+            var stream=engine.Add(new Uri(new Uri(url),"/ignore").AbsoluteUri,path,"standard.bin");
+            var watch=Stopwatch.StartNew();
+            engine.Pump();
+            Require(multi.Busy && stream.Busy,"Both transfers must start");
+            while(multi.Busy && stream.Busy && watch.Elapsed.TotalSeconds<30)Thread.Sleep(10);
+            long lesser=Math.Min(multi.Done,stream.Done);
+            Console.WriteLine("Bytes at first completion: {0}, {1}",multi.Done,stream.Done);
+            Wait(multi);Wait(stream);
+            Require(multi.Parts==4 && stream.Parts==1,"Wrong connection mix");
+            Require(multi.State=="Completed" && stream.State=="Completed","Incomplete shared transfer");
+            Require(lesser>=3*1048576 && watch.Elapsed.TotalSeconds>=3.5,"Unbalanced or uncapped transfers");
+            engine.Shutdown();
+            return;
+        }
         if(mode=="reserve")engine.Data.ReserveMB=Int32.MaxValue;
         if(mode=="limited")engine.Data.LimitKB=2048;
         if(mode=="resume"){

@@ -50,7 +50,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 ('slow','cancel'),('range','staged'),('range','corrupt'),('range','resized'),
                 ('retry503','retry'),('range','mixed'),('range','utf8'),('ignore','share'),
                 ('broken-once','suffix'),('broken-changed','reject'),
-                ('broken-twice','reject'),('broken-budget','reject'),('range','tail')]):
+                ('broken-twice','reject'),('broken-budget','reject'),('range','tail'),
+                ('range','global-share'),('range','queue-share')]):
                 folder=root/str(i)
                 url=base+'/'+case
                 start=len(requests)
@@ -73,7 +74,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     assert observed==expected, (case,observed)
                 if mode=='share':
                     assert hashlib.sha256((folder/'peer.bin').read_bytes()).hexdigest()==digest
-                if mode in ('mixed','tail'):
+                if mode in ('mixed','tail','global-share','queue-share'):
                     assert hashlib.sha256((folder/'standard.bin').read_bytes()).hexdigest()==digest
                 if mode=='pause':
                     start=len(requests)
