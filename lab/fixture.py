@@ -42,6 +42,16 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response
             except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
                 pass
 
+        def do_HEAD(self):
+            if self.path != '/range':
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header('Content-Length', str(size))
+            self.send_header('Accept-Ranges', 'bytes')
+            self.send_header('ETag', '"lab-v1"')
+            self.end_headers()
+
         def do_GET(self):
             path = self.path
             interval = self.headers.get('Range')
@@ -82,6 +92,8 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response
             partial = interval and path != '/ignore' and not (
                 path == '/full-after-probe' and interval != 'bytes=0-0')
             if partial:
+                if interval.endswith('-') and path == '/range':
+                    interval += str(n-1)
                 m = re.fullmatch(r'bytes=(\d+)-(\d+)', interval)
                 if not m or not (0 <= int(m[1]) <= int(m[2]) < n):
                     self.send_error(416)
@@ -89,6 +101,7 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response
                 a, b = map(int, m.groups())
             changed = path == '/changed' and interval != 'bytes=0-0'
             self.send_response(206 if partial else 200)
+            self.send_header('Accept-Ranges','bytes' if partial else 'none')
             self.send_header('ETag', 'W/"weak"' if path=='/weak' else '"new"' if changed else '"lab-v1"')
             if partial:
                 start = a + int((path == '/wrong' and b > 0) or path=='/bad-probe')

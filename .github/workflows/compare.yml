@@ -1,0 +1,30 @@
+name: Controlled engine comparison
+on:
+  push:
+    branches: ['lab/compare-820']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: FortoGraphy/prism-download-manager
+          ref: 2942993a047980db16f60f670ef222ebdbdfe9a9
+          path: reference
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: dotnet publish hyperion/Preview -c Release -r win-x64 -o worker
+      - run: cargo build --locked --release -p prism-engine --example prism-get
+        working-directory: reference
+      - run: python lab/compare.py worker/Relay.Hyperion.exe reference/target/release/examples/prism-get.exe
