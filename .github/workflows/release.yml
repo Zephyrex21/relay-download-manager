@@ -44,9 +44,22 @@ jobs:
         run: python app/tests/run.py --ui --visual --x86
       - name: Verify x86 installation and migration
         run: python app/tests/upgrade.py --published --x86
+      - name: Check upgrades from the published 8.2 beta
+        shell: pwsh
+        run: |
+          foreach ($arch in 'x64','x86') {
+            $old = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/beta-$arch"
+            foreach ($kind in 'Setup','Standalone') {
+              $name = if ($kind -eq 'Setup') {'Relay-Setup.exe'} else {'Relay.exe'}
+              Invoke-WebRequest "https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/Relay-8.2.0-beta.1-$arch-$kind.exe" -OutFile "$old/$name"
+            }
+            $setup = if ($arch -eq 'x64') {'app/Relay-Setup.exe'} else {'app/bin/x86/Relay-Setup.exe'}
+            $result = Start-Process -WindowStyle Hidden -Wait -PassThru -FilePath $setup -ArgumentList "/test `"$old`""
+            if ($result.ExitCode -ne 0) { throw "Beta upgrade failed for $arch" }
+          }
       - name: Prepare local website preview
         run: ./prepare-website.ps1
-      - name: Stage a draft for review
+      - name: Publish tested 8.2 stable or stage other tags
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
@@ -63,4 +76,7 @@ jobs:
           $dir = "app/bin/releases/$($env:RELEASE_TAG.Substring(1))"
           $assets = @(Get-ChildItem -LiteralPath $dir -File | ForEach-Object FullName)
           if ($assets.Count -ne 5) { throw 'Expected four builds and a checksum manifest' }
+          if ($env:RELEASE_TAG -ceq 'v8.2.0') {
+            $options = @('--verify-tag','--latest','--title','Relay 8.2.0 · Stable','--notes-file','8.2.0.md')
+          }
           gh release create $env:RELEASE_TAG @assets @options
