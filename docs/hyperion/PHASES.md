@@ -87,3 +87,9 @@ The desktop reserves slots before probing and gives back the difference when the
 The share case in app/tests/direct.py uses two connection slots, a 4 MiB single stream limited to 512 KiB/s and a second standard transfer. Both must finish correctly, with the second finishing while the limited transfer is still busy. The published Dev 2 x64 build reproduced the blockage. Dev 3 passed on x64 and x86. This tests scheduling, not internet throughput.
 
 Both target builds passed all 20 local direct-transfer cases, the pinned public HTTPS comparison, package verification and disposable upgrade, reinstall and removal checks using published Dev 2 files. x86 ran on a 64-bit host.
+
+## 9.0.0-dev.4 · Recovery during a range transfer
+
+The new fixture closes a 1 MiB range after 524,288 bytes. The next request must start at byte 524,288 and stop at byte 1,048,575. The test also checks the final file digest. Three negative cases cover a changed ETag, repeated interruption and a 503 consuming the only retry before a disconnect.
+
+Both builds passed 24 controlled desktop cases each and the public HTTPS comparison. On one x64 Windows PC, both architectures passed the local Dev 3 installer upgrade, reinstall and removal checks. In separate processes, each resumed a Dev 3 checkpoint in Dev 4 and reused the first 1 MiB of a 4 MiB test file. The x64 transport, recovery, splitting, fairness and storage lab suites also passed. These checks do not establish performance on other machines.

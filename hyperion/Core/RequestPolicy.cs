@@ -7,7 +7,7 @@ public sealed partial class HttpTransfer
 {
     private readonly Dictionary<string,DateTimeOffset> deadlines = new();
     private async Task<HttpResponseMessage> Send(TransferRequest job,long? start,long? end,
-        EntityTagHeaderValue? tag,CancellationToken ct)
+        EntityTagHeaderValue? tag,CancellationToken ct, Action<int>? spent=null)
     {
         var origin=job.Source.GetLeftPart(UriPartial.Authority);
         for (int attempt=0;;attempt++)
@@ -41,7 +41,10 @@ public sealed partial class HttpTransfer
                 continue;
             }
             if (response.StatusCode is not (HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable))
+            {
+                spent?.Invoke(attempt);
                 return response;
+            }
             var retry=response.Headers.RetryAfter;
             var now=DateTimeOffset.UtcNow;
             var untilTime=now+delay;

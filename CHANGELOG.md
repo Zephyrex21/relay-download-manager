@@ -1,6 +1,12 @@
 # Changes
 
-## 9.0.0-dev.3 · In development
+## 9.0.0-dev.4 · In development
+
+- Retry an interrupted Hyperion range from the first unwritten byte while Relay stays open. Recheck the file identity and range bounds on every retry.
+- Count server retries and broken range reads against the same per-range retry limit. Single-stream behavior is unchanged.
+- Recognize the locally distributed Dev 3 setups during upgrades.
+
+## 9.0.0-dev.3 · Queue efficiency
 
 - Release excess Hyperion connection slots as soon as the server response establishes the usable worker count. Keep the global limit intact on failure and cancellation.
 - Accept upgrades from both published and locally distributed Dev 2 setups on x64 and x86.

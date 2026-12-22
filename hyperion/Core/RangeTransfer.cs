@@ -85,20 +85,48 @@ public sealed partial class HttpTransfer
     private async Task WriteRange(TransferRequest job, RateBudget.Flow budgets, SafeFileHandle handle, EntityTagHeaderValue tag,
         long start, long end, long total, Action<int> report,CancellationToken token)
     {
-        using var response = await Send(job,start,end,tag,token);
-        ValidateRange(response,start,end,total,tag);
-        await using var body = await response.Content.ReadAsStreamAsync(token);
-        using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
         var buffer = ArrayPool<byte>.Shared.Rent(65536);
+        long position=start;
+        int remaining=job.Retries;
         try
         {
-            long position=start;
+            while (!await ReadSuffix())
+            {
+                token.ThrowIfCancellationRequested();
+                int delay=250 << (job.Retries-remaining);
+                remaining--;
+                await Task.Delay(delay+Random.Shared.Next(100),token);
+            }
+        }
+        finally { ArrayPool<byte>.Shared.Return(buffer,true); }
+
+        // Only retry a broken network read. Disk failures, cancellation and
+        // mismatched responses must escape without being retried.
+        async Task<bool> ReadSuffix()
+        {
+            using var response=await Send(job with { Retries=remaining },position,end,tag,token,
+                used=>remaining-=used);
+            ValidateRange(response,position,end,total,tag);
+            await using var body=await response.Content.ReadAsStreamAsync(token);
+            using var idle=CancellationTokenSource.CreateLinkedTokenSource(token);
             while (true)
             {
                 idle.CancelAfter(idleTimeout);
-                int n = await body.ReadAsync(buffer.AsMemory(0,!budgets.Limited?buffer.Length:RateBudget.Quantum),idle.Token);
+                int n;
+                try
+                {
+                    int size=budgets.Limited?RateBudget.Quantum:buffer.Length;
+                    n=await body.ReadAsync(buffer.AsMemory(0,size),idle.Token);
+                }
+                catch (IOException) when (CanRetry()) { return false; }
+                catch (OperationCanceledException) when (idle.IsCancellationRequested && CanRetry()) { return false; }
                 idle.CancelAfter(Timeout.InfiniteTimeSpan);
-                if (n==0) break;
+                if (n==0)
+                {
+                    if (position==end+1) return true;
+                    if (CanRetry()) return false;
+                    throw new InvalidDataException("Short range.");
+                }
                 if (n>end-position+1) throw new InvalidDataException("Range overflow.");
                 desktop?.Debit(n);
                 if (budgets.Limited) await budgets.Charge(n,token);
@@ -106,8 +134,8 @@ public sealed partial class HttpTransfer
                 position+=n;
                 report(n);
             }
-            if (position!=end+1) throw new InvalidDataException("Short range.");
         }
-        finally { ArrayPool<byte>.Shared.Return(buffer,true); }
+
+        bool CanRetry() => desktop!=null && remaining>0 && position<=end && !token.IsCancellationRequested;
     }
 }

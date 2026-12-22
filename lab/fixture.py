@@ -35,6 +35,13 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response
             if before_response is not None:
                 before_response(path,interval)
             time.sleep(latency_ms / 1000)
+            if path in ('/broken-once','/broken-changed','/broken-twice','/broken-budget'):
+                if interval == 'bytes=0-1048575':
+                    path = '/503' if path=='/broken-budget' and requests.count((path,interval))==1 else '/drop'
+                elif interval == 'bytes=524288-1048575':
+                    path = {'/broken-changed':'/changed','/broken-twice':'/drop'}.get(path,'/range')
+                else:
+                    path='/range'
             if path in ('/retry429','/retry503'):
                 if sum(p==path for p,_ in requests)==1:
                     path='/'+path[-3:]
