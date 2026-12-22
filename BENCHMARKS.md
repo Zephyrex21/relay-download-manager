@@ -78,3 +78,9 @@ One x64 Windows PC, 64 MiB deterministic loopback file, four connections, immedi
 | B | Dev 5 | 1.758 (1.621–1.902) | 2.109 | 81.19 |
 
 Median worker CPU time was about 6–7% lower here. Elapsed times overlap and peak memory moved in both directions. This small local check cannot establish general throughput or RAM savings.
+
+## Dev 6 range counts
+
+The 129 MiB loopback fixture uses a single connection and pauses after the first saved block. Dev 5 started with 1 MiB blocks and Dev 6 with 2 MiB blocks. On resume Dev 6 kept the original block size. Including the first block, the totals were 129 and 65 data ranges respectively, excluding probes. Both x64 and x86 produced matching SHA-256 digests. This measures request count, not elapsed time. Larger blocks can cost more work after an interruption.
+
+Reproduce with `python lab/large_resume.py <Dev5-worker> <Dev6-worker>`.

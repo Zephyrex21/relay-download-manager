@@ -6,6 +6,7 @@
 <p align="center">
   <a href="https://relay-download-manager.vercel.app"><strong>Official website</strong></a>
   · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/latest"><strong>Download Relay</strong></a>
+  · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.6"><strong>Hyperion Dev 6 preview</strong></a>
 </p>
 <p align="center">
   <img alt="Platform: Windows x64 and x86" src="https://img.shields.io/badge/platform-Windows%20x64%20%2B%20x86-1473EF">
