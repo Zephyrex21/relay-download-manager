@@ -44,6 +44,10 @@ class Direct {
         }
         var job=engine.Data.Items.Single();
         if(mode=="retry")engine.Data.Retries=1;
+        if(mode=="suffix" || mode=="reject"){
+            engine.Data.Retries=1;
+            engine.Data.Connections=1;
+        }
         if(mode=="staged" || mode=="corrupt" || mode=="resized"){
             // Recreate the on-disk state at the final rename or before a resumed probe.
             Directory.CreateDirectory(job.Temp);
@@ -106,7 +110,7 @@ class Direct {
         if(mode=="pause"||mode=="cancel"){
             Require(job.State=="Paused" && !File.Exists(job.Output),"Paused transfer published");
             if(mode=="pause")Require(job.HyperionSaved>0,"No checkpoint");
-        }else if(mode=="bad-digest"||mode=="invalid"||mode=="reserve"||mode=="corrupt"||mode=="resized"){
+        }else if(mode=="bad-digest"||mode=="invalid"||mode=="reject"||mode=="reserve"||mode=="corrupt"||mode=="resized"){
             Require(job.State=="Failed" && !File.Exists(job.Output),"Unexpected success");
         }else{
             Require(job.State=="Completed" && job.HyperionDigest!=null && job.Total==job.Done,job.Error??"Missing output");

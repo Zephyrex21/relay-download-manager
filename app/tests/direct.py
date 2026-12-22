@@ -39,7 +39,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 ('range','collision'),('range','limited'),('range','bad-digest'),('wrong','invalid'),
                 ('changed','invalid'),('drop','invalid'),('redirect','invalid'),('range','reserve'),
                 ('slow','cancel'),('range','staged'),('range','corrupt'),('range','resized'),
-                ('retry503','retry'),('range','mixed'),('range','utf8'),('ignore','share')]):
+                ('retry503','retry'),('range','mixed'),('range','utf8'),('ignore','share'),
+                ('broken-once','suffix'),('broken-changed','reject'),
+                ('broken-twice','reject'),('broken-budget','reject')]):
                 folder=root/str(i)
                 url=base+'/'+case
                 start=len(requests)
@@ -51,6 +53,13 @@ with tempfile.TemporaryDirectory() as tmp:
                     assert len(requests)==start
                 if mode=='retry':
                     assert requests[start:start+2]==[('/retry503','bytes=0-0')]*2
+                if mode in ('suffix','reject'):
+                    observed=[interval for _,interval in requests[start:]]
+                    last='bytes=0-1048575' if case=='broken-budget' else 'bytes=524288-1048575'
+                    expected=['bytes=0-0','bytes=0-1048575',last]
+                    if mode=='suffix':
+                        expected.extend(f'bytes={i*1048576}-{(i+1)*1048576-1}' for i in range(1,4))
+                    assert observed==expected, (case,observed)
                 if mode=='share':
                     assert hashlib.sha256((folder/'peer.bin').read_bytes()).hexdigest()==digest
                 if mode=='mixed':
@@ -59,7 +68,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     start=len(requests)
                     run(folder,url,'resume')
                     assert len(requests)-start<5
-                if mode in ('bad-digest','invalid','reserve','cancel','corrupt','resized'):
+                if mode in ('bad-digest','invalid','reserve','cancel','corrupt','resized','reject'):
                     assert not (folder/'test.bin').exists()
                 else:
                     file=folder/('test (2).bin' if mode=='collision' else 'test.bin')

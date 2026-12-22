@@ -9,7 +9,7 @@
 </p>
 <p align="center">
   <img alt="Platform: Windows x64 and x86" src="https://img.shields.io/badge/platform-Windows%20x64%20%2B%20x86-1473EF">
-  <img alt="Development 9.0.0-dev.3" src="https://img.shields.io/badge/Hyperion-9.0.0--dev.3-8b5cf6">
+  <img alt="Development 9.0.0-dev.4" src="https://img.shields.io/badge/Hyperion-9.0.0--dev.4-8b5cf6">
   <img alt="Stable 8.0" src="https://img.shields.io/badge/stable-8.0-1473EF">
   <img alt="Runtime: .NET Framework 4.8" src="https://img.shields.io/badge/runtime-.NET%20Framework%204.8-512BD4">
   <a href="https://github.com/Zephyrex21/relay-download-manager/actions"><img alt="Build checks" src="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/ci.yml/badge.svg"></a>
@@ -17,7 +17,9 @@
 
 ## Relay 9.0 Hyperion
 
-**Dev 3 · In development.** Hyperion returns unused connections to the queue as soon as it knows how many a transfer can use. Other jobs can start while a single stream is still running.
+**Dev 4 · In development.** When a connection drops during a range transfer, Hyperion can request just the missing bytes. It checks the server’s file identifier before continuing. Restarting Relay still uses verified blocks.
+
+**Dev 3 · Queue efficiency.** Hyperion returns unused connections to the queue as soon as it knows how many a transfer can use. Other jobs can start while a single stream is still running.
 
 **Experimental · [9.0.0-dev.2](docs/9.0.0-dev.2.md)** adds opt-in Hyperion transfers to the Windows queue. Build the setup, open **New download**, paste one direct HTTPS URL and select **Use Hyperion for this download**. The selection applies to one job. Existing jobs keep their engine.
 
