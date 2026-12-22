@@ -1,5 +1,10 @@
 # Changes
 
+## 9.0.0-dev.3 · In development
+
+- Release excess Hyperion connection slots as soon as the server response establishes the usable worker count. Keep the global limit intact on failure and cancellation.
+- Accept upgrades from both published and locally distributed Dev 2 setups on x64 and x86.
+
 ## 9.0.0-dev.2 · Hyperion experimental
 
 - [Try Hyperion](docs/9.0.0-dev.2.md) for a single direct HTTPS download. The choice follows the job through pauses and restarts. Other jobs keep their current engine.

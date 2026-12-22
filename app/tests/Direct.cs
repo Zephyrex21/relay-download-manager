@@ -66,6 +66,20 @@ class Direct {
             engine.Resume(job);
         }
         Job standard=null;
+        if(mode=="share"){
+            engine.Data.Parallel=engine.Data.PerHost=2;
+            engine.Data.MaxNetwork=2;
+            job.LimitKB=512;
+            engine.Pump();
+            var limit=Stopwatch.StartNew();
+            while(job.Busy && job.Done==0 && limit.Elapsed.TotalSeconds<15)Thread.Sleep(10);
+            Require(job.Busy && job.Workers==1,"Stream plan missing");
+            var peer=engine.Add(url,path,"peer.bin");
+            engine.Pump();
+            Wait(peer);
+            Require(peer.State=="Completed" && job.Busy,"Unused connection blocked another download");
+            job.LimitKB=0;
+        }
         if(mode=="mixed"){
             engine.Data.Parallel=engine.Data.PerHost=2;
             engine.Data.MaxNetwork=3;

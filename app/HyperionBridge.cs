@@ -50,7 +50,7 @@ public partial class Engine {
                     UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
                 };
                 using(var child=Process.Start(info)){
-                    try{DriveWorker(j,child,slots);}
+                    try{DriveWorker(j,child,ref slots);}
                     finally{
                         lock(j.Requests){
                             j.StopWorker=null;
@@ -74,7 +74,7 @@ public partial class Engine {
             lock(networkGate){networkCount-=slots;Monitor.PulseAll(networkGate);}
         }
     }
-    void DriveWorker(Job j,Process child,int slots){
+    void DriveWorker(Job j,Process child,ref int slots){
         var fields=new[]{j.Url,j.Temp,j.Expected??"",slots.ToString(),Math.Min(4,Math.Max(0,Data.Retries)).ToString(),
             String.IsNullOrWhiteSpace(Data.Agent)?"Relay/"+Release.Version:Data.Agent,Data.Proxy??"",
             Math.Max(1,Data.TimeoutSeconds).ToString(),Math.Max(1,Data.ReadSeconds).ToString()};
@@ -99,7 +99,15 @@ public partial class Engine {
                     if(j.HyperionSaved>0 && value!=j.Total)
                         throw new InvalidDataException("File size changed. Start a separate copy to keep the original checkpoint.");
                     j.Total=value;
-                    j.Workers=Int32.Parse(msg[2],CultureInfo.InvariantCulture);
+                    int planned=Int32.Parse(msg[2],CultureInfo.InvariantCulture);
+                    if(planned<1 || planned>slots)throw new InvalidDataException("Invalid connection plan.");
+                    // Return unused probe slots now. The finally block releases only the retained slots.
+                    lock(networkGate){
+                        networkCount-=slots-planned;
+                        slots=planned;
+                        Monitor.PulseAll(networkGate);
+                    }
+                    j.Workers=planned;
                     long ticks=Int64.Parse(msg[3],CultureInfo.InvariantCulture);
                     j.ServerUtc=ticks>0?new DateTime(ticks,DateTimeKind.Utc):DateTime.MinValue;
                     j.Done=j.Written[0]=j.Reused=0;
