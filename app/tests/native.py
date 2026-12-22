@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     ext=folder/'Browser'
     shutil.copytree(root/'Browser',ext)
     for script in [ext/'worker.js',ext/'popup.js']:
-        script.write_text(script.read_text(encoding='utf8').replace('com.relaydownloads.desktop',host),encoding='utf8')
+        script.write_text(script.read_text(encoding='utf8').replace('com.relaydownloads.hyperion',host),encoding='utf8')
     key=json.loads((ext/'manifest.json').read_text(encoding='utf8'))['key']
     digest=hashlib.sha256(base64.b64decode(key)).hexdigest()[:32]
     origin='chrome-extension://'+''.join(chr(97+int(c,16)) for c in digest)+'/'

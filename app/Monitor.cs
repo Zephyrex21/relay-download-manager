@@ -79,7 +79,7 @@ public partial class Desktop {
         var j=focus;
         int count=Math.Max(1,j.Parts);
         mapName.Text=j.Name;
-        mapStats.Text=j.State=="Completed"?Size(j.Total)+"   •   Complete":j.Workers+" workers   •   "+j.Parts+" ranges";
+        mapStats.Text=j.State=="Completed"?Size(j.Total)+"   •   Complete":j.Hyperion?"Hyperion   •   "+Size(j.Done):j.Workers+" workers   •   "+j.Parts+" ranges";
         if(map.Children.Count!=count){
             map.Children.Clear();map.ColumnDefinitions.Clear();
             for(int i=0;i<count;i++){
@@ -90,7 +90,7 @@ public partial class Desktop {
         }
         for(int i=0;i<count;i++){
             var rail=(Border)map.Children[i];var bar=(Border)rail.Child;
-            long n=j.Parts==0||j.Total<=0?0:j.Boundary(i+1)-j.Boundary(i);
+            long n=j.Hyperion?Math.Max(0,j.Total):j.Parts==0||j.Total<=0?0:j.Boundary(i+1)-j.Boundary(i);
             long bytes=j.State=="Completed"?n:j.Written[i];
             bar.Width=rail.ActualWidth*(n>0?Math.Min(1,(double)bytes/n):0);
             rail.ToolTip="Range "+(i+1)+"   •   "+Size(bytes)+" of "+Size(n);

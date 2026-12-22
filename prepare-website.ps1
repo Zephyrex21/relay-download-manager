@@ -19,15 +19,23 @@ if ($version.Contains('-')) {
 }
 $downloads = Join-Path $output 'downloads'
 New-Item -ItemType Directory -Path $downloads -Force | Out-Null
-Copy-Item -Path (Join-Path $app 'Relay-Setup.exe'),(Join-Path $app 'Relay.exe') -Destination $downloads -Force
+$setupName = "Relay-$version-x64-Setup.exe"
+$portableName = "Relay-$version-x64-Standalone.exe"
+Copy-Item -LiteralPath (Join-Path $app 'Relay-Setup.exe') -Destination (Join-Path $downloads $setupName) -Force
+Copy-Item -LiteralPath (Join-Path $app 'Relay.exe') -Destination (Join-Path $downloads $portableName) -Force
 $htmlPath = Join-Path $output 'index.html'
 $html = Get-Content -Raw -LiteralPath $htmlPath -Encoding utf8
-$setup = Get-Item (Join-Path $downloads 'Relay-Setup.exe')
-$portable = Get-Item (Join-Path $downloads 'Relay.exe')
+$setup = Get-Item (Join-Path $downloads $setupName)
+$portable = Get-Item (Join-Path $downloads $portableName)
 $formatSize = { param($file) ($file.Length / 1000000).ToString('0.00', [Globalization.CultureInfo]::InvariantCulture) + ' MB' }
 $setupSize = & $formatSize $setup
 $portableSize = & $formatSize $portable
-$html = $html.Replace('https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/', 'downloads/')
+$stableUrl = "https://github.com/Zephyrex21/relay-download-manager/releases/download/v$version/"
+if (!$html.Contains("$stableUrl$setupName") -or !$html.Contains("$stableUrl$portableName")) {
+    Write-Host "Preview keeps published links until the website lists $version."
+    return
+}
+$html = $html.Replace($stableUrl, 'downloads/')
 $html = $html.Replace('13.31 MB', $setupSize).Replace('13.24 MB', $portableSize)
 $html = $html.Replace('B9D7FE48409746E3FA75D1276960F39BDA94794DB02B5E1E11AA923CBC804349', (Get-FileHash $setup.FullName).Hash)
 $html = $html.Replace('14F2F4E5567862C253B1D552E2B5E9813816EF8B1C72AE450207248652E9F391', (Get-FileHash $portable.FullName).Hash)

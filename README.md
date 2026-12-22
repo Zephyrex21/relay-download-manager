@@ -6,13 +6,39 @@
 <p align="center">
   <a href="https://relay-download-manager.vercel.app"><strong>Official website</strong></a>
   · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/latest"><strong>Download Relay</strong></a>
+  · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.6"><strong>Hyperion Dev 6 preview</strong></a>
 </p>
 <p align="center">
-  <img alt="Platform: Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-1473EF">
-  <img alt="Version 8.0" src="https://img.shields.io/badge/version-8.0-1473EF">
+  <img alt="Platform: Windows x64 and x86" src="https://img.shields.io/badge/platform-Windows%20x64%20%2B%20x86-1473EF">
+  <img alt="Development 9.0.0-dev.6" src="https://img.shields.io/badge/Hyperion-9.0.0--dev.6-8b5cf6">
+  <img alt="Stable 8.2" src="https://img.shields.io/badge/stable-8.2-1473EF">
   <img alt="Runtime: .NET Framework 4.8" src="https://img.shields.io/badge/runtime-.NET%20Framework%204.8-512BD4">
   <a href="https://github.com/Zephyrex21/relay-download-manager/actions"><img alt="Build checks" src="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/ci.yml/badge.svg"></a>
 </p>
+
+## Relay 9.0 Hyperion
+
+**Dev 6 · Bandwidth sharing.** Each download gets a turn under a shared rate cap. Large files use fewer requests. [Previous releases](https://relay-download-manager.vercel.app/#releases)
+
+**Dev 5 · Checkpoint efficiency.** Hyperion returns connections to the queue as blocks finish. It calculates block checksums during writes and keeps the final disk verification.
+
+**Dev 4 · Interrupted connections.** When a connection drops during a range transfer, Hyperion can request just the missing bytes. It checks the server’s file identifier before continuing. Restarting Relay still uses verified blocks.
+
+**Dev 3 · Queue efficiency.** Hyperion returns unused connections to the queue as soon as it knows how many a transfer can use. Other jobs can start while a single stream is still running.
+
+**Try [Dev 6](docs/9.0.0-dev.6.md).** Install the setup, open **New download**, paste one direct HTTPS URL and select **Use Hyperion for this download**. The selection applies to one job. Existing jobs keep their engine.
+
+**Public preview · 9.0.0-dev.6.** The [Hyperion preview](docs/9.0.0-dev.6.md) installs alongside Relay 8.x with a separate library. Open **Settings → About Relay → Run sample** to transfer and verify an 8 MiB file on your PC. You can also enable Hyperion for a direct HTTPS download. For daily use, choose **8.2.0 stable**.
+
+| Stage | Progress |
+| --- | --- |
+| Baseline | Rebuilt the 8.3 development source and recorded transfer results on Windows. |
+| Compatibility | Tested copying and reopening synthetic 8.0, 8.2 and 8.3 libraries. Live migration is still pending. |
+| Transfer engine | Testing parallel writes, pause and resume, bandwidth sharing and work redistribution on x64 and x86. |
+| Next | Test storage failures and recovery across 1,000 seeded trials. Measure CPU and memory on more machines. |
+| Before release | Verify browser handoff, large libraries, accessibility, upgrade and rollback. Publish comparisons and test opt-in builds before stable. |
+
+[Roadmap](ROADMAP.md) · [Test log](docs/hyperion/PHASES.md) · [Benchmark results](BENCHMARKS.md)
 
 ![Relay desktop dashboard](website/assets/active.png)
 
@@ -36,33 +62,41 @@ Relay is a native Windows download manager with parallel connections, a flexible
 
 ## Download
 
-Visit [Releases](https://github.com/Zephyrex21/relay-download-manager/releases) for published builds, or build locally using the instructions below. Relay requires 64-bit Windows and .NET Framework 4.8. Current builds are unsigned.
+Relay requires .NET Framework 4.8. Current builds are unsigned. Verify your download and back up your library before updating. Quit Relay before running setup.
 
-**8.1.0 Beta 1 · Download recovery**
+**8.2.0 Stable · Browser handoff**
 
-Keep saved parts while checking a new link, see the extra disk space needed, and recover compatible downloads with a saved checksum. This unsigned preview uses your existing library. Back it up and quit Relay before updating.
+Review links before sending them, check the desktop connection and return eligible captures to your browser. Includes download recovery from 8.1. Reload the updated extension after exporting it from Browser integration.
 
-[Beta release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.1.0-beta.1) · [Installer](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.1.0-beta.1/Relay-Setup.exe) · [Standalone](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.1.0-beta.1/Relay.exe) · [Checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.1.0-beta.1/SHA256SUMS.txt) · [Test report](docs/8.1.0-beta.1.md)
+| Windows | Installer | Standalone |
+| --- | --- | --- |
+| 32-bit | [Relay 8.2.0 x86](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x86-Setup.exe) | [Relay 8.2.0 x86](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x86-Standalone.exe) |
+| 64-bit | [Relay 8.2.0 x64](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x64-Setup.exe) | [Relay 8.2.0 x64](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x64-Standalone.exe) |
 
-**Stable · 8.0.0**
+[Stable release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.2.0) · [Checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/SHA256SUMS.txt) · [Test report](docs/8.2.0.md)
 
-- [Windows installer](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/Relay-Setup.exe)
-- [Standalone executable](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/Relay.exe)
-- [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/SHA256SUMS.txt)
+**9.0.0-dev.6 · Hyperion experimental**
+
+[64-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.6/Relay-9.0.0-dev.6-x64-Setup.exe) · [32-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.6/Relay-9.0.0-dev.6-x86-Setup.exe) · [Release notes and checksums](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.6)
+
+These setups include the local Hyperion test. Choose one architecture. The preview runs separately from 8.x.
+
+[Previous releases and development builds](https://relay-download-manager.vercel.app/#releases)
 
 ## Build from source
 
-On Windows, open PowerShell at the repository root and run
+To build both experimental setups on 64-bit Windows, install the .NET 10 SDK and run these commands from the repository root. The first build downloads runtime packs.
 
 ```powershell
-./app/build.ps1
+./build-hyperion.ps1
+python app/tests/preview.py
 ```
 
-The build uses the x64 .NET Framework C# compiler and WPF libraries included with Windows. It produces `app/Relay.exe` (standalone) and `app/Relay-Setup.exe` (per-user installer).
+The desktop-only command `./app/build.ps1` omits the Hyperion worker and its local sample. Both builds use the x64 .NET Framework C# compiler and WPF libraries included with Windows. Build on 64-bit Windows. Find both architectures and their checksums in `app/bin/releases/<version>/`. Run `python app/tests/packages.py` to verify them.
 
 ## Website
 
-The website includes a live transfer simulation, screenshots, release notes, FAQs and the download panel. Prepare it with the actual local build and checksums:
+The website includes a live transfer simulation, screenshots, release notes, FAQs and the download panel. Prerelease previews retain the published download links. Run the following commands to preview the site locally.
 
 ```powershell
 ./app/build.ps1
@@ -87,6 +121,8 @@ The interactive desktop suite runs with `python app/tests/run.py --ui` on an ava
 | Path | Purpose |
 | --- | --- |
 | `app/` | Native C# download engine, WPF interface and installer |
+| `hyperion/` | Experimental engine, sample, compatibility checks and lab driver |
+| `lab/` | Reproducible fixtures, test scripts and measurements |
 | `app/Browser/` | Browser extension source |
 | `app/Guide/` | Embedded offline guide images |
 | `app/tests/` | Transfer, browser and desktop regression checks |

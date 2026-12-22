@@ -146,12 +146,13 @@ public partial class Desktop:Window {
     void Menu(Button b,Job j) {
         var menu=Flyout(b);
         Action<string,Action> item=(text,action)=>{
-            string glyph=text=="Recover download"?"retry":text=="Details"?"info":text.StartsWith("Edit")?"options":text.StartsWith("Locate")?"search":text.StartsWith("Calculate")?"shield":
+            string glyph=text=="Undo download rule"?"retry":text=="Recover download"?"retry":text=="Details"?"info":text.StartsWith("Edit")?"options":text.StartsWith("Locate")?"search":text.StartsWith("Calculate")?"shield":
                 text=="Download again"?"download":text=="Pause schedule"?"clock":text=="Archive history"?"history":text.StartsWith("Copy")?"copy":text=="Show in folder"?"folder":"trash";
             var entry=new MenuItem{Header=text,Icon=Icon(glyph,glyph=="trash"?"#C04150":muted,16)};
             entry.Click+=(s,e)=>Guard(action);menu.Items.Add(entry);
         };
         item("Details",()=>Details(j));
+        if(j.CanUndoRule)item("Undo download rule",()=>{engine.UndoRule(j);shown=null;Refresh();});
         if(!j.Busy && (j.State=="Failed" || j.State=="Paused"))item("Recover download",()=>RecoveryPanel(j));
         if(!j.Busy && j.State!="Completed")item("Edit link, queue or priority",()=>EditTransfer(j));
         if(Gone(j))item("Locate moved file…",()=>Locate(j));
@@ -254,7 +255,7 @@ public partial class Desktop:Window {
             int first=Array.FindIndex(j.Samples,v=>v>0);
             Plot(plot,first<=0?j.Samples:j.Samples.Skip(Math.Min(first-1,54)).ToArray());
             int n=Math.Max(1,j.Parts);
-            jobs.Text=j.Workers+" active workers   ·   "+j.Parts+(j.Parts==1?" range":" ranges");
+            jobs.Text=j.Hyperion?"Hyperion   ·   "+(j.Workers>0?"Up to "+j.Workers+" connections":"Direct HTTPS"):j.Workers+" active workers   ·   "+j.Parts+(j.Parts==1?" range":" ranges");
             if(bars.Children.Count!=n){
                 bars.Children.Clear();bars.Columns=Math.Min(n,32);
                 for(int i=0;i<n;i++){
@@ -269,6 +270,8 @@ public partial class Desktop:Window {
                 slot.ToolTip="Range "+(i+1)+"   ·   "+Size(wrote)+" of "+Size(length);
             }
             tip.Text=j.Busy && j.RetryMessage!=""?j.RetryMessage:j.Error??(gone?"Use Locate to reconnect this entry to the saved file.":done?"Saved to disk."+(j.Reused>0?" Reused "+Size(j.Reused)+".":"")+(String.IsNullOrEmpty(j.Expected)?"":" SHA-256 verified."):j.Parts==0?"Waiting for the server.":j.Validator==null?"Single stream. Use Recover download for restart options.":"Resume supported. Hover over a range to inspect its progress.");
+            if(j.Hyperion && !gone && !done && String.IsNullOrEmpty(j.Error) && j.RetryMessage=="")
+                tip.Text=j.HyperionSaved>0?Size(j.HyperionSaved)+" checkpointed. Saved blocks are checked on resume.":"Hyperion · Waiting for a verified checkpoint.";
             tip.Foreground=B(j.State=="Failed"?"#C04150":muted);
             Func<int,string> limit=k=>k==0?"Off":Size(k*1024L)+"/s";
             capInfo.Text="File  "+limit(j.LimitKB)+"     ·     Queue  "+limit(engine.Rule(j.Group).LimitKB)+"     ·     Global  "+limit(engine.LimitAt(DateTime.Now));
@@ -343,6 +346,11 @@ public partial class Desktop:Window {
         });probe.Height=31;Put(checkRow,linkInfo);Put(checkRow,probe,2);
         var chooseGroup=Pick(Groups(),repeat!=null?repeat.Group:groupFilter=="All queues"?engine.Data.DefaultQueue:groupFilter);
         var hold=Option("Add paused",engine.Data.DefaultPaused);
+#if HYPERION
+        var useHyperion=Option("Use Hyperion for this download",false);
+        useHyperion.Name="ChooseHyperion";
+        useHyperion.Margin=M(0,12,0,0);
+#endif
         hold.Margin=M();var later=Option("Schedule start",false);later.Margin=M();
         var when=Input(DateTime.Now.AddHours(1).ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture));
         when.IsEnabled=false;later.Checked+=(s,e)=>when.IsEnabled=true;later.Unchecked+=(s,e)=>when.IsEnabled=false;
@@ -376,6 +384,21 @@ public partial class Desktop:Window {
             var schedule=GridOf(170,0);schedule.Margin=M(0,16);Put(schedule,later);Put(schedule,when,1);p.Children.Add(schedule);
             var info=T("Local time • Keep Relay open for scheduled starts.",12,muted);info.Margin=M(0,5);p.Children.Add(info);
         }
+        var ruleBar=GridOf(0,140);ruleBar.Margin=M(0,12);
+        var review=Option("Preview download rules",engine.Data.DownloadRules.Any(r=>r.Enabled));review.Margin=M();
+        Put(ruleBar,review);Put(ruleBar,Btn("Manage rules","tag",()=>{ManageRules();review.IsChecked=engine.Data.DownloadRules.Any(r=>r.Enabled);}),1);
+        p.Children.Add(ruleBar);
+#if HYPERION
+        if(!settings){
+            var card=Stack();
+            card.Children.Add(useHyperion);
+            var hint=T("Experimental  ·  One direct HTTPS link. Redirects require the standard engine. Single streams restart after a pause.",12,muted);
+            hint.TextWrapping=TextWrapping.Wrap;hint.Margin=M(0,4,0,12);
+            card.Children.Add(hint);
+            var inset=Box(card,MutedFill(),12);
+            inset.Padding=M(14,0);inset.Margin=M(0,10,0,0);p.Children.Add(inset);
+        }
+#endif
         var error=T("",13,"#B43244");error.TextWrapping=TextWrapping.Wrap;error.Margin=M(0,10);p.Children.Add(error);
         var actions=Stack(true);actions.HorizontalAlignment=HorizontalAlignment.Right;actions.Margin=M(0,14);
         var cancel=Btn("Cancel",null,()=>w.Close());cancel.IsCancel=true;cancel.Margin=M(0,0,10);actions.Children.Add(cancel);
@@ -393,7 +416,20 @@ public partial class Desktop:Window {
                             throw new ArgumentException("Enter a future local date and time as YYYY-MM-DD HH:mm.");
                         start=local.ToUniversalTime();
                     }
-                    var added=engine.AddList(links,dir,name.Text,start,(string)chooseGroup.SelectedItem,hold.IsChecked==true,engine.Data.SkipDuplicates,repeat);
+                    RoutePreview[] plans=null;
+                    if(review.IsChecked==true){
+                        plans=ReviewRules(w,links,dir,name.Text,(string)chooseGroup.SelectedItem,engine.Data.SkipDuplicates && repeat==null,
+                            start.HasValue?"Schedule":hold.IsChecked==true?"Add paused":"Start download");
+                        if(plans==null)return;
+                        if(start.HasValue && start.Value<=DateTime.UtcNow)throw new ArgumentException("Choose a new start time.");
+                    }
+                    List<Job> added;
+#if HYPERION
+                    if(useHyperion.IsChecked==true)
+                        added=engine.AddHyperion(links,dir,name.Text,start,(string)chooseGroup.SelectedItem,hold.IsChecked==true,engine.Data.SkipDuplicates,repeat,plans);
+                    else
+#endif
+                        added=engine.AddList(links,dir,name.Text,start,(string)chooseGroup.SelectedItem,hold.IsChecked==true,engine.Data.SkipDuplicates,repeat,plans);
                     if(added.Count==0)throw new ArgumentException("Those URLs are already in the library.");
                     RefreshGroup("All queues");
                     search.Clear();SelectFilter("All downloads");
@@ -538,7 +574,7 @@ public partial class Desktop:Window {
         if(selectionDock.IsVisible||shown.Length!=engine.Data.Items.Count||totals.Sum(x=>int.Parse(x.Text))!=shown.Length)
             throw new Exception("Overview count or scope reset");
         Console.WriteLine("PASS combined category and queue filtering, selection toolbar, overview counts and reset");
-        var saved=new Engine(Path.Combine(path,"ui")).Data;
+        var saved=engine.ReloadForTest();
         if(!saved.Items.Any(x=>x.Output==moved && x.AddedUtc!=DateTime.MinValue))throw new Exception("Missing file history");
         engine.Data.SkipDuplicates=true;engine.Data.DefaultPaused=true;
         var submitAgain=Dispatcher.BeginInvoke(new Action(()=>{
@@ -690,7 +726,7 @@ public partial class Desktop:Window {
         SettingsHome();
         UpdateLayout();Tick();
         if(chart.IsVisible || monitor.IsVisible || rows.Children.Count==0)throw new Exception("Compact layout failed");
-        var saved=new Engine(Path.Combine(path,"ui")).Data;
+        var saved=engine.ReloadForTest();
         if(!saved.Dark || saved.FollowSystem || saved.AccentIndex!=2 || !saved.ConfirmExit || saved.Connections!=12 || !saved.Compact || !saved.HideChart)throw new Exception("Settings persistence");
         VerifyPersonalization(path);
         Console.WriteLine("PASS 19 settings pages, four-step setup guide, label search, invalid input, layout toggles, save and reload");
@@ -700,6 +736,7 @@ public partial class Desktop:Window {
             var w=Application.Current.Windows.OfType<Window>().First(a=>a!=this);
             w.UpdateLayout();
             var parts=Descend((DependencyObject)w.Content).ToArray();
+            if(key=="rules" && !SettingText((DependencyObject)w.Content).Any(t=>t.Contains("Archive routing")))throw new Exception("Missing rule preview");
             if(key=="batch"){
                 var pattern=parts.OfType<TextBox>().Single(b=>b.Name=="Pattern");
                 pattern.Text="https://files.example/part-*.zip";
@@ -785,6 +822,24 @@ public partial class Desktop:Window {
                 Console.WriteLine("PASS action menu template");
                 Snapshot(Path.Combine(path,"empty.png"));
                 engine.Data.Folder=path;
+#if HYPERION
+                engine.Data.DefaultPaused=true;
+                var optInStep=Dispatcher.BeginInvoke(new Action(()=>{
+                    var dialog=Application.Current.Windows.OfType<Window>().First(w=>w!=this);
+                    var choose=Descend(dialog).OfType<CheckBox>().Single(x=>x.Name=="ChooseHyperion");
+                    if(choose.IsChecked!=false || !choose.IsEnabled)throw new Exception("Unexpected engine default");
+                    choose.IsChecked=true;
+                    Descend(dialog).OfType<Button>().Single(x=>x.Name=="StartTransfer").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }));
+                Dialog(false,url+"/opt-in.zip");await optInStep;
+                var optedIn=engine.Data.Items.Single();
+                if(!optedIn.Hyperion || optedIn.State!="Paused")throw new Exception("Opt-in selection was lost");
+                engine.Remove(optedIn);
+                engine.Data.DefaultPaused=false;
+                Console.WriteLine("PASS Hyperion is optional and persists on a paused job");
+#endif
+                var sizeRule=new DownloadRule{Name="Large documents",Domain="127.0.0.1",Extensions="pdf",MinMB=1,LimitKB=8000};
+                engine.Data.DownloadRules.Add(sizeRule);
                 var submitStep=Dispatcher.BeginInvoke(new Action(async()=>{
                     var dlg=Application.Current.Windows.OfType<Window>().First(w=>w!=this);
                     var p=Descend(dlg).OfType<StackPanel>().Single(x=>x.Name=="LinkForm");
@@ -795,11 +850,26 @@ public partial class Desktop:Window {
                     if(!((TextBlock)check.Children[0]).Text.Contains("Resume supported"))throw new Exception("Link inspection failed");
                     Capture((FrameworkElement)dlg.Content,"add");
                     Console.WriteLine("PASS Check link detected resume support in New download");
+                    // Schedule interaction before StartTransfer opens its modal review.
+                    var reviewStep=Dispatcher.BeginInvoke(new Action(async()=>{
+                        var review=Application.Current.Windows.OfType<Window>().Single(w=>w.Title.EndsWith("Review download rules"));
+                        var controls=Descend(review).OfType<Button>().ToArray();
+                        var sizes=controls.Single(b=>AutomationProperties.GetName(b)=="Check sizes");
+                        sizes.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        for(int i=0;i<300 && !sizes.IsEnabled;i++)await System.Threading.Tasks.Task.Delay(25);
+                        if(!SettingText((DependencyObject)review.Content).Any(t=>t=="Large documents"))throw new Exception("Size rule not matched");
+                        controls.Single(b=>AutomationProperties.GetName(b)=="Start download").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    }));
                     var submit=Descend(dlg).OfType<Button>().Single(x=>x.Name=="StartTransfer");
                     submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await reviewStep;
                 }));
                 Dialog(false,url+"/slow/Field-notes.pdf");await submitStep;
-                j=engine.Data.Items.First();stage++;timer.Start();
+                engine.Data.DownloadRules.Remove(sizeRule);
+                j=engine.Data.Items.First();
+                if(j.Hyperion || j.LimitKB!=8000 || j.AppliedRule!=sizeRule.Name)throw new Exception("Rule not applied");
+                Console.WriteLine("PASS New download, check sizes, review and apply rule");
+                stage++;timer.Start();
             } else if(stage==1 && j.Done>0 && j.Busy){
                 bulk.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); stage++;
             } else if(stage==2 && !j.Busy){
@@ -869,6 +939,13 @@ public partial class Desktop:Window {
             } else if(stage==6){
                 Snapshot(Path.Combine(path,"dark.png"));timer.Stop();
                 CheckPopup(Queues,"queues");CheckPopup(Batch,"batch");CheckPopup(Options);CheckPopup(Categories,"category");CheckPopup(BrowserOptions,"browser");
+                CheckPopup(ManageRules);
+                CheckPopup(()=>RuleEditor(this,null));
+                var testRule=new DownloadRule{Name="Archive routing",Extensions="zip",LimitKB=512};
+                engine.Data.DownloadRules.Add(testRule);
+                CheckPopup(()=>ReviewRules(this,new[]{Engine.Parse("https://example.invalid/demo.zip")},path,null,"Main",true,"Add paused"),"rules");
+                engine.Data.DownloadRules.Remove(testRule);
+                Console.WriteLine("PASS download rule manager, editor and preview");
                 CheckPopup(Stats);CheckPopup(ArchiveWindow);Mini();mini.Close();
                 CheckPopup(()=>EditTransfer(engine.Data.Items.First()),"properties");
                 CheckPopup(()=>Dialog(true));
@@ -913,10 +990,10 @@ public partial class Desktop:Window {
         test=args.Length==3 && args[0]=="--self-test" && args[2].StartsWith("http://127.0.0.1:");
 #endif
         bool owner;
-        using(var single=new Mutex(true,test?Guid.NewGuid().ToString():"Local\\Relay.Downloads.839650",out owner)){
+        using(var single=new Mutex(true,test?Guid.NewGuid().ToString():"Local\\Relay.Hyperion.Dev1",out owner)){
             try {
                 if(!owner){if(!args.Contains("--from-browser"))MessageBox.Show("Relay is already running.");return 0;}
-                string path=test?Path.Combine(args[1],"ui"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayDownloads");
+                string path=test?Path.Combine(args[1],"ui"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayHyperionDev");
                 var app=new Application();
                 if(!SystemParameters.HighContrast)app.Resources[typeof(ScrollBar)]=scrollSkin;
                 var engine=new Engine(path);

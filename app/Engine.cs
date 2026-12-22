@@ -12,6 +12,12 @@ using System.Diagnostics;
 namespace Relay {
 public partial class Job {
     public string BrowserRequestId;
+    [System.ComponentModel.DefaultValue(false)] public bool Hyperion;
+    [System.ComponentModel.DefaultValue(0L)] public long HyperionSaved;
+    public string HyperionDigest;
+    [XmlIgnore] internal Action StopWorker;
+    internal readonly object DebitGate=new object();
+    internal int PendingDebit;
     public string Id = Guid.NewGuid().ToString("N");
     public string Url, Folder, Name, Validator, Source, Error;
     public volatile string State = "Queued";
@@ -39,14 +45,22 @@ public partial class Job {
     public long Existing(int i) { return File.Exists(Piece(i)) ? new FileInfo(Piece(i)).Length : 0; }
     public void Interrupt() {
         Stop = true;
-        lock(Requests) foreach (var r in Requests) r.Abort();
+        lock(Requests) {
+            foreach (var r in Requests) r.Abort();
+            if(StopWorker!=null)StopWorker();
+        }
     }
     public void Check() { if (Stop) throw new OperationCanceledException(); }
     public void ClearPieces() {
         if (!Directory.Exists(Temp)) return;
         if ((File.GetAttributes(Temp) & FileAttributes.ReparsePoint)!=0) throw new IOException("Unexpected temporary folder link.");
-        for (int i=0;i<MaxPieces;i++) File.Delete(Piece(i));
-        File.Delete(Path.Combine(Temp,"assembled.tmp"));
+        if(Hyperion){
+            foreach(var leaf in new[]{"hyperion.bin.partial.json","hyperion.bin.partial","hyperion.bin"})
+                File.Delete(Path.Combine(Temp,leaf));
+        }else{
+            for (int i=0;i<MaxPieces;i++) File.Delete(Piece(i));
+            File.Delete(Path.Combine(Temp,"assembled.tmp"));
+        }
         Directory.Delete(Temp);
     }
 }
@@ -70,6 +84,7 @@ public class Library {
     public int Retries=2;
     public string Proxy="";
     public List<QueueRule> Queues=new List<QueueRule>();
+    public List<DownloadRule> DownloadRules=new List<DownloadRule>();
     public List<CategoryRule> Categories=new List<CategoryRule>();
     public volatile int LimitKB;
     public string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
@@ -106,23 +121,48 @@ public partial class Engine {
         balance=Math.Min(Math.Max(16384,rate/10),balance+(now-last)*rate/1000);
         last=now;
     }
+    // Each job can have only one pending debit regardless of its worker count.
+    // A queue that is out of credit must not hold up unrelated queues.
+    readonly List<Job> turns=new List<Job>();
+    bool HasTurn(Job j,bool global,long now){
+        foreach(var other in turns){
+            if(other==j)break;
+            if(other.Stop)continue;
+            var q=other.ActiveQueue;
+            if(q==j.ActiveQueue)return false;
+            if(!global)continue;
+            int cap=q==null?0:q.LimitKB;
+            if(cap<=0)return false;
+            Credit(cap,now,ref q.LastBudgetTick,ref q.Budget);
+            if(q.Budget>=other.PendingDebit)return false;
+        }
+        return true;
+    }
     void Throttle(Job j,int size) {
         var queue=j.ActiveQueue;
-        while(true){
-            j.Check();
-            int global=LimitAt(DateTime.Now), local=queue==null?0:queue.LimitKB;
-            if(global<=0 && local<=0)return;
-            lock(limiter){
-                long now=elapsed.ElapsedMilliseconds;
-                if(global>0)Credit(global,now,ref lastTick,ref budget);
-                if(local>0)Credit(local,now,ref queue.LastBudgetTick,ref queue.Budget);
-                if((global<=0 || budget>=size) && (local<=0 || queue.Budget>=size)){
-                    if(global>0)budget-=size;
-                    if(local>0)queue.Budget-=size;
-                    return;
+        if(LimitAt(DateTime.Now)<=0 && (queue==null || queue.LimitKB<=0))return;
+        lock(j.DebitGate)lock(limiter){
+            j.PendingDebit=size;
+            turns.Add(j);
+            try{
+                while(true){
+                    j.Check();
+                    int global=LimitAt(DateTime.Now), local=queue==null?0:queue.LimitKB;
+                    if(global<=0 && local<=0)return;
+                    long now=elapsed.ElapsedMilliseconds;
+                    if(global>0)Credit(global,now,ref lastTick,ref budget);
+                    if(local>0)Credit(local,now,ref queue.LastBudgetTick,ref queue.Budget);
+                    if((global<=0 || budget>=size) && (local<=0 || queue.Budget>=size) && HasTurn(j,global>0,now)){
+                        if(global>0)budget-=size;
+                        if(local>0)queue.Budget-=size;
+                        return;
+                    }
+                    Monitor.Wait(limiter,8);
                 }
+            }finally{
+                turns.Remove(j);
+                if(turns.Count>0)Monitor.PulseAll(limiter);
             }
-            Thread.Sleep(8);
         }
     }
     static readonly XmlSerializer serializer = new XmlSerializer(typeof(Library));
@@ -145,6 +185,11 @@ public partial class Engine {
             if(j.PendingUrl!=null)j.PendingUrl=Parse(j.PendingUrl).AbsoluteUri;
             j.Priority=Math.Max(0,Math.Min(2,j.Priority));
             if(j.State!="Completed" && j.State!="Failed" && j.State!="Scheduled" && j.State!="Paused") j.State=Data.ResumeOnOpen?"Queued":"Paused";
+            if(j.Hyperion && j.State!="Completed"){
+                if(j.Parts!=0 || j.HyperionSaved<0 || j.HyperionSaved>Math.Max(0,j.Total))
+                    throw new InvalidDataException("Inconsistent Hyperion job.");
+                j.Done=j.Written[0]=j.HyperionSaved;
+            }
             if(j.State!="Completed" && j.Parts>0){
                 if(Directory.Exists(j.Temp))
                     j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
@@ -154,6 +199,12 @@ public partial class Engine {
             }
         }
     }
+#if TEST_UI
+    // The UI harness reopens the library while other transfers may still save.
+    internal Library ReloadForTest(){
+        lock(gate) return new Engine(Path.GetDirectoryName(file)).Data;
+    }
+#endif
     public void Save() {
         lock(gate) {
             using(var s=File.Create(file+".new")) serializer.Serialize(s,Data);
@@ -242,17 +293,33 @@ public partial class Engine {
     public Job Add(string url,string folder,string name=null,DateTime? startUtc=null,string group="Main",bool held=false) {
         return AddList(new[]{Parse(url)},folder,name,startUtc,group,held,false).First();
     }
-    public List<Job> AddList(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat=null){
+    public List<Job> AddList(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat=null,RoutePreview[] routes=null){
+        return AddBatch(urls,folder,name,startUtc,group,held,skip,repeat,routes,false);
+    }
+    public List<Job> AddHyperion(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat=null,RoutePreview[] routes=null){
+#if HYPERION
+        if(urls.Length!=1 || !(urls[0].Scheme=="https" || (urls[0].Scheme=="http" && urls[0].IsLoopback)))
+            throw new ArgumentException("Choose one direct HTTPS link for Hyperion.");
+        if(!File.Exists(WorkerPath))throw new IOException("Install the Hyperion setup to use Hyperion.");
+        return AddBatch(urls,folder,name,startUtc,group,held,skip,repeat,routes,true);
+#else
+        throw new InvalidOperationException("Hyperion requires the experimental setup.");
+#endif
+    }
+    List<Job> AddBatch(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat,RoutePreview[] routes,bool hyperion){
         if(urls.Length>500)throw new ArgumentException("Use at most 500 links at once.");
         lock(gate){
             var added=new List<Job>();
             var existing=new HashSet<string>(Data.Items.Select(j=>Parse(j.Url).AbsoluteUri));
             try {
-                foreach(var url in urls){
-                    string link=Parse(url.AbsoluteUri).AbsoluteUri;
+                for(int i=0;i<urls.Length;i++){
+                    string link=Parse(urls[i].AbsoluteUri).AbsoluteUri;
+                    var plan=routes==null?null:routes[i];
+                    if(plan!=null && plan.Duplicate)continue;
                     bool explicitRepeat=urls.Length==1 && repeat!=null && repeat.State=="Completed" && repeat.Url==link && Data.Items.Contains(repeat);
                     if(skip && !explicitRepeat && !existing.Add(link))continue;
-                    var next=Insert(link,folder,urls.Length==1?name:null,startUtc,group,held);
+                    var next=Insert(link,folder,urls.Length==1?name:null,startUtc,group,held,plan);
+                    next.Hyperion=hyperion;
                     if(explicitRepeat)next.Expected=repeat.Expected;
                     added.Add(next);
                 }
@@ -264,14 +331,15 @@ public partial class Engine {
             }
         }
     }
-    Job Insert(string url,string folder,string name,DateTime? startUtc,string group,bool held) {
+    Job Insert(string url,string folder,string name,DateTime? startUtc,string group,bool held,RoutePreview plan=null) {
         var u=Parse(url);
         if(!Path.IsPathRooted(folder)) throw new ArgumentException("Choose a full folder path.");
         string requested=String.IsNullOrWhiteSpace(name)?Suggest(u):Clean(name);
         string path=Path.GetFullPath(Destination(requested,folder));
-        Directory.CreateDirectory(path);
         lock(gate) {
             Job j=new Job {AddedUtc=DateTime.UtcNow,Url=u.AbsoluteUri,Folder=path,Group=Rule(group).Name};
+            ApplyRoute(j,requested,path,plan);
+            Directory.CreateDirectory(j.Folder);
             if(held)j.State="Paused";
             if(startUtc.HasValue){j.State="Scheduled"; j.StartUtc=startUtc.Value;}
             j.Name=Unique(j,requested);
@@ -520,6 +588,16 @@ public partial class Engine {
         Directory.CreateDirectory(j.Folder);
         if(Directory.Exists(j.Temp) && (File.GetAttributes(j.Temp)&FileAttributes.ReparsePoint)!=0)
             throw new IOException("Unexpected temporary folder link.");
+        if(j.Hyperion){
+#if HYPERION
+            string ready=DownloadHyperion(j);
+            Space(j,0);
+            Finish(j,ready);
+            return;
+#else
+            throw new InvalidDataException("Use the Hyperion setup to resume this transfer.");
+#endif
+        }
         if(j.Parts>0 && Directory.Exists(j.Temp)){
             long saved=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
             if(saved<j.Done)throw new InvalidDataException("Saved parts unavailable. Reconnect the destination drive.");
@@ -645,7 +723,8 @@ public partial class Engine {
             j.Reused=0;
             j.State=j.Stop?(j.WindowPaused || closing && Data.ResumeOnOpen?"Queued":"Paused"):"Failed";
             try {
-                if(Directory.Exists(j.Temp)){
+                if(j.Hyperion) j.Done=j.Written[0]=j.HyperionSaved;
+                else if(Directory.Exists(j.Temp)){
                     j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
                     if((File.GetAttributes(j.Temp)&FileAttributes.ReparsePoint)==0)
                         File.Delete(Path.Combine(j.Temp,"assembled.tmp"));

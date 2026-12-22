@@ -89,6 +89,8 @@ public partial class Engine {
             if(limit<0 || limit>1000000)throw new ArgumentException("Invalid speed limit.");
             if(digest!="" && !Regex.IsMatch(digest,"^[0-9a-fA-F]{64}$"))throw new ArgumentException("Enter a 64-character SHA-256 value.");
             if(priority<0||priority>2||!Data.Queues.Any(q=>q.Name==group))throw new ArgumentException("Choose a valid queue and priority.");
+            if(j.Hyperion && (url!=j.Url || (Directory.Exists(j.Temp) && !String.Equals(digest,j.Expected,StringComparison.OrdinalIgnoreCase))))
+                throw new ArgumentException("Keep this Hyperion transfer intact. Use a separate copy for a different link or checksum.");
             string filename=Unique(j,Clean(name));
             if(j.Done>0){
                 if(url!=j.Url && !String.Equals(j.Expected,digest,StringComparison.OrdinalIgnoreCase))
@@ -102,6 +104,7 @@ public partial class Engine {
                 j.Validator=null;j.Source=null;j.Total=-1;j.Parts=0;j.Done=0;j.Speed=0;j.Peak=0;Array.Clear(j.Samples,0,j.Samples.Length);
                 j.Error=null;if(j.State=="Failed")j.State="Paused";
             }
+            if(j.Name!=filename || j.Group!=group || j.LimitKB!=limit)j.AppliedRule=null;
             j.Name=filename;j.Group=group;j.Priority=priority;j.LimitKB=limit;j.Note=note;j.Expected=digest;Save();
         }
     }

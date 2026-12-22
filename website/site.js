@@ -32,24 +32,41 @@ function show(dialog) {
     dialog.scrollTop = 0;
   }
 }
-function chooseChannel(channel) {
+function chooseArch(arch) {
+  all('[data-arch-build]').forEach(group => group.hidden = group.dataset.archBuild !== arch);
+  all('[data-arch]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.arch === arch)));
+  $('.status').textContent = '';
+}
+onClick('[data-arch]', el => chooseArch(el.dataset.arch));
+function chooseChannel(channel, arch = 'x64') {
+  chooseArch(arch);
   all('[data-build]').forEach(group => group.hidden = group.dataset.build !== channel);
   all('[data-channel]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.channel === channel)));
   $('.status').textContent = '';
 }
 onClick('[data-channel]', el => chooseChannel(el.dataset.channel));
 onClick('[data-open]', el => {
-  if (el.dataset.open === 'downloads') chooseChannel(el.dataset.version || 'stable');
+  if (el.dataset.open === 'downloads') chooseChannel(el.dataset.version || 'stable', el.dataset.platform);
+  if (el.dataset.platform) $('[data-arch][aria-pressed="true"]').focus();
   show(document.getElementById(el.dataset.open));
 });
-function openBeta() {
-  if (location.hash === '#beta') {
-    chooseChannel('beta');
+function openDownloadLink() {
+  if (location.hash === '#experimental') {
+    chooseChannel('experimental');
     show($('#downloads'));
   }
+  if (['#stable', '#stable-x86', '#stable-x64'].includes(location.hash)) {
+    chooseChannel('stable', location.hash === '#stable-x86' ? 'x86' : 'x64');
+    show($('#downloads'));
+  }
+  if (['#beta', '#beta-x86', '#beta-x64'].includes(location.hash)) {
+    const beta = $('[data-version-id="8.2.0-beta.1"]');
+    $('[data-track="All"]').click();
+    beta.open = true;
+    beta.scrollIntoView({block:'center'});
+  }
 }
-window.addEventListener('hashchange',openBeta);
-openBeta();
+window.addEventListener('hashchange',openDownloadLink);
 onClick('[data-close]', el => el.closest('dialog').close());
 all('dialog').forEach(el => el.addEventListener('click', e => {
   if(e.target !== el) return;
@@ -374,13 +391,14 @@ function drawChart() {
   });
   context.lineJoin='round';
   context.lineWidth=2;
-  context.strokeStyle='#6bdbff';
+  const palette=getComputedStyle(canvas);
+  context.strokeStyle=palette.getPropertyValue('--plot-line').trim();
   context.stroke();
   context.lineTo(width,bottom);
   context.lineTo(0,bottom);
   context.closePath();
   const gradient=context.createLinearGradient(0,0,0,height);
-  gradient.addColorStop(0,'rgba(52,137,255,.36)');
+  gradient.addColorStop(0,palette.getPropertyValue('--plot-fill').trim());
   gradient.addColorStop(1,'rgba(52,137,255,.015)');
   context.fillStyle=gradient;
   context.fill();
@@ -437,6 +455,7 @@ onClick('[data-count]',button => {
   buildRangeMap();
   renderTransfer();
 });
+$('.theme').addEventListener('click',drawChart);
 addEventListener('resize',drawChart,{passive:true});
 buildRangeMap();
 if(reducedMotion.matches)downloaded=48;
@@ -462,3 +481,19 @@ $('.theme').addEventListener('click',refreshGlobe);
 addEventListener('resize',refreshGlobe,{passive:true});
 setupPreview();
 setupSorting();
+
+// Leave every release accessible when JavaScript is unavailable.
+const releaseFilters = all('.history-filter button');
+$('.history-filter').hidden = false;
+onClick('.history-filter button', button => {
+  const track = button.dataset.track;
+  releaseFilters.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+  all('[data-track-name]').forEach(row => {
+    row.hidden = track !== 'All' && row.dataset.trackName !== track;
+  });
+  const visible = all('[data-track-name]:not([hidden])');
+  if (visible.length === 1) visible[0].open = true;
+});
+onClick('.history-jump', el => el.closest('dialog').close());
+
+openDownloadLink();

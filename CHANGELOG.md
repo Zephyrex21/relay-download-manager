@@ -1,0 +1,53 @@
+# Changes
+
+## [8.2.0 · Stable](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.2.0)
+
+- Bring verified link recovery and browser handoff receipts to the stable channel.
+- Offer x86 and x64 installers and standalone builds. Both installers recognize the published 8.2 beta packages.
+- Keep Hyperion separate. The stable source is tagged `v8.2.0`.
+
+## 9.0.0-dev.6 · Hyperion experimental
+
+- Share capped bandwidth by download instead of allowing multiple workers to claim separate turns.
+- Reduce request counts on new large Hyperion jobs. Reuse the original block size when opening older checkpoints.
+- Avoid copying the checkpoint dictionary while checking saved blocks. Support local Dev 5 upgrades.
+
+## 9.0.0-dev.5 · Checkpoint efficiency
+
+- Return excess connections after checking a saved file and as the remaining block count drops below the active connection budget.
+- Calculate each new block checksum during writes, including retried bytes. Keep the final file hash and recheck saved blocks on resume.
+- Support upgrades from the locally distributed x64 and x86 Dev 4 setups.
+
+## 9.0.0-dev.4 · Interrupted connections
+
+- Retry an interrupted Hyperion range from the first unwritten byte while Relay stays open. Recheck the file identity and range bounds on every retry.
+- Count server retries and broken range reads against the same per-range retry limit. Single-stream behavior is unchanged.
+- Recognize the locally distributed Dev 3 setups during upgrades.
+
+## 9.0.0-dev.3 · Queue efficiency
+
+- Release excess Hyperion connection slots as soon as the server response establishes the usable worker count. Keep the global limit intact on failure and cancellation.
+- Accept upgrades from both published and locally distributed Dev 2 setups on x64 and x86.
+
+## 9.0.0-dev.2 · Hyperion experimental
+
+- [Try Hyperion](docs/9.0.0-dev.2.md) for a single direct HTTPS download. The choice follows the job through pauses and restarts. Other jobs keep their current engine.
+- Save verified blocks on supported servers, check them again on resume and recover a verified file if the desktop closes during handoff.
+- Share queue scheduling, bandwidth limits and final filename selection with the existing engine. Surface checkpoint progress in transfer details.
+- Support upgrading the published x64 and x86 Dev 1 setups. Keep the local sample available in Settings.
+
+## 9.0.0-dev.1 · Hyperion experimental
+
+- Added a [side-by-side preview](docs/9.0.0-dev.1.md) for x64 and x86. The experimental setup includes a local four-connection transfer in Settings → About. Ordinary URL downloads retain the established engine.
+
+- Established a separate development line from 8.3.0-dev.1. Documented feature parity, dependencies, compatibility and security review requirements. No production runtime or release channel change.
+
+- Added repeatable loopback measurements and a read-only WPF import experiment with tested rollback for synthetic 8.0, 8.2 and 8.3 libraries.
+
+- Added a loopback-only HTTP prototype with checked parallel writes, opt-in checkpoint recovery, layered rate limits and bounded retries. The first randomized x64 comparison found higher CPU use. The new transport remains disabled for internet transfers.
+
+## Existing 8.x lines
+
+- [8.3 development rules](docs/8.3-download-rules.md)
+- [8.2 Beta 1 browser handoff and x86 packages](docs/8.2.0-beta.1.md)
+- [8.1 Beta 1 recovery](docs/8.1.0-beta.1.md)

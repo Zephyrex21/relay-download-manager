@@ -1,13 +1,13 @@
 /* Interactive transfer monitor */
-.transfer-console{position:relative;color:#f2f7ff;background:radial-gradient(ellipse at 90% 0%,#12345a 0%,transparent 60%),linear-gradient(140deg,#101b31,#0a162a);border:1px solid #29466b;padding:22px;border-radius:26px;box-shadow:0 28px 65px #13375e28;overflow:hidden}
+.transfer-console{--plot-line:#6bdbff;--plot-fill:#3489ff5c;--signal-glow:#68eeb5;position:relative;color:#f2f7ff;background:radial-gradient(ellipse at 90% 0%,#12345a 0%,transparent 60%),linear-gradient(140deg,#101b31,#0a162a);border:1px solid #29466b;padding:22px;border-radius:26px;box-shadow:0 28px 65px #13375e28;overflow:hidden}
 .console-top,.console-file,.console-signal,.console-top>span:first-child,.range-label,.sim-controls{display:flex;align-items:center}
 .console-top{justify-content:space-between;padding-bottom:18px;border-bottom:1px solid #a6c8f323}
 .console-top>span:first-child{gap:8px;font-size:.93rem;font-weight:630}
 .console-signal{gap:6px;font-size:.76rem;color:#b5c8e5}
 .console-signal i{height:7px;width:7px;border-radius:50%;background:#7f96b2}
-.transfer-console.running .console-signal i{background:#5ef1b7;box-shadow:0 0 13px #68eeb5;animation:status-glow 2s infinite}
+.transfer-console.running .console-signal i{background:#5ef1b7;box-shadow:0 0 13px var(--signal-glow);animation:status-glow 2s infinite}
 .transfer-console.finished .console-signal i{background:#5ef1b7}
-@keyframes status-glow{50%{box-shadow:0 0 2px #68eeb5}}
+@keyframes status-glow{50%{box-shadow:0 0 2px var(--signal-glow)}}
 .console-file{gap:11px;margin:22px 0 13px}
 .console-file-icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#1e507f;color:#a9d6ff}
 .console-file-icon .ic{width:24px;height:24px}
@@ -33,7 +33,25 @@
 .connections{display:flex;gap:4px;background:#081425;border:1px solid #354e70;border-radius:9px;padding:3px}
 .connections button{width:34px;height:31px;color:#a8bfdb;font-size:.8rem;font-weight:600;border-radius:5px}
 .connections button[aria-pressed=true]{background:#286ce0;color:#fff;box-shadow:0 2px 8px #124287}
-.connections button:hover{color:white;background:#34577e}
+.connections button:hover:not([aria-pressed=true]){color:white;background:#34577e}
+
+[data-theme=light] .transfer-console{
+  --plot-line:#1761dc;--plot-fill:#408cff4d;--signal-glow:#0bb57966;
+  color:var(--ink);border-color:#cbdcf5;
+  background:radial-gradient(ellipse at 95% 0%,#e5f1ff,transparent 60%),var(--panel);
+  box-shadow:0 24px 60px #345ba218,0 3px 8px #345ba208;
+}
+[data-theme=light] .console-top{border-color:var(--border)}
+[data-theme=light] .transfer-console :is(.console-signal,small,sub,.range-label,legend,.sim-chart span){color:var(--sub)}
+[data-theme=light] .transfer-console:is(.running,.finished) .console-signal i{background:#009964}
+[data-theme=light] .console-file-icon{color:var(--blue);background:#e2edff}
+[data-theme=light] :is(.sim-track,.sim-ranges>div){background:#dce7f7}
+[data-theme=light] :is(.sim-track div,.sim-ranges i){background:linear-gradient(90deg,#215fed,#12aeda)}
+[data-theme=light] .sim-chart{background:repeating-linear-gradient(transparent 0 calc(25% - 1px),#dce6f7 calc(25% - 1px) 25%),#f3f8ff}
+[data-theme=light] .connections{background:#edf3ff;border-color:#d5e2f8}
+[data-theme=light] .connections button:not([aria-pressed=true]){color:var(--sub)}
+[data-theme=light] .connections button:hover:not([aria-pressed=true]){color:var(--blue);background:#dbe9ff}
+[data-theme=light] .connections button[aria-pressed=true]{background:#1c5fe4;box-shadow:0 2px 6px #2059c93d}
 
 .step p:not([hidden]),.faq details[open] p{animation:detail-enter .32s ease both}
 @keyframes detail-enter{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}

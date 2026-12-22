@@ -11,6 +11,29 @@ using Forms=System.Windows.Forms;
 
 namespace Relay {
 public partial class Desktop {
+#if HYPERION
+    internal static void RunHyperion(IProgress<int> progress){
+        string sample=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Relay.Hyperion.exe");
+        using(var file=File.OpenRead(sample))
+        using(var sha=System.Security.Cryptography.SHA256.Create()){
+            if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=SampleBuild.Hash)throw new IOException();
+            var info=new System.Diagnostics.ProcessStartInfo(sample,"--sample"){
+                UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true
+            };
+            using(var proc=System.Diagnostics.Process.Start(info)){
+                string line;
+                bool passed=false;
+                while((line=proc.StandardOutput.ReadLine())!=null){
+                    int percent;
+                    if(int.TryParse(line,out percent))progress.Report(percent);
+                    if(line=="verified")passed=true;
+                }
+                proc.WaitForExit();
+                if(!passed||proc.ExitCode!=0)throw new IOException();
+            }
+        }
+    }
+#endif
     static Border GroupCard(params UIElement[] children){
         var stack=Stack();
         foreach(var child in children){
@@ -99,8 +122,8 @@ public partial class Desktop {
         var added=Switch(!d.HideAdded);var speed=Switch(!d.HideSpeed);var eta=Switch(!d.HideEta);var size=Switch(!d.HideSize);
         string[] titles={"General","Appearance","Downloads","Speed & queues","Files & storage","Connection","Browser integration","About Relay","Proxy","Categories","Repository files","Scheduler","Notifications & sounds","Security & antivirus","Keyboard shortcuts","Statistics","Layout & columns","File types & capture","Advanced"};
         string[] symbols={"settings","sun","download","speed-limiter","folder","globe","browser","info","proxy","tag","file-code","clock","bell","shield","terminal","stats","columns","filter","options"};
-        string[] terms={"startup close tray setup guide","theme color dark light accents","connection parallel adaptive concurrency site","scheduled window bandwidth kb rate overnight","space destination reserve","timeout retries http","extension browser","version author profile Zephyrex21","proxy","file types rules","ai models public repositories","calendar weekly","alerts sounds","antivirus scan checksum","hotkeys shortcut search","total volume history top sites by category last 30 days today","cards extension hostname date","browser capture extension filter","export import backup diagnostics"};
-        string[] subtitle={"How Relay starts and behaves in the background.","Preview your theme and accent. Save changes to apply them across Relay.","Choose how Relay queues links and downloads files.","Control bandwidth throughout the day.","Choose where files are saved and how much space to keep free.","Set retry and response time limits for web downloads.","Send direct links to Relay from a compatible browser.","Version and creator profile.","Choose the connection used for web downloads.","Organize files by their extensions.","Create a download link for a public repository that supports resolve/main paths.","Organize transfers into queues with weekly schedules.","Choose which events should get your attention.","Check files before they reach the destination folder.","Use these shortcuts from the download window.","Your Relay library, including archived entries.","Customize the list and dashboard.","Choose how Relay handles links from your browser.","Back up links and create local troubleshooting reports."};
+        string[] terms={"startup close tray setup guide","theme color dark light accents","connection parallel adaptive concurrency site","scheduled window bandwidth kb rate overnight","space destination reserve","timeout retries http","extension browser","version author profile Zephyrex21","proxy","file types download rules domain size folder","ai models public repositories","calendar weekly","alerts sounds","antivirus scan checksum","hotkeys shortcut search","total volume history top sites by category last 30 days today","cards extension hostname date","browser capture extension filter","export import backup diagnostics"};
+        string[] subtitle={"How Relay starts and behaves in the background.","Preview your theme and accent. Save changes to apply them across Relay.","Choose how Relay queues links and downloads files.","Control bandwidth throughout the day.","Choose where files are saved and how much space to keep free.","Set retry and response time limits for web downloads.","Send direct links to Relay from a compatible browser.","Version and creator profile.","Choose the connection used for web downloads.","Organize files by type, domain or size.","Create a download link for a public repository that supports resolve/main paths.","Organize transfers into queues with weekly schedules.","Choose which events should get your attention.","Check files before they reach the destination folder.","Use these shortcuts from the download window.","Your Relay library, including archived entries.","Customize the list and dashboard.","Choose how Relay handles links from your browser.","Back up links and create local troubleshooting reports."};
         int[] order={0,1,16,2,4,5,8,3,17,9,6,10,11,12,13,18,14,15,7};
         for(int i=0;i<titles.Length;i++){pages.Add(Stack());entries.Add(null);}
         Action<int,string> sectionTitle=(id,txt)=>pages[id].Children.Add(SectionLabel(txt));
@@ -195,6 +218,7 @@ public partial class Desktop {
             SettingRow("Ignored sites","Add domains under Capture rules in the extension, then save.",Icon("globe",muted))));
         sectionTitle(9,"Folder rules");
         var categories=Stack();pages[9].Children.Add(GroupCard(SettingRow("Route by file type","Use category folders in the default destination.",auto)));
+        pages[9].Children.Add(GroupCard(SettingRow("Download rules","Match domain, extension and size before starting a batch.",Btn("Manage rules","tag",ManageRules))));
         pages[9].Children.Add(categories);
         Action renderCategories=null;
         renderCategories=()=>{
@@ -320,8 +344,29 @@ public partial class Desktop {
         pages[7].Children.Add(GroupCard(
             SettingRow("Created by Zephyrex21",profileUrl,profile,182),
             SettingRow("Release","Local build   ·   Unsigned",T(Release.Label,14,muted,true),140)));
+#if HYPERION
+        var runSample=Btn("Run sample","play",null,true);
+        runSample.Name="RunHyperionSample";
+        var sampleText=T("8 MiB   ·   Four connections   ·   Local only",13,muted);
+        sampleText.TextWrapping=TextWrapping.Wrap;
+        var sampleBox=Stack();
+        sampleBox.Children.Add(SettingRow("Hyperion engine preview","Test a local file here, or select Hyperion in New download for a direct HTTPS link.",runSample,146));
+        sampleText.Margin=M(16,0,16,12);sampleBox.Children.Add(sampleText);
+        pages[7].Children.Add(GroupCard(sampleBox));
+        runSample.Click+=async (sender,ev)=>{
+            runSample.IsEnabled=false;
+            sampleText.Text="Preparing sample…";
+            try{
+                var progress=new Progress<int>(n=>sampleText.Text="Local transfer   ·   "+n+"%   ·   8 MiB");
+                await System.Threading.Tasks.Task.Run(()=>RunHyperion(progress));
+                sampleText.Text="Verified   ·   8 MiB transferred   ·   Sample removed";
+            }catch(Exception){
+                sampleText.Text="Sample unavailable. Use the experimental setup and check free disk space.";
+            }finally{runSample.IsEnabled=true;}
+        };
+#endif
         sectionTitle(7,"What’s new");
-        Info(pages[7],"Press F1 for the illustrated offline guide. Try weekly queue presets, preview numbered links and search archived files by name, site or note.");
+        Info(pages[7],"Try Download rules in Categories. Match a site's files by extension and size, preview the folder, queue and limit, then add the batch. Press F1 for the offline guide.");
         var route=new[]{1,16,2,4};
         int step=-1;
         Button next=null;

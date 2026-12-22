@@ -1,0 +1,65 @@
+"""Compare two Windows Hyperion workers using identical local files and immediate acknowledgments."""
+import argparse
+import base64
+import ctypes as c
+import hashlib
+import json
+import statistics
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from fixture import serve
+
+
+class Memory(c.Structure):
+    _fields_ = [("size", c.c_uint32), ("faults", c.c_uint32),
+                ("peak", c.c_size_t), ("rest", c.c_size_t * 7)]
+
+
+def measure(worker, base, digest):
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        fields = [base + "/range", str(root), digest, "4", "0", "Relay/Lab", "", "15", "30"]
+        start = time.perf_counter()
+        with subprocess.Popen([worker, "--direct"], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as child:
+            child.stdin.write(base64.b64encode(json.dumps(fields).encode()) + b"\n")
+            child.stdin.flush()
+            handle = c.c_void_p(int(child._handle))
+            mem = Memory()
+            mem.size = c.sizeof(mem)
+            for msg in child.stdout:
+                if msg.startswith(b"done "):
+                    if not c.windll.psapi.GetProcessMemoryInfo(handle, c.byref(mem), mem.size):
+                        raise c.WinError()
+                child.stdin.write(b"ok\n")
+                child.stdin.flush()
+            if child.wait(timeout=30):
+                raise RuntimeError("worker failed")
+            elapsed = time.perf_counter() - start
+            times = [c.c_uint64() for _ in range(4)]
+            if not c.windll.kernel32.GetProcessTimes(handle, *map(c.byref, times)):
+                raise c.WinError()
+            assert mem.peak > 0
+        with (root/"hyperion.bin").open("rb") as result:
+            if hashlib.file_digest(result, "sha256").hexdigest() != digest:
+                raise ValueError("download digest mismatch")
+        return elapsed, (times[2].value + times[3].value)/1e7, mem.peak/1048576
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("workers", type=Path, nargs=2)
+    parser.add_argument("--mib", type=int, default=64)
+    args = parser.parse_args()
+    with serve(args.mib) as (base, digest, _):
+        samples = [[], []]
+        for i in range(6):
+            for j in (i % 2, 1 - i % 2):
+                row = measure(args.workers[j].resolve(), base, digest)
+                if i:
+                    samples[j].append(row)
+                    print(j, *row, flush=True)
+        for worker, data in zip(args.workers, samples):
+            print(worker, "median elapsed s, CPU s, peak MiB", *map(statistics.median, zip(*data)))

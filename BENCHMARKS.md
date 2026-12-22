@@ -1,0 +1,97 @@
+# Verified download measurements
+
+## 8.3.0-dev.1 baseline
+
+Relay commit `3b6e3ba818d4e24e68acea0e8300fb718e6b9bb1`, legacy x64 engine, local build SHA-256 `0c2511405cd74937e6ced9dfa8b3f683d27c8600e70ad154b841a82f1333bd2b`. Windows 11 Home Single Language 10.0.26300 x64, AMD Ryzen 5 4600H, 12 logical processors, 7,730,500 KiB OS-visible memory, system NVMe SSD, .NET Framework release 534296, Python 3.12.10. No cache flush, machine isolation or WAN shaping. System background activity was uncontrolled.
+
+[Raw run A](lab/results/legacy-3b6e3ba.csv) and [raw run B](lab/results/legacy-3b6e3ba-repeat.csv). Each series has a warm-up per case and five measurements per case in seeded order. Both use the same order and 32 MiB fixture. A logged expected socket resets on idle connections after measurement. B suppresses that idle connection noise. All 36 downloads, including warm-ups, reached completion and independently matched SHA-256 `8f3b350326229f23f7298b3cce0f3a27a5d3544aa9f6d2d3fad64deceb0afe8a`.
+
+| Series | HTTP/1.1 loopback | Median wall ms | Min–max ms | Median CPU ms | Median sampled peak working set, bytes |
+|---|---|---:|---:|---:|---:|
+| A | Ignored range, fallback | 502 | 488–551 | 734 | 36,057,088 |
+| A | One ranged worker | 489 | 456–505 | 562 | 35,880,960 |
+| A | Four ranged workers | 652 | 533–1,057 | 828 | 37,322,752 |
+| B | Ignored range, fallback | 489 | 443–624 | 812 | 35,999,744 |
+| B | One ranged worker | 552 | 479–629 | 531 | 35,979,264 |
+| B | Four ranged workers | 509 | 454–719 | 906 | 36,536,320 |
+
+The relative elapsed-time ordering reversed. Four workers consumed more median CPU time in both runs. This is insufficient evidence to choose a policy. The 8.x multipart path assembles a second file. The ignored-range probe may fetch extra bytes. The fixture is in memory. No competitor, modern engine or desktop-idle result is implied.
+
+## Reproduction from the engineering branch
+
+Use a clean directory for the pinned snapshot, with Git, Windows PowerShell or PowerShell 7, the Framework compiler, Python 3.12 and Node. Run from the repository root.
+
+```powershell
+$base = '3b6e3ba818d4e24e68acea0e8300fb718e6b9bb1'
+$root = 'app/bin/hyperion-p0'
+New-Item -ItemType Directory -Force -Path $root | Out-Null
+git archive --format=zip --output="$root/baseline.zip" $base
+python -m zipfile -e "$root/baseline.zip" "$root/clean"
+& "$root/clean/app/build.ps1"
+python lab/baseline.py --app "$root/clean/app/Relay.exe" --out "$root/local.csv"
+```
+
+A fresh driver process per trial sets one active download, adaptive scheduling off, zero retries and no speed limit. Timing begins immediately before Pump and ends at a terminal non-busy job, including probing, transfer, assembly, supplied digest verification, final move and state save. It excludes process startup, enqueue, and the independent Python recheck. Sampling roughly every 5 ms includes the engine driver and excludes the Python server, desktop and child processes. Working set is sampled, not an exact peak. CPU is process time across threads. Record errors and partial series, never discard failures. The smoke test in CI has one repetition and cannot establish a performance ranking.
+
+## P2 exploratory comparison
+
+[Interleaved raw measurements](lab/results/paired-p2.csv) use the same host, legacy executable and 32 MiB input. The experimental engine is commit `2a10ea6` with a timing wrapper on .NET 10.0.16 x64. Pass `--driver app/bin/lab/Relay.Lab.dll --host <absolute-x64-dotnet.exe>` to the benchmark command above after publishing the lab driver. One warm-up per engine/case preceded five randomized repetitions per engine/case. All 36 independent hashes passed. The test uses the non-resumable writer without limits. Each process starts fresh. JIT and initialization costs can affect measured CPU time.
+
+| Case | Legacy median ms (range) | Prototype median ms (range) | Legacy / prototype median CPU ms | Legacy / prototype median sampled working set, bytes |
+|---|---:|---:|---:|---:|
+| Full-stream fallback | 451 (405–489) | 461 (422–497) | 718 / 546 | 35,651,584 / 35,581,952 |
+| One connection | 469 (384–525) | 481 (457–507) | 437 / 890 | 35,631,104 / 35,938,304 |
+| Four connections | 468 (443–509) | 441 (403–506) | 515 / 828 | 36,237,312 / 36,536,320 |
+
+The prototype is slower in both one-connection cases. Four workers finish 27 ms sooner at the median but cost 313 ms more CPU. All elapsed-time ranges overlap. The prototype single-stream path skips probing. Its two single-connection cases therefore both make an ordinary GET. Only the legacy path includes queue persistence and Windows zone marking. The prototype adds an explicit data flush. The driver excludes app startup and includes transfer, whole-file verification and publication. This is not feature-equivalent, statistically conclusive or a reason to switch engines.
+
+## P2 splitting experiment
+
+[Raw results](lab/results/split-p2.csv) compare the two non-resumable prototype paths on the same x64 machine. Add `--split --mib 16` to the paired command, choosing a separate CSV. Case order was shuffled with seed 903 after one warm-up per case. The 24 independent hash checks all passed, including warm-ups. All tests used four workers. The parts column records configured workers for these prototype cases. Requests include the probe.
+
+| HTTP/1.1 fixture | Fixed median ms (range) | Split median ms (range) | Median CPU ms, fixed / split | Requests, fixed / split |
+|---|---:|---:|---:|---:|
+| Ordinary | 337 (329–368) | 329 (313–400) | 718 / 546 | 5 / 13 |
+| Slow first range | 1,921 (1,875–1,950) | 693 (673–694) | 2,281 / 906 | 5 / 14 |
+
+The server sleeps 25 ms per 64 KiB only for a data request starting at offset zero. The policy shrinks that request from 4 MiB to 1 MiB and redistributes its unclaimed tail. This intentionally favors shorter initial leases. It does not separate their effect from stealing. Normal timing ranges overlap. The extra requests could regress on high latency or quota-limited hosts. Keep the policy opt-in and test latency and server limits before selecting a default.
+
+## Further evidence required
+
+Use identical conditions and randomized tool order, warm up and run at least five trials per scenario. Record exact hardware, builds, protocol, limits, cache and network. Report medians, variation, CPU, peak and steady RAM, handles, I/O, latency and failed checks. Separate local ceilings from real networks. Cover 1 GiB and 10+ GiB on SSD and HDD, low-memory devices, idle process trees, throttling, fairness, 10,000 jobs and fault recovery. Compare only available licensed versions of Prism, aria2, curl and IDM under equivalent conditions. No competitive benchmark has been run.
+
+## Dev 5 worker cost check
+
+Run with Python on Windows using two already built x64 worker executables. Reverse the arguments for the second series.
+
+```powershell
+python lab/worker_cost.py app/bin/dev4-test/x64/Relay.Hyperion.exe app/bin/sample/x64/Relay.Hyperion.exe
+```
+
+One x64 Windows PC, 64 MiB deterministic loopback file, four connections, immediate pipe acknowledgments, one warm-up and five measured runs per worker per series, alternating order. Every file matched the fixture hash. Medians include worker startup. Peak working set is sampled at the completion message. The parent harness and desktop UI are excluded.
+
+| Series | Worker | Elapsed seconds (min–max) | CPU seconds | Peak MiB |
+| --- | --- | --- | --- | --- |
+| A | Dev 4 | 1.500 (1.381–1.707) | 2.313 | 81.25 |
+| A | Dev 5 | 1.457 (1.361–1.682) | 2.141 | 81.01 |
+| B | Dev 4 | 1.774 (1.680–1.831) | 2.250 | 81.16 |
+| B | Dev 5 | 1.758 (1.621–1.902) | 2.109 | 81.19 |
+
+Median worker CPU time was about 6–7% lower here. Elapsed times overlap and peak memory moved in both directions. This small local check cannot establish general throughput or RAM savings.
+
+## Dev 6 range counts
+
+The 129 MiB loopback fixture uses a single connection and pauses after the first saved block. Dev 5 started with 1 MiB blocks and Dev 6 with 2 MiB blocks. On resume Dev 6 kept the original block size. Including the first block, the totals were 129 and 65 data ranges respectively, excluding probes. Both x64 and x86 produced matching SHA-256 digests. This measures request count, not elapsed time. Larger blocks can cost more work after an interruption.
+
+Reproduce with `python lab/large_resume.py <Dev5-worker> <Dev6-worker>`.
+
+## Large file pilot
+
+Run `python lab/large_jobs.py <x64-worker> <x86-worker>` with the local Dev 6 sample builds. Each target ran two independent four-connection workers against separate loopback ports on one 64-bit Windows machine. One server streamed 1 GiB, the other 16 MiB with 10 ms of added latency per request. All four outputs matched the fixture SHA-256 digests. The exact-range run verified 256 and 16 data ranges respectively.
+
+| 1 GiB worker | Elapsed seconds | Worker CPU seconds | Peak working set MiB |
+| --- | ---: | ---: | ---: |
+| x64 | 18.241 | 21.094 | 93.21 |
+| x86 | 20.010 | 20.922 | 83.69 |
+
+These are single observations with a local data generator competing for CPU. They exclude desktop scheduling and cannot establish throughput on real networks or a comparison with 8.x. The 10 GiB option remains untested. See the [recovery pilot](docs/hyperion/PHASES.md) for separate interruption checks.
