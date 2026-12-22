@@ -59,3 +59,22 @@ The server sleeps 25 ms per 64 KiB only for a data request starting at offset ze
 ## Further evidence required
 
 Use identical conditions and randomized tool order, warm up and run at least five trials per scenario. Record exact hardware, builds, protocol, limits, cache and network. Report medians, variation, CPU, peak and steady RAM, handles, I/O, latency and failed checks. Separate local ceilings from real networks. Cover 1 GiB and 10+ GiB on SSD and HDD, low-memory devices, idle process trees, throttling, fairness, 10,000 jobs and fault recovery. Compare only available licensed versions of Prism, aria2, curl and IDM under equivalent conditions. No competitive benchmark has been run.
+
+## Dev 5 worker cost check
+
+Run with Python on Windows using two already built x64 worker executables. Reverse the arguments for the second series.
+
+```powershell
+python lab/worker_cost.py app/bin/dev4-test/x64/Relay.Hyperion.exe app/bin/sample/x64/Relay.Hyperion.exe
+```
+
+One x64 Windows PC, 64 MiB deterministic loopback file, four connections, immediate pipe acknowledgments, one warm-up and five measured runs per worker per series, alternating order. Every file matched the fixture hash. Medians include worker startup. Peak working set is sampled at the completion message. The parent harness and desktop UI are excluded.
+
+| Series | Worker | Elapsed seconds (min–max) | CPU seconds | Peak MiB |
+| --- | --- | --- | --- | --- |
+| A | Dev 4 | 1.500 (1.381–1.707) | 2.313 | 81.25 |
+| A | Dev 5 | 1.457 (1.361–1.682) | 2.141 | 81.01 |
+| B | Dev 4 | 1.774 (1.680–1.831) | 2.250 | 81.16 |
+| B | Dev 5 | 1.758 (1.621–1.902) | 2.109 | 81.19 |
+
+Median worker CPU time was about 6–7% lower here. Elapsed times overlap and peak memory moved in both directions. This small local check cannot establish general throughput or RAM savings.

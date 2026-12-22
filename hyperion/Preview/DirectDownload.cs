@@ -60,7 +60,7 @@ internal sealed class DirectDownload : IProgress<ProgressSnapshot>
                 int.Parse(connections),Resume:true,Retries:int.Parse(retries));
             var policy=new DesktopTransfer(
                 (size,workers,date)=>session.Send($"plan {size} {workers} {date}"),
-                n=>session.Send($"bytes {n}"),n=>session.Send($"reuse {n}"),
+                n=>session.Send($"bytes {n}"),(n,left)=>session.Send($"reuse {n} {left}"),
                 agent,proxy,int.Parse(timeout),until=>session.Send($"retry {until}"),
                 (length,digest)=>session.Send($"verified {length} {digest}"));
             using var engine=new HttpTransfer(TimeSpan.FromSeconds(int.Parse(idle)),desktop:policy);

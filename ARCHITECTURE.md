@@ -10,6 +10,10 @@ Only an explicit selection in New download sets the per-job Hyperion flag. Exist
 
 The desktop owns scheduling and accounting. It reserves a bounded group of request slots, checks the packaged worker against its build identity and starts a process for one job. The request travels over redirected input. The worker reports the planned transfer size, revalidated bytes, new payload, committed blocks and retry deadlines. The parent acknowledges each payload charge after applying the existing rate limits. Closing the input cancels outstanding work. Shutdown or a crash can leave the queue's byte counter behind the journal. Only blocks rechecked against the journal count as reused.
 
+The worker reports how many blocks still require a transfer after validating the journal. Each newly committed block reduces that count by one. The queue can shrink the reservation to the remaining count, including zero during final verification. Failed or cancelled transfers release only the slots still held. A fallback stream holds a single slot until completion.
+
+Each new block has one incremental SHA-256 calculation that advances after each successful positional write, including across suffix retries. Reopening a job still hashes the saved bytes from disk. The final whole-file hash is computed independently from disk.
+
 The worker writes directly to one file in the job's temporary directory. It persists a map for strong-validator range transfers. The desktop saves the computed SHA-256 before acknowledging the rename into verified staging. A restart checks this candidate's length and digest before resuming the desktop's normal completion path. The desktop alone picks the final collision-free name. An optional expected SHA-256 is independent of the worker's handoff digest.
 
 See [Dev 2 limits](docs/9.0.0-dev.2.md). A process per transfer and synchronous acknowledgments incur overhead. Measure memory and throughput before expanding the default path.

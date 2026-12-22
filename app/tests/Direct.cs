@@ -70,6 +70,16 @@ class Direct {
             engine.Resume(job);
         }
         Job standard=null;
+        if(mode=="tail"){
+            engine.Data.Parallel=engine.Data.PerHost=2;
+            engine.Data.MaxNetwork=4;
+            engine.Pump();
+            var limit=Stopwatch.StartNew();
+            while(job.Busy && Interlocked.Read(ref job.HyperionSaved)<3*1048576 && limit.Elapsed.TotalSeconds<15)
+                Thread.Sleep(10);
+            Require(job.Busy && job.Workers==1,"Finished blocks still occupy connection slots");
+            standard=engine.Add(new Uri(new Uri(url),"/ignore").AbsoluteUri,path,"standard.bin");
+        }
         if(mode=="share"){
             engine.Data.Parallel=engine.Data.PerHost=2;
             engine.Data.MaxNetwork=2;
@@ -94,7 +104,7 @@ class Direct {
         var timer=Stopwatch.StartNew();
         engine.Pump();
         if(standard!=null){
-            Require(standard.Busy && job.Busy && !standard.Hyperion,"Mixed jobs did not start together");
+            Require((mode=="tail" || (standard.Busy && job.Busy)) && !standard.Hyperion,"Mixed jobs did not start together");
             Wait(standard);
             Require(standard.State=="Completed",standard.Error??"Standard job stalled");
         }

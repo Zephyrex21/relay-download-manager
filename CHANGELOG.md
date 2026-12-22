@@ -1,6 +1,12 @@
 # Changes
 
-## 9.0.0-dev.4 · In development
+## 9.0.0-dev.5 · In development
+
+- Return excess connections after checking a saved file and as the remaining block count drops below the active connection budget.
+- Calculate each new block checksum during writes, including retried bytes. Keep the final file hash and recheck saved blocks on resume.
+- Support upgrades from the locally distributed x64 and x86 Dev 4 setups.
+
+## 9.0.0-dev.4 · Interrupted connections
 
 - Retry an interrupted Hyperion range from the first unwritten byte while Relay stays open. Recheck the file identity and range bounds on every retry.
 - Count server retries and broken range reads against the same per-range retry limit. Single-stream behavior is unchanged.

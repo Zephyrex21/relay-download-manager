@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Security.Cryptography;
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.Win32.SafeHandles;
@@ -83,7 +84,8 @@ public sealed partial class HttpTransfer
     }
 
     private async Task WriteRange(TransferRequest job, RateBudget.Flow budgets, SafeFileHandle handle, EntityTagHeaderValue tag,
-        long start, long end, long total, Action<int> report,CancellationToken token)
+        long start, long end, long total, Action<int> report,CancellationToken token,
+        IncrementalHash? checkpoint=null)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(65536);
         long position=start;
@@ -104,7 +106,7 @@ public sealed partial class HttpTransfer
         // mismatched responses must escape without being retried.
         async Task<bool> ReadSuffix()
         {
-            using var response=await Send(job with { Retries=remaining },position,end,tag,token,
+            using var response=await Send(remaining==job.Retries?job:job with { Retries=remaining },position,end,tag,token,
                 used=>remaining-=used);
             ValidateRange(response,position,end,total,tag);
             await using var body=await response.Content.ReadAsStreamAsync(token);
@@ -131,6 +133,7 @@ public sealed partial class HttpTransfer
                 desktop?.Debit(n);
                 if (budgets.Limited) await budgets.Charge(n,token);
                 await RandomAccess.WriteAsync(handle,buffer.AsMemory(0,n),position,token);
+                checkpoint?.AppendData(buffer,0,n);
                 position+=n;
                 report(n);
             }

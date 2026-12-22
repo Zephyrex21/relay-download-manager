@@ -3,7 +3,7 @@ namespace Relay.Core;
 // The desktop remains the single owner of space reservations and shared limits.
 // A callback must complete before the corresponding staged write is issued.
 public sealed record DesktopTransfer(Action<long,int,long> Plan, Action<int> Debit,
-    Action<long> Reuse, string UserAgent, string Proxy, int HeaderTimeout, Action<long> RetryAt,
+    Action<long,int> Reuse, string UserAgent, string Proxy, int HeaderTimeout, Action<long> RetryAt,
     Action<long,string> Verified);
 
 public sealed partial class HttpTransfer

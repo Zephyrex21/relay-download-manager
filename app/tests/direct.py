@@ -1,5 +1,5 @@
 """Drive the installed .NET Framework queue and the packaged Hyperion worker."""
-import argparse, hashlib, os, shutil, subprocess, sys, tempfile
+import argparse, hashlib, os, shutil, subprocess, sys, tempfile, threading
 from pathlib import Path
 app=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(app.parent/'lab'))
@@ -33,7 +33,16 @@ with tempfile.TemporaryDirectory() as tmp:
         assert hashlib.sha256(data).hexdigest()=='383d79457834de04879e2cf5aa3c2b8ae1a23785853200547889d299cf50da9b'
         print('PASS public HTTPS',arch,len(data),hashlib.sha256(data).hexdigest())
     else:
-        with serve(4) as (base,digest,requests):
+        # Hold one range until a second job can borrow a released slot.
+        peer=threading.Event()
+        def hold_tail(path,interval):
+            if path=='/ignore':
+                peer.set()
+            elif path=='/range' and interval=='bytes=3145728-4194303' and not peer.is_set():
+                if not peer.wait(12):
+                    raise TimeoutError("Peer was blocked by a completed range")
+        peer.set()
+        with serve(4,before_response=hold_tail) as (base,digest,requests):
             for i,(case,mode) in enumerate([
                 ('range','normal'),('ignore','normal'),('weak','normal'),('range','pause'),
                 ('range','collision'),('range','limited'),('range','bad-digest'),('wrong','invalid'),
@@ -41,13 +50,15 @@ with tempfile.TemporaryDirectory() as tmp:
                 ('slow','cancel'),('range','staged'),('range','corrupt'),('range','resized'),
                 ('retry503','retry'),('range','mixed'),('range','utf8'),('ignore','share'),
                 ('broken-once','suffix'),('broken-changed','reject'),
-                ('broken-twice','reject'),('broken-budget','reject')]):
+                ('broken-twice','reject'),('broken-budget','reject'),('range','tail')]):
                 folder=root/str(i)
                 url=base+'/'+case
                 start=len(requests)
                 if mode in ('staged','corrupt'):
                     folder.mkdir()
                     (folder/'fixture').write_bytes(b''.join(block(i) for i in range(64)))
+                if mode=='tail':
+                    peer.clear()
                 run(folder,url,mode)
                 if mode in ('staged','corrupt'):
                     assert len(requests)==start
@@ -62,7 +73,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     assert observed==expected, (case,observed)
                 if mode=='share':
                     assert hashlib.sha256((folder/'peer.bin').read_bytes()).hexdigest()==digest
-                if mode=='mixed':
+                if mode in ('mixed','tail'):
                     assert hashlib.sha256((folder/'standard.bin').read_bytes()).hexdigest()==digest
                 if mode=='pause':
                     start=len(requests)
