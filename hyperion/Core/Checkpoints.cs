@@ -97,17 +97,22 @@ public sealed partial class HttpTransfer
             RandomAccess.FlushToDisk(handle);
             PublishMap(path,map,false);
         }
-        desktop?.Reuse(completed);
         // Freeze the work set before mutating the map. A completed block is
         // immutable, so a single serialized publisher can safely flush it.
         var missing=Enumerable.Range(0,count).Where(i=>!map.Pieces.ContainsKey(i)).ToArray();
+        desktop?.Reuse(completed,missing.Length);
         using var writer=new SemaphoreSlim(1);
         await Parallel.ForEachAsync(missing,new ParallelOptions {
             MaxDegreeOfParallelism=job.Connections,CancellationToken=token
         }, async (i,ct) => {
             long offset=i*block, length=Length(i);
-            await WriteRange(job,budgets,handle,tag,offset,offset+length-1,total,_=>{},ct);
-            string digest=await HashRange(handle,offset,length,ct);
+            // Append only successfully written bytes, including retried suffixes.
+            string digest;
+            using (var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+            {
+                await WriteRange(job,budgets,handle,tag,offset,offset+length-1,total,_=>{},ct,hash);
+                digest=Convert.ToHexString(hash.GetHashAndReset());
+            }
             await writer.WaitAsync(ct);
             try
             {

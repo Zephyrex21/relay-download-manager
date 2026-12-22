@@ -74,6 +74,18 @@ public partial class Engine {
             lock(networkGate){networkCount-=slots;Monitor.PulseAll(networkGate);}
         }
     }
+    void TrimSlots(Job j,ref int slots,int needed){
+        if(needed<0)throw new InvalidDataException("Invalid remaining block count.");
+        int keep=Math.Min(slots,needed);
+        if(keep<slots){
+            lock(networkGate){
+                networkCount-=slots-keep;
+                slots=keep;
+                Monitor.PulseAll(networkGate);
+            }
+        }
+        j.Workers=slots;
+    }
     void DriveWorker(Job j,Process child,ref int slots){
         var fields=new[]{j.Url,j.Temp,j.Expected??"",slots.ToString(),Math.Min(4,Math.Max(0,Data.Retries)).ToString(),
             String.IsNullOrWhiteSpace(Data.Agent)?"Relay/"+Release.Version:Data.Agent,Data.Proxy??"",
@@ -86,6 +98,7 @@ public partial class Engine {
             j.Check();
             j.StopWorker=()=>{try{child.StandardInput.Close();}catch(IOException){}};
         }
+        int pending=0;
         j.HyperionDigest=null;
         string line;
         while((line=child.StandardOutput.ReadLine())!=null){
@@ -101,19 +114,15 @@ public partial class Engine {
                     j.Total=value;
                     int planned=Int32.Parse(msg[2],CultureInfo.InvariantCulture);
                     if(planned<1 || planned>slots)throw new InvalidDataException("Invalid connection plan.");
-                    // Return unused probe slots now. The finally block releases only the retained slots.
-                    lock(networkGate){
-                        networkCount-=slots-planned;
-                        slots=planned;
-                        Monitor.PulseAll(networkGate);
-                    }
-                    j.Workers=planned;
+                    TrimSlots(j,ref slots,planned);
                     long ticks=Int64.Parse(msg[3],CultureInfo.InvariantCulture);
                     j.ServerUtc=ticks>0?new DateTime(ticks,DateTimeKind.Utc):DateTime.MinValue;
                     j.Done=j.Written[0]=j.Reused=0;
                     Reserve(j,Math.Max(0,j.Total-j.HyperionSaved));
                     break;
                 case "reuse":
+                    pending=Int32.Parse(msg[2],CultureInfo.InvariantCulture);
+                    TrimSlots(j,ref slots,pending);
                     j.Done=j.Written[0]=j.Reused=j.HyperionSaved=value;
                     if(value>0)j.Record("Hyperion · Rechecked saved blocks");
                     break;
@@ -126,6 +135,8 @@ public partial class Engine {
                     Interlocked.Add(ref j.ReservedBytes,-value);
                     break;
                 case "saved":
+                    // One durable checkpoint retires exactly one outstanding block.
+                    TrimSlots(j,ref slots,--pending);
                     j.HyperionSaved=value;
                     break;
                 case "retry":
