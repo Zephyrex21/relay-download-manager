@@ -11,7 +11,7 @@
 <p align="center">
   <img alt="Platform: Windows x64 and x86" src="https://img.shields.io/badge/platform-Windows%20x64%20%2B%20x86-1473EF">
   <img alt="Development 9.0.0-dev.6" src="https://img.shields.io/badge/Hyperion-9.0.0--dev.6-8b5cf6">
-  <img alt="Stable 8.0" src="https://img.shields.io/badge/stable-8.0-1473EF">
+  <img alt="Stable 8.2" src="https://img.shields.io/badge/stable-8.2-1473EF">
   <img alt="Runtime: .NET Framework 4.8" src="https://img.shields.io/badge/runtime-.NET%20Framework%204.8-512BD4">
   <a href="https://github.com/Zephyrex21/relay-download-manager/actions"><img alt="Build checks" src="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/ci.yml/badge.svg"></a>
 </p>
@@ -28,7 +28,7 @@
 
 **Try [Dev 6](docs/9.0.0-dev.6.md).** Install the setup, open **New download**, paste one direct HTTPS URL and select **Use Hyperion for this download**. The selection applies to one job. Existing jobs keep their engine.
 
-**Public preview · 9.0.0-dev.6.** The [Hyperion preview](docs/9.0.0-dev.6.md) installs alongside Relay 8.x with a separate library. Open **Settings → About Relay → Run sample** to transfer and verify an 8 MiB file on your PC. You can also enable Hyperion for a direct HTTPS download. For daily use, choose **8.0.0 stable**.
+**Public preview · 9.0.0-dev.6.** The [Hyperion preview](docs/9.0.0-dev.6.md) installs alongside Relay 8.x with a separate library. Open **Settings → About Relay → Run sample** to transfer and verify an 8 MiB file on your PC. You can also enable Hyperion for a direct HTTPS download. For daily use, choose **8.2.0 stable**.
 
 | Stage | Progress |
 | --- | --- |
@@ -64,28 +64,24 @@ Relay is a native Windows download manager with parallel connections, a flexible
 
 Relay requires .NET Framework 4.8. Current builds are unsigned. Verify your download and back up your library before updating. Quit Relay before running setup.
 
+**8.2.0 Stable · Browser handoff**
+
+Review links before sending them, check the desktop connection and return eligible captures to your browser. Includes download recovery from 8.1. Reload the updated extension after exporting it from Browser integration.
+
+| Windows | Installer | Standalone |
+| --- | --- | --- |
+| 32-bit | [Relay 8.2.0 x86](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x86-Setup.exe) | [Relay 8.2.0 x86](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x86-Standalone.exe) |
+| 64-bit | [Relay 8.2.0 x64](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x64-Setup.exe) | [Relay 8.2.0 x64](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x64-Standalone.exe) |
+
+[Stable release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.2.0) · [Checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/SHA256SUMS.txt) · [Test report](docs/8.2.0.md)
+
 **9.0.0-dev.6 · Hyperion experimental**
 
 [64-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.6/Relay-9.0.0-dev.6-x64-Setup.exe) · [32-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.6/Relay-9.0.0-dev.6-x86-Setup.exe) · [Release notes and checksums](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.6)
 
 These setups include the local Hyperion test. Choose one architecture. The preview runs separately from 8.x.
 
-**8.2.0 Beta 1 · Browser handoff**
-
-Review links before sending them, check the desktop connection and return eligible captures to your browser. Includes download recovery from 8.1. Reload the updated extension after exporting it from Browser integration.
-
-| Windows | Installer | Standalone |
-| --- | --- | --- |
-| 32-bit | [Relay 8.2.0-beta.1 x86](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/Relay-8.2.0-beta.1-x86-Setup.exe) | [Relay 8.2.0-beta.1 x86](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/Relay-8.2.0-beta.1-x86-Standalone.exe) |
-| 64-bit | [Relay 8.2.0-beta.1 x64](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/Relay-8.2.0-beta.1-x64-Setup.exe) | [Relay 8.2.0-beta.1 x64](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/Relay-8.2.0-beta.1-x64-Standalone.exe) |
-
-[Beta release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.2.0-beta.1) · [Checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0-beta.1/SHA256SUMS.txt) · [Test report](docs/8.2.0-beta.1.md)
-
-**Stable · 8.0.0 for 64-bit Windows**
-
-- [Windows installer](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/Relay-8.0.0-x64-Setup.exe)
-- [Standalone executable](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/Relay-8.0.0-x64-Standalone.exe)
-- [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.0.0/SHA256SUMS.txt) use the original names `Relay-Setup.exe` and `Relay.exe`. The versioned copies have identical bytes.
+[Previous releases and development builds](https://relay-download-manager.vercel.app/#releases)
 
 ## Build from source
 

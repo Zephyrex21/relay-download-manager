@@ -1,5 +1,11 @@
 # Changes
 
+## [8.2.0 · Stable](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.2.0)
+
+- Bring verified link recovery and browser handoff receipts to the stable channel.
+- Offer x86 and x64 installers and standalone builds. Both installers recognize the published 8.2 beta packages.
+- Keep Hyperion separate. The stable source is tagged `v8.2.0`.
+
 ## 9.0.0-dev.6 · Hyperion experimental
 
 - Share capped bandwidth by download instead of allowing multiple workers to claim separate turns.

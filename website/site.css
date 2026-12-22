@@ -353,11 +353,9 @@ dialog .btn{width:fit-content}
 .old-build{padding:0 0 22px 119px}
 .history-list p{margin:0 0 16px;font-size:.94rem}
 .old-files .ic{width:16px;height:16px}
-.history-list .milestones{padding-bottom:10px;border:0}
-.milestones summary{font-size:.95rem;color:var(--sub)}
-.milestones a,.history-jump{display:flex;align-items:center;gap:8px;color:var(--blue);font-size:.91rem;font-weight:550;padding:9px 0;width:fit-content}
+.history-jump{display:flex;align-items:center;gap:8px;color:var(--blue);font-size:.91rem;font-weight:550;padding:9px 0;width:fit-content}
 .history-jump{margin-top:12px}
-.milestones a:hover,.history-jump:hover{text-decoration:underline}
+.history-jump:hover{text-decoration:underline}
 @media(min-width:1171px){#nav{gap:clamp(16px,1.8vw,32px);left:46%}}
 @media(min-width:881px) and (max-width:1030px){#nav{left:44%;gap:12px;font-size:.82rem}.header-actions .repo{display:none}}
 @media(max-width:960px){.history{grid-template-columns:1fr;gap:30px}.history-copy p{max-width:54ch}}

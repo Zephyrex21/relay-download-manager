@@ -55,13 +55,18 @@ function openDownloadLink() {
     chooseChannel('experimental');
     show($('#downloads'));
   }
-  if (['#beta', '#beta-x86', '#beta-x64'].includes(location.hash)) {
-    chooseChannel('beta', location.hash === '#beta-x86' ? 'x86' : 'x64');
+  if (['#stable', '#stable-x86', '#stable-x64'].includes(location.hash)) {
+    chooseChannel('stable', location.hash === '#stable-x86' ? 'x86' : 'x64');
     show($('#downloads'));
+  }
+  if (['#beta', '#beta-x86', '#beta-x64'].includes(location.hash)) {
+    const beta = $('[data-version-id="8.2.0-beta.1"]');
+    $('[data-track="All"]').click();
+    beta.open = true;
+    beta.scrollIntoView({block:'center'});
   }
 }
 window.addEventListener('hashchange',openDownloadLink);
-openDownloadLink();
 onClick('[data-close]', el => el.closest('dialog').close());
 all('dialog').forEach(el => el.addEventListener('click', e => {
   if(e.target !== el) return;
@@ -486,8 +491,9 @@ onClick('.history-filter button', button => {
   all('[data-track-name]').forEach(row => {
     row.hidden = track !== 'All' && row.dataset.trackName !== track;
   });
-  $('.milestones').hidden = !['All','Experimental'].includes(track);
   const visible = all('[data-track-name]:not([hidden])');
   if (visible.length === 1) visible[0].open = true;
 });
 onClick('.history-jump', el => el.closest('dialog').close());
+
+openDownloadLink();
