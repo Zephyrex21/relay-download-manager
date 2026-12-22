@@ -476,3 +476,18 @@ $('.theme').addEventListener('click',refreshGlobe);
 addEventListener('resize',refreshGlobe,{passive:true});
 setupPreview();
 setupSorting();
+
+// Leave every release accessible when JavaScript is unavailable.
+const releaseFilters = all('.history-filter button');
+$('.history-filter').hidden = false;
+onClick('.history-filter button', button => {
+  const track = button.dataset.track;
+  releaseFilters.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+  all('[data-track-name]').forEach(row => {
+    row.hidden = track !== 'All' && row.dataset.trackName !== track;
+  });
+  $('.milestones').hidden = !['All','Experimental'].includes(track);
+  const visible = all('[data-track-name]:not([hidden])');
+  if (visible.length === 1) visible[0].open = true;
+});
+onClick('.history-jump', el => el.closest('dialog').close());

@@ -97,3 +97,9 @@ Both builds passed 24 controlled desktop cases each and the public HTTPS compari
 ## 9.0.0-dev.5 · Checkpoint cost and connection sharing
 
 The new tail test holds one of four blocks open until a peer download gets a connection. Three committed blocks must release three slots. Both targets passed all 25 controlled cases, the public HTTPS check, sample, package checks and isolated setup upgrades from Dev 4. On both targets a paused 4 MiB Dev 4 download resumed in Dev 5 without repeating its first completed MiB. The x86 tests ran on 64-bit Windows. See BENCHMARKS.md for the worker measurements.
+
+## 9.0.0-dev.6 · Shared caps and larger blocks
+
+Both builds passed 27 controlled desktop cases each, public HTTPS comparison, local sample, package checks and isolated upgrades from Dev 5. Under both queue and global caps the four-connection and single-stream jobs passed the minimum progress requirement at first completion. Testing used one 64-bit Windows host.
+
+Run `python lab/large_resume.py <Dev5-worker> <Dev6-worker>` for each architecture. The 129 MiB loopback test paused after one completed block and resumed with Dev 6. Both targets kept the legacy 1 MiB block and fetched 128 remaining ranges. Fresh Dev 6 jobs kept their 2 MiB block and fetched 64 remaining ranges. All final digests matched. This confirms request counts for this fixture, not a general speedup or a memory benchmark.

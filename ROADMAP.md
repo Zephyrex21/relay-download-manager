@@ -21,9 +21,12 @@ Work proceeds in order. Verify the exit criteria before advancing. Keep 8.x avai
 | 10 Comparative verification | Planned | Independent review, security audit, complete compatibility and benchmark matrices, explicit wins, ties and losses. |
 | 11 Release | Planned | Opt-in alpha, beta and stable gates. Verify installation, removal, rollback, registration, checksums, signing status and recovery documentation. |
 
-## Work queue
+## Work queue after Dev 6
 
-1. Freeze the actual 8.3 development code and measure verified completion. Record incomplete coverage.
-2. Prove a new runtime can read representative legacy state without writing to it. Exercise rollback with pending jobs, unknown settings and retained fragments.
-3. Introduce a test-only transport boundary. Verify response identity, timeout, bounded cancellation, competing range owners and atomic publication before enabling any optimization.
-4. Require recorded evidence for every subsequent decision. Treat unsupported platforms, physical fault tests and comparative claims as open items.
+Dev 3–6 extended the opt-in transfer engine with earlier slot release, partial range retries, incremental block hashing, capped bandwidth sharing and larger blocks. The public [Dev 6 notes](docs/9.0.0-dev.6.md) describe usage and limitations. Development builds are milestones within Phase 2. They do not advance the phase number.
+
+1. **Close Phase 2.** Compare 8.x and Hyperion on identical large files, mixed origins and throttled links. Measure CPU, RAM, disk I/O, retries, tail latency and the cost of interrupted large blocks. Include x86 and resource-constrained hardware. Test cancellation and verify every file.
+2. **Guardian recovery.** Exercise at least 1,000 reproducible interruptions across checkpoint writes, resume and final publication. Include storage exhaustion, changed servers and damaged journals. Keep physical power-loss tests separate.
+3. **Adaptation and profiling.** Test host-aware tuning against fixed settings, then measure on multiple machines. Keep changes only when benefits reproduce without fairness or reliability regressions.
+4. **Product readiness.** Finish browser handoff and test a 10,000-job desktop library, keyboard navigation and display scaling. Consider optional modules after core results.
+5. **Release gates.** Finish the remaining review, comparison and upgrade matrices. Verify rollback and signing status before moving through alpha, beta and stable.
