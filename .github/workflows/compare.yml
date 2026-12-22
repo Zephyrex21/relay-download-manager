@@ -24,7 +24,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: dotnet publish hyperion/Preview -c Release -r win-x64 -o worker
+      - run: dotnet publish hyperion/Preview -c Release -r win-x64 -o worker --source https://api.nuget.org/v3/index.json
       - run: cargo build --locked --release -p prism-engine --example prism-get
         working-directory: reference
       - run: python lab/compare.py worker/Relay.Hyperion.exe reference/target/release/examples/prism-get.exe
+
