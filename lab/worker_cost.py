@@ -42,7 +42,9 @@ def measure(worker, base, digest):
             if not c.windll.kernel32.GetProcessTimes(handle, *map(c.byref, times)):
                 raise c.WinError()
             assert mem.peak > 0
-        assert hashlib.sha256((root/"hyperion.bin").read_bytes()).hexdigest() == digest
+        with (root/"hyperion.bin").open("rb") as result:
+            if hashlib.file_digest(result, "sha256").hexdigest() != digest:
+                raise ValueError("download digest mismatch")
         return elapsed, (times[2].value + times[3].value)/1e7, mem.peak/1048576
 
 

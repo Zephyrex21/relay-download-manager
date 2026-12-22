@@ -10,9 +10,25 @@ def block(index):
     return hashlib.shake_256(b'relay-lab-v1/' + index.to_bytes(8, 'little')).digest(65536)
 
 @contextmanager
-def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response=None):
-    payload = b''.join(block(i) for i in range(16 * mib))
-    digest = hashlib.sha256(payload).hexdigest()
+def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response=None, streaming=False):
+    size = mib * 1048576
+    if streaming:
+        checksum = hashlib.sha256()
+        for i in range(16 * mib):
+            checksum.update(block(i))
+        digest = checksum.hexdigest()
+    else:
+        payload = b''.join(block(i) for i in range(16 * mib))
+        digest = hashlib.sha256(payload).hexdigest()
+
+    def chunk(pos, end):
+        if not streaming:
+            return memoryview(payload)[pos:end]
+        index, offset = divmod(pos, 65536)
+        data = block(index)
+        if offset + end - pos > len(data):
+            data += block(index + 1)
+        return data[offset:offset + end - pos]
     requests = []
     class Handler(BaseHTTPRequestHandler):
         protocol_version = 'HTTP/1.1'
@@ -61,7 +77,7 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response
             if path not in ('/range','/ignore','/wrong','/changed','/drop','/full-after-probe','/slow','/weak','/bad-probe','/odd','/uneven','/short-header'):
                 self.send_error(404)
                 return
-            n = len(payload) - (13 if path=='/odd' else 0)
+            n = size - (13 if path=='/odd' else 0)
             a, b = 0, n - 1
             partial = interval and path != '/ignore' and not (
                 path == '/full-after-probe' and interval != 'bytes=0-0')
@@ -84,7 +100,7 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response
                 self.close_connection = True
             try:
                 for pos in range(a,b+1,65536):
-                    data = memoryview(payload)[pos:min(pos+65536,b+1)]
+                    data = chunk(pos, min(pos+65536,b+1))
                     if kib_per_second:
                         time.sleep(len(data)/(kib_per_second*1024))
                     if path=='/uneven' and a==0 and b>0:

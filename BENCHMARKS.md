@@ -84,3 +84,14 @@ Median worker CPU time was about 6–7% lower here. Elapsed times overlap and pe
 The 129 MiB loopback fixture uses a single connection and pauses after the first saved block. Dev 5 started with 1 MiB blocks and Dev 6 with 2 MiB blocks. On resume Dev 6 kept the original block size. Including the first block, the totals were 129 and 65 data ranges respectively, excluding probes. Both x64 and x86 produced matching SHA-256 digests. This measures request count, not elapsed time. Larger blocks can cost more work after an interruption.
 
 Reproduce with `python lab/large_resume.py <Dev5-worker> <Dev6-worker>`.
+
+## Large file pilot
+
+Run `python lab/large_jobs.py <x64-worker> <x86-worker>` with the local Dev 6 sample builds. Each target ran two independent four-connection workers against separate loopback ports on one 64-bit Windows machine. One server streamed 1 GiB, the other 16 MiB with 10 ms of added latency per request. All four outputs matched the fixture SHA-256 digests. The exact-range run verified 256 and 16 data ranges respectively.
+
+| 1 GiB worker | Elapsed seconds | Worker CPU seconds | Peak working set MiB |
+| --- | ---: | ---: | ---: |
+| x64 | 18.241 | 21.094 | 93.21 |
+| x86 | 20.010 | 20.922 | 83.69 |
+
+These are single observations with a local data generator competing for CPU. They exclude desktop scheduling and cannot establish throughput on real networks or a comparison with 8.x. The 10 GiB option remains untested. See the [recovery pilot](docs/hyperion/PHASES.md) for separate interruption checks.

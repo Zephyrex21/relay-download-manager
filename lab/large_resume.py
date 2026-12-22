@@ -9,18 +9,27 @@ import tempfile
 from fixture import serve
 
 
-def transfer(worker, folder, url, digest, pause):
+def transfer(worker, folder, url, digest, pause, *, crash_after=None):
     fields = [url, str(folder), digest, "1", "0", "Relay/Lab", "", "15", "30"]
     with subprocess.Popen([worker, "--direct"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         proc.stdin.write(base64.b64encode(json.dumps(fields).encode()) + b"\n")
         proc.stdin.flush()
+        saved = 0
         for line in proc.stdout:
+            if crash_after is not None and line.startswith(b"saved "):
+                saved += 1
+                if saved == crash_after:
+                    proc.kill()
+                    proc.wait(timeout=10)
+                    return
             if pause and line.startswith(b"saved "):
                 proc.stdin.close()
                 break
             proc.stdin.write(b"ok\n")
             proc.stdin.flush()
-        assert proc.wait(timeout=30) == (5 if pause else 0)
+        code = proc.wait(timeout=30)
+        if crash_after is not None or code != (5 if pause else 0):
+            raise RuntimeError(f"unexpected exit {code} after {saved} checkpoints")
 
 
 if __name__ == "__main__":

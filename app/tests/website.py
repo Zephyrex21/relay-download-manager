@@ -94,3 +94,10 @@ for label,links in history.entries.items():
     assert sorted(wanted)==sorted(links),label
 assert len(set(history.sources))==3
 print("PASS five published versions and three development snapshots")
+
+page = (root/'website/index.html').read_text(encoding='utf8')
+preview = page.split('id="hyperion"', 1)[1].split('</section>', 1)[0]
+assert version in preview and 'data-version="experimental"' in preview
+assert 'blob/main/BENCHMARKS.md#dev-6-range-counts' in preview
+assert '## Dev 6 range counts' in (root/'BENCHMARKS.md').read_text(encoding='utf8')
+print("PASS Hyperion preview and benchmark reference")

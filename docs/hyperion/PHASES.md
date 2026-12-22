@@ -103,3 +103,9 @@ The new tail test holds one of four blocks open until a peer download gets a con
 Both builds passed 27 controlled desktop cases each, public HTTPS comparison, local sample, package checks and isolated upgrades from Dev 5. Under both queue and global caps the four-connection and single-stream jobs passed the minimum progress requirement at first completion. Testing used one 64-bit Windows host.
 
 Run `python lab/large_resume.py <Dev5-worker> <Dev6-worker>` for each architecture. The 129 MiB loopback test paused after one completed block and resumed with Dev 6. Both targets kept the legacy 1 MiB block and fetched 128 remaining ranges. Fresh Dev 6 jobs kept their 2 MiB block and fetched 64 remaining ranges. All final digests matched. This confirms request counts for this fixture, not a general speedup or a memory benchmark.
+
+## After Dev 6 · Guardian recovery pilot
+
+Run `python lab/guardian.py <worker> --seed 9007 --trials 12` once per architecture. On one x64 Windows host, both local Dev 6 builds passed the same 12 cases each. Each case killed a disposable worker after it reported a committed block on a single-connection 8 MiB job. Six cases per architecture also changed one byte in a saved block. Each restart fetched exactly the missing and damaged blocks and produced the expected digest. No final file appeared before restart.
+
+These are 12 scenarios repeated on two builds. They cover only the interval after checkpoint commits. Interruptions during writes, disk exhaustion, final publication, a broader 1,000-trial matrix and physical power loss remain unverified. Phase 2 remains open.
