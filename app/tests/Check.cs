@@ -23,14 +23,18 @@ class Check {
         writer.Write(bytes.Length);writer.Write(bytes);frame.Position=0;
         return BrowserBridge.Receive(frame,new MemoryStream(),channel,false);
     }
-    static string Handoff(string url,string channel,string id,string action=null){
+    static string Handoff(string url,string channel,string id,string action=null,bool rejected=false){
         var json=new System.Web.Script.Serialization.JavaScriptSerializer();
-        var bytes=System.Text.Encoding.UTF8.GetBytes(json.Serialize(new {url,requestId=id,action}));
+        var fields=new System.Collections.Generic.Dictionary<string,string>();
+        if(url!=null)fields.Add("url",url);
+        if(id!=null)fields.Add("requestId",id);
+        if(action!=null)fields.Add("action",action);
+        var bytes=System.Text.Encoding.UTF8.GetBytes(json.Serialize(fields));
         using(var input=new MemoryStream())
         using(var output=new MemoryStream()){
             var writer=new BinaryWriter(input);
             writer.Write(bytes.Length);writer.Write(bytes);input.Position=0;
-            if(!BrowserBridge.Receive(input,output,channel,false))return null;
+            if(!BrowserBridge.Receive(input,output,channel,false) && !rejected)return null;
             output.Position=0;
             var reader=new BinaryReader(output);
             return System.Text.Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32()));
@@ -179,9 +183,27 @@ class Check {
         Job sent=null;
         BrowserBridge.Export(Path.Combine(root,"extension"));
         e.Data.Folder=root;
-        BrowserBridge.Listen(channel,(link,messageId)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId));
-        Assert(Handoff(null,channel,null,"ping").Contains("9.0.0"),"native host status without queue mutation");
+        BrowserBridge.Listen(channel,(link,messageId,automatic)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId,automatic),()=>{});
+        Assert(Handoff(null,channel,null,"ping").Contains(Release.Label),"native host status without queue mutation");
         Assert(!Message("file:///C:/sample",channel),"reject local path");
+        Assert(Handoff(null,channel,null,"open").Contains("true"),"open routes to the desktop");
+        Assert(Handoff(url+"/item.zip",channel,"capture:1","unknown")==null &&
+               Handoff(url+"/item.zip?token=1",channel,"capture:1","capture")==null &&
+               Handoff(url+"/item.zip",channel,"invalid","capture")==null &&
+               Handoff(url+"/item.zip",channel,null,"open")==null,"native request schema rejects unsupported actions and links");
+        var captured=Handoff(url+"/auto.zip",channel,"capture:automatic","capture");
+        Assert(captured.Contains("Standard"),"HTTP browser capture uses the standard engine");
+        int afterAutomatic=e.Data.Items.Count;
+        Assert(Handoff(url+"/auto.zip",channel,"capture:duplicate","capture",true).Contains("duplicate") &&
+            e.Data.Items.Count==afterAutomatic,"duplicate automatic URL does not create a second Relay job");
+        Assert(Handoff(null,channel,"capture:missing","pauseCapture",true).Contains("missing"),"missing browser capture can be handed back");
+        e.Remove(e.Data.Items.Single(j=>j.BrowserRequestId=="capture:automatic"));
+        Assert(Handoff(url+"/signin",channel,"capture:signin","capture")!=null,"accept direct browser URL for verification");
+        var login=sent;
+        e.Resume(login);
+        Until(e,()=>!login.Busy && login.State=="Failed");
+        Assert(!File.Exists(login.Output) && login.Error.Contains("web page"),"browser sign-in page is withheld");
+        e.Remove(login);
         Assert(Message(url+"/bridge.pdf",channel),"browser native messaging to queue");
         Complete(e,sent,data);
         e.Data.HoldBrowser=true;

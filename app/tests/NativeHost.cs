@@ -14,8 +14,8 @@ class NativeHost {
         // Each browser message creates a new fixture process. Keep queued
         // transfers queued between those launches until handback pauses them.
         engine.Data.ResumeOnOpen=true;
-        Func<string,string,Job> accept=(url,id)=>url==null?engine.PauseBrowserCapture(id):engine.AcceptBrowserLink(url,id);
-        bridge.GetMethod("Listen").Invoke(null,new object[]{channel,accept});
+        Func<string,string,bool,Job> accept=(url,id,automatic)=>url==null?engine.PauseBrowserCapture(id):engine.AcceptBrowserLink(url,id,automatic);
+        bridge.GetMethod("Listen").Invoke(null,new object[]{channel,accept,new Action(()=>{})});
         bridge.GetMethod("Receive").Invoke(null,new object[]{Console.OpenStandardInput(),Console.OpenStandardOutput(),channel,false});
         return 0;
     }

@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.IO.Pipes;
 using System.Reflection;
 using System.Threading;
@@ -12,20 +14,20 @@ using Microsoft.Win32;
 
 namespace Relay {
 internal static class BrowserBridge {
-    public const string Origin="chrome-extension://nfafenilfiomajbmlliplijjjpknikmf/";
-    const string Host="com.relaydownloads.hyperion";
+    public const string Origin="chrome-extension://bogfcpefoildadpbcnnlhdjikjngejan/";
+    const string Host=Release.Host;
     static readonly string Exe=Assembly.GetExecutingAssembly().Location;
-    static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayHyperionDev");
+    static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Release.Profile);
     public static readonly string Extension=Path.Combine(Root,"Browser");
     static readonly string Manifest=Path.Combine(Root,"native-host.json");
-    static readonly string[] Keys={@"Software\Google\Chrome\NativeMessagingHosts\"+Host,@"Software\Microsoft\Edge\NativeMessagingHosts\"+Host};
+    static readonly string[] Keys={@"Software\Google\Chrome\NativeMessagingHosts\"+Host,@"Software\Microsoft\Edge\NativeMessagingHosts\"+Host,@"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\"+Host};
     public static bool Enabled {
         get { return File.Exists(Manifest) && Array.TrueForAll(Keys,k=>
             (string)Registry.GetValue(@"HKEY_CURRENT_USER\"+k,"",null)==Manifest); }
     }
     public static void Export(string folder) {
         Directory.CreateDirectory(folder);
-        foreach(var name in new[]{"manifest.json","worker.js","popup.html","popup.js"}) {
+        foreach(var name in new[]{"manifest.json","worker.js","popup.html","popup.js","icon.png"}) {
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Browser."+name))
             using(var f=File.Create(Path.Combine(folder,name)))stream.CopyTo(f);
         }
@@ -43,7 +45,7 @@ internal static class BrowserBridge {
         }
     }
     static string Channel {
-        get {return "RelayHyperionDev-"+WindowsIdentity.GetCurrent().User.Value+"-"+Process.GetCurrentProcess().SessionId;}
+        get {return Release.Profile+"-"+WindowsIdentity.GetCurrent().User.Value+"-"+Process.GetCurrentProcess().SessionId;}
     }
     static string Read(Stream input) {
         var reader=new BinaryReader(input);
@@ -58,33 +60,80 @@ internal static class BrowserBridge {
         var writer=new BinaryWriter(output);
         writer.Write(bytes.Length);writer.Write(bytes);writer.Flush();
     }
-    public static void Listen(string channel,Func<string,string,Job> accept){
+    sealed class Request {
+        public string Action,Url,Id;
+        bool CaptureId {get { return Id!=null && Id.Length>8 && Id.StartsWith("capture:",StringComparison.Ordinal); }}
+        public static Request Parse(JavaScriptSerializer serializer,string frame){
+            var fields=serializer.DeserializeObject(frame) as Dictionary<string,object>;
+            if(fields==null)throw new InvalidDataException();
+            foreach(var field in fields)
+                if(!(field.Value is string) || (field.Key!="action" && field.Key!="url" && field.Key!="requestId"))
+                    throw new InvalidDataException();
+            object action,url,id;
+            fields.TryGetValue("action",out action);
+            fields.TryGetValue("url",out url);
+            fields.TryGetValue("requestId",out id);
+            var request=new Request{Action=(string)action??"send",Url=(string)url,Id=(string)id};
+            if(request.Id!=null && !Regex.IsMatch(request.Id,@"\A[A-Za-z0-9:._-]{1,96}\z"))throw new InvalidDataException();
+            switch(request.Action){
+                case "ping": case "open":
+                    if(url!=null || id!=null)throw new InvalidDataException();
+                    break;
+                case "pauseCapture":
+                    if(url!=null || !request.CaptureId)throw new InvalidDataException();
+                    break;
+                case "capture": case "send":
+                    if(request.Action=="capture" && !request.CaptureId)throw new InvalidDataException();
+                    if(request.Url==null || request.Url.Length>8192 || request.Url.IndexOfAny(new[]{'\r','\n','\0'})>=0)
+                        throw new InvalidDataException();
+                    var link=Engine.Parse(request.Url);
+                    if(link.Scheme!="http" && link.Scheme!="https")throw new InvalidDataException();
+                    if(request.Action=="capture" && link.Query.Length!=0)throw new InvalidDataException();
+                    request.Url=link.AbsoluteUri;
+                    break;
+                default: throw new InvalidDataException();
+            }
+            return request;
+        }
+        public string Frame(JavaScriptSerializer serializer){
+            var fields=new Dictionary<string,string>{{"action",Action}};
+            if(Url!=null)fields.Add("url",Url);
+            if(Id!=null)fields.Add("requestId",Id);
+            return serializer.Serialize(fields);
+        }
+    }
+    static JavaScriptSerializer Serializer(){
+        return new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4};
+    }
+    public static void Listen(string channel,Func<string,string,bool,Job> accept,Action open){
         var acl=new PipeSecurity();
         acl.SetAccessRuleProtection(true,false);
         acl.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User,PipeAccessRights.FullControl,AccessControlType.Allow));
         var worker=new Thread(()=>{
+            var serializer=Serializer();
             while(true) {
                 try {
                     using(var server=new NamedPipeServerStream(channel,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous,4096,4096,acl)){
                         server.WaitForConnection();
                         using(var deadline=new Timer(_=>server.Dispose(),null,10000,Timeout.Infinite)){
-                            string frame=Read(server);
-                            if(frame.StartsWith("{")){
-                                var serializer=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4};
-                                var message=serializer.Deserialize<System.Collections.Generic.Dictionary<string,string>>(frame);
-                                bool handback=message.ContainsKey("action") && message["action"]=="pauseCapture";
-                                var job=accept(handback?null:Engine.Parse(message["url"]).AbsoluteUri,message["requestId"]);
-                                if(handback){
-                                    var timeout=Stopwatch.StartNew();
-                                    while(job.Busy && timeout.ElapsedMilliseconds<7000)Thread.Sleep(50);
-                                    if(job.Busy || (job.State!="Paused" && job.State!="Failed"))throw new IOException("Transfer still active.");
-                                }
-                                Write(server,serializer.Serialize(new {ok=true,requestId=job.BrowserRequestId,
-                                    name=job.Name,folder=Path.GetFileName(job.Folder.TrimEnd('\\')),state=job.State}));
-                            }else{
-                                accept(Engine.Parse(frame).AbsoluteUri,null);
-                                server.WriteByte(1);server.Flush();
+                            var request=Request.Parse(serializer,Read(server));
+                            if(request.Action=="open"){
+                                if(open==null)throw new InvalidOperationException();
+                                open();Write(server,"{\"ok\":true}");continue;
                             }
+                            if(request.Action=="ping")throw new InvalidDataException();
+                            var job=accept(request.Url,request.Id,request.Action=="capture");
+                            if(job==null){
+                                Write(server,serializer.Serialize(new {ok=false,code=request.Action=="pauseCapture"?"missing":"duplicate",requestId=request.Id}));continue;
+                            }
+                            if(request.Action=="pauseCapture"){
+                                var timeout=Stopwatch.StartNew();
+                                while(job.Busy && timeout.ElapsedMilliseconds<7000)Thread.Sleep(50);
+                                if(job.Busy || (job.State!="Paused" && job.State!="Failed"))throw new IOException("Transfer still active.");
+                            }
+                            Write(server,serializer.Serialize(new {ok=true,requestId=job.BrowserRequestId,
+                                name=job.Name,folder=Path.GetFileName(job.Folder.TrimEnd('\\')),state=job.State,
+                                engine=job.Hyperion?"Hyperion":"Standard"}));
                         }
                     }
                 }catch(Exception){Thread.Sleep(100);}
@@ -92,56 +141,54 @@ internal static class BrowserBridge {
         }){IsBackground=true};
         worker.Start();
     }
-    public static void Start(Func<string,string,Job> accept) {
-        if(Enabled)Listen(Channel,accept);
-        else ListenAfterEnable=()=>Listen(Channel,accept);
+    public static void Start(Func<string,string,bool,Job> accept,Action open) {
+        if(Enabled)Listen(Channel,accept,open);
+        else ListenAfterEnable=()=>Listen(Channel,accept,open);
     }
     public static Action ListenAfterEnable;
+    static bool Running(){
+        Mutex mutex;
+        if(!Mutex.TryOpenExisting(Release.MutexName,out mutex))return false;
+        mutex.Dispose();
+        return true;
+    }
     public static bool Receive(Stream input,Stream output,string channel,bool launch){
-        bool ok=false;
-        string receipt=null;
+        var serializer=Serializer();
+        bool sent=false;
+        string code="invalid";
         try {
-            var request=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4}.DeserializeObject(Read(input)) as System.Collections.Generic.Dictionary<string,object>;
-            object action;
-            request.TryGetValue("action",out action);
-            if((string)action=="ping"){
-                bool ready=!launch || Enabled;
-                Write(output,new JavaScriptSerializer().Serialize(new {ok=ready,version=Release.Label,arch=Release.Architecture}));
+            var request=Request.Parse(serializer,Read(input));
+            code="unavailable";
+            bool ready=!launch || Enabled;
+            bool running=ready && (!launch || Running());
+            if(request.Action=="ping"){
+                Write(output,serializer.Serialize(new {ok=ready,running,version=Release.Label,arch=Release.Architecture}));
                 return ready;
             }
-            bool handback=(string)action=="pauseCapture";
-            string url=handback?"":(string)request["url"];
-            string requestId=request.ContainsKey("requestId")?(string)request["requestId"]:null;
-            if(requestId!=null && (requestId.Length==0 || requestId.Length>96))throw new InvalidDataException();
-            if(url.Length>8192 || url.IndexOfAny(new[]{'\n','\r','\0'})>=0)throw new InvalidDataException();
-            if(handback){
-                if(requestId==null || !requestId.StartsWith("capture:",StringComparison.Ordinal))
-                    throw new InvalidDataException();
-            }else url=Engine.Parse(url).AbsoluteUri;
-            if(launch) {
-                if(!Enabled)throw new InvalidOperationException();
-                Mutex running;
-                if(Mutex.TryOpenExisting("Local\\Relay.Hyperion.Dev1",out running))running.Dispose();
-                else Process.Start(new ProcessStartInfo(Exe,"--from-browser"){UseShellExecute=false});
+            if(!ready)throw new InvalidOperationException();
+            if(!running){
+                if(request.Action!="send" && request.Action!="open")throw new InvalidOperationException();
+                Process.Start(new ProcessStartInfo(Exe,"--from-browser"){UseShellExecute=false});
             }
             using(var client=new NamedPipeClientStream(".",channel,PipeDirection.InOut,PipeOptions.Asynchronous,TokenImpersonationLevel.Identification)){
-                client.Connect(8000);
+                client.Connect(request.Action=="capture"?1500:8000);
                 using(var deadline=new Timer(_=>client.Dispose(),null,12000,Timeout.Infinite)){
-                    if(requestId==null){
-                        Write(client,url);
-                        ok=client.ReadByte()==1;
-                    }else{
-                        var serializer=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4};
-                        Write(client,serializer.Serialize(new {url,requestId,action}));
-                        receipt=Read(client);
-                        var reply=serializer.Deserialize<System.Collections.Generic.Dictionary<string,object>>(receipt);
-                        ok=(bool)reply["ok"] && (string)reply["requestId"]==requestId;
-                    }
+                    sent=true;
+                    Write(client,request.Frame(serializer));
+                    string receipt=Read(client);
+                    var reply=serializer.Deserialize<Dictionary<string,object>>(receipt);
+                    bool ok=(bool)reply["ok"];
+                    if(request.Id!=null && (string)reply["requestId"]!=request.Id)
+                        throw new InvalidDataException();
+                    if(!ok && (string)reply["code"]!="duplicate" && (string)reply["code"]!="missing")throw new InvalidDataException();
+                    Write(output,receipt);
+                    return ok;
                 }
             }
-        } catch(Exception) {ok=false;}
-        Write(output,ok?(receipt??"{\"ok\":true}"):"{\"ok\":false}");
-        return ok;
+        } catch(Exception) {
+            Write(output,serializer.Serialize(new {ok=false,code=sent?"unconfirmed":code}));
+            return false;
+        }
     }
     public static int RunHost(){
         try {Receive(Console.OpenStandardInput(),Console.OpenStandardOutput(),Channel,true);return 0;}

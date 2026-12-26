@@ -1,10 +1,15 @@
 """Check the actual public filenames, PE headers, payload bytes and hashes."""
 from pathlib import Path
-import gzip, hashlib, json, struct
+import gzip, hashlib, json, struct, zipfile
 
 root = Path(__file__).resolve().parents[1]
 version = json.loads((root/'Browser/manifest.json').read_text(encoding='utf8'))['version_name']
 release = root/'bin/releases'/version
+with zipfile.ZipFile(release/f'Relay-Companion-{version}.zip') as extension:
+    files = {file.name: file.read_bytes() for file in (root/'Browser').iterdir() if file.is_file()}
+    assert set(extension.namelist()) == set(files)
+    assert all(extension.read(name) == data for name, data in files.items())
+    print('PASS extension archive matches unpacked files')
 manifest = {name:digest for digest,name in (line.split() for line in
             (release/'SHA256SUMS.txt').read_text('ascii').splitlines())}
 assert len(manifest)==4

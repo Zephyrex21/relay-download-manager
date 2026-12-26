@@ -29,7 +29,7 @@ class Upgrade {
 #endif
         Console.WriteLine("PASS "+typeof(Engine).Assembly.GetName().Version+" saved a test library and partial file");
 #else
-        if(typeof(Engine).Assembly.GetName().Version.ToString()!="9.0.0.0")throw new Exception("Wrong release assembly");
+        if(typeof(Engine).Assembly.GetName().Version.ToString()!="9.1.0.0")throw new Exception("Wrong release assembly");
         string oldLibrary=null,oldPiece=null;
 #if COPY82
         oldLibrary=Path.Combine(args[0],"library.xml");

@@ -291,7 +291,7 @@ public partial class Desktop:Window {
         foreach(var text in new[]{
             "1. Enable the local connection below. Relay opens the extension folder and copies its path.",
             "2. Open your browser’s extensions page. Turn on Developer mode, choose Load unpacked and paste the folder path.",
-            "3. Open the Relay extension and select Find files on this page. For an existing extension, click Reload first. Automatic capture is optional.",
+            "3. Open Relay Companion. Automatic capture is optional. Select Find files on this page to send links manually.",
             "Relay receives direct URLs only. Browser cookies stay in your browser. Automatic capture leaves the browser copy paused as a fallback."}){
             if(!Char.IsDigit(text[0])){Info(p,text);continue;}
             var step=GridOf(40,0);var number=T(text.Substring(0,1),14,blue,true);number.HorizontalAlignment=HorizontalAlignment.Center;
@@ -312,11 +312,12 @@ public partial class Desktop:Window {
         actions.Children.Add(enable);actions.Children.Add(disable);actions.Margin=M();actions.HorizontalAlignment=HorizontalAlignment.Right;
         refresh();Present(w,p,actions,"browser","Connect the Relay extension to your desktop.");
     }
-    Job AcceptBrowser(string url,string requestId){
+    Job AcceptBrowser(string url,string requestId,bool automatic){
         return Dispatcher.Invoke(new Func<Job>(()=>{
             if(closing || !BrowserBridge.Enabled)throw new InvalidOperationException();
             if(url==null)return engine.PauseBrowserCapture(requestId);
-            var accepted=engine.AcceptBrowserLink(url,requestId);
+            var accepted=engine.AcceptBrowserLink(url,requestId,automatic);
+            if(accepted==null)return null;
             lastBrowser=DateTime.Now;
             RefreshGroup("All queues");
             search.Clear();SelectFilter("All downloads");Tick();
@@ -513,7 +514,16 @@ public partial class Desktop:Window {
         };
         var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(300)};
         timer.Tick+=(s,args)=>{timer.Interval=TimeSpan.FromMilliseconds(engine.Data.Lightweight?900:300);Guard(Tick);};
-        Loaded+=(s,args)=>{timer.Start();if(!testing){BrowserBridge.Start(AcceptBrowser);if(engine.Data.StartMinimized)WindowState=WindowState.Minimized;}};
+        Loaded+=(s,args)=>{
+            timer.Start();
+            if(testing)return;
+            BrowserBridge.Start(AcceptBrowser,()=>Dispatcher.Invoke(new Action(()=>{
+                Show();
+                if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+                Activate();
+            })));
+            if(engine.Data.StartMinimized)WindowState=WindowState.Minimized;
+        };
         Closing+=(s,args)=>{
             if(!testing && engine.Data.CloseToTray && !quitting){args.Cancel=true;Hide();return;}
             if(!testing && engine.Data.ConfirmExit && engine.Data.Items.Any(x=>x.Busy) && MessageBox.Show(this,"Stop active transfers and close Relay?","Close Relay",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){args.Cancel=true;return;}
@@ -1071,14 +1081,14 @@ public partial class Desktop:Window {
         test=args.Length==3 && args[0]=="--self-test" && args[2].StartsWith("http://127.0.0.1:");
 #endif
         bool owner;
-        using(var single=new Mutex(true,test?Guid.NewGuid().ToString():"Local\\Relay.Hyperion.Dev1",out owner)){
+        using(var single=new Mutex(true,test?Guid.NewGuid().ToString():Release.MutexName,out owner)){
             try {
                 if(!owner){if(!args.Contains("--from-browser"))MessageBox.Show("Relay is already running.");return 0;}
-                string path=test?Path.Combine(args[1],"ui"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayHyperionDev");
+                string path=test?Path.Combine(args[1],"ui"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Release.Profile);
                 var app=new Application();
                 if(!SystemParameters.HighContrast)app.Resources[typeof(ScrollBar)]=scrollSkin;
                 var engine=new Engine(path);
-                if(!test && !File.Exists(Path.Combine(path,"library.xml"))){
+                if(!test && !args.Contains("--from-browser") && !File.Exists(Path.Combine(path,"library.xml"))){
                     var legacy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayDownloads");
                     if(File.Exists(Path.Combine(legacy,"library.xml")) &&
                         MessageBox.Show("Copy your Relay 8 library into Relay 9? This also copies saved parts. Your Relay 8 library stays on disk.",

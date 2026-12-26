@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Relay</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Relay Companion</title>
 <style>
 @media(forced-colors:none){
   ::-webkit-scrollbar{width:10px;height:10px}
@@ -31,28 +31,66 @@ span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#last{margin:9px 
 #summary{margin:8px 0}
 #list label span{flex:1}
 #list small{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root{color-scheme:light dark;--panel:#fff;--bg:#eef3fc;--fg:#152239;--muted:#4c6079;--edge:#d6e0f0;--rose:#235cce;--ready:#13745b}
+@media(prefers-color-scheme:dark){:root{--panel:#182238;--bg:#101726;--fg:#edf3ff;--muted:#adbed9;--edge:#33415c;--rose:#3269da;--ready:#7de2be}}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid #5487f6;outline-offset:2px}
+header{display:flex;gap:10px;align-items:center;background:var(--panel)}
+header img{width:34px;height:34px}
+.identity{flex:1;min-width:0}
+.identity h1{font-size:16px;margin:0}
+main{display:grid;gap:10px}
+.card{padding:12px;border-radius:12px;border:1px solid var(--edge);background:var(--panel)}
+.switch{display:flex;justify-content:space-between;gap:12px;cursor:pointer}
+.switch small{margin-top:4px;font-weight:400}
+.switch input{appearance:none;flex:none;width:36px;height:21px;border:1px solid var(--edge);border-radius:14px;background:var(--bg);margin:0;cursor:pointer}
+.switch input:before{content:"";display:block;width:13px;height:13px;margin:3px;background:var(--muted);border-radius:50%}
+.switch input:checked{background:var(--rose);border-color:var(--rose)}
+.switch input:checked:before{background:white;margin-left:18px}
+@media(forced-colors:active){.switch input{appearance:auto}.switch input:before{display:none}}
+#connection[data-ready=true]{color:var(--ready)}
+#receipt{border:0;border-top:1px solid var(--edge);border-radius:0;padding:8px 0 0;margin:8px 0 0}
+#last{margin:0;font-weight:500}
+#fallback{margin-bottom:0}
+.copy{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px}
+.copy strong{min-width:0;overflow-wrap:anywhere}.copy button{flex:none;width:auto!important;margin:0!important}
+details{margin-top:0}
 </style>
-<header><h1><b>↓</b> Relay</h1><small>Send direct download links to your desktop.</small><small id="connection" role="status">Checking desktop connection…</small></header>
-<main><button id="scan" class="primary">Find files on this page</button>
-<section hidden id="panel">
-<div class="row"><input id="query" type="search" placeholder="Filter by name"><select id="type"><option>All files</option><option>Media</option><option>Images</option><option>Documents</option><option>Other</option></select></div>
-<div class="row"><button id="all">Select visible</button><button id="none">Clear</button></div>
-<small id="summary" role="status"></small><div id="list"></div><button id="send" class="primary">Send to Relay</button>
+<header>
+  <img src="icon.png" alt="">
+  <div class="identity"><h1>Relay Companion</h1><small id="connection" role="status">Checking desktop connection…</small></div>
+  <button id="openDesktop" disabled>Open Relay</button>
+</header>
+<main>
+<section class="card">
+  <label class="switch">
+    <span><strong>Automatic capture</strong><small>Send eligible files while Relay is open. The browser keeps a paused copy.</small></span>
+    <input id="auto" type="checkbox" role="switch" disabled>
+  </label>
 </section>
-<small id="last" role="status"></small>
-<section id="receipt" hidden aria-label="Last handoff">
-<small id="received"></small><strong id="filename"></strong><small id="destination"></small>
+<section class="card" aria-label="Recent handoff">
+  <small id="last" role="status">No handoffs in this browser session.</small>
+  <div id="receipt" hidden><small id="received"></small><strong id="filename"></strong><small id="destination"></small></div>
 </section>
-<section id="fallback" hidden><small id="pausedFile"></small><button id="handback">Pause in Relay and resume in browser</button></section>
-<label><input id="auto" type="checkbox"> Automatic download capture</label>
-<small>Pauses supported browser downloads and sends the URL to Relay. Keep the browser copy until Relay finishes. Login cookies stay in your browser.</small>
-<details><summary>Capture rules</summary>
+<section id="fallback" hidden class="card" aria-label="Paused browser copies">
+  <strong>Paused browser copies</strong>
+  <small>Resume a copy after Relay confirms its transfer is stopped.</small>
+  <div id="fallbackList"></div>
+</section>
+<details><summary>Capture preferences</summary>
 <div class="grid"><label><input type="checkbox" id="documents" checked>Documents</label><label><input type="checkbox" id="archives" checked>Archives</label><label><input type="checkbox" id="media" checked>Audio &amp; video</label><label><input type="checkbox" id="images" checked>Images</label></div>
 <label>Minimum size in KB<input id="minKB" type="number" min="0" max="100000000" value="0"></label>
 <small>Use 0 to include unknown sizes. Larger minimums skip them.</small>
 <label for="ignored">Ignore these domains and their subdomains</label>
 <textarea id="ignored" rows="2" placeholder="example.org, files.example.net"></textarea>
-<button class="primary" id="saveRules">Save capture rules</button>
+<button class="primary" id="saveRules">Save preferences</button>
 <small id="feedback" role="status"></small>
 </details>
+<div class="card"><button id="scan" class="primary">Find files on this page</button>
+<section hidden id="panel">
+<div class="row"><input id="query" aria-label="Filter by name" type="search" placeholder="Filter by name"><select id="type" aria-label="File type"><option>All files</option><option>Media</option><option>Images</option><option>Documents</option><option>Other</option></select></div>
+<div class="row"><button id="all">Select visible</button><button id="none">Clear</button></div>
+<small id="summary" role="status"></small><div id="list"></div><button id="send" class="primary">Send to Relay</button>
+</section>
+</div>
 </main><script src="popup.js"></script></html>
