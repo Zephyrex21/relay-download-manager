@@ -1,5 +1,11 @@
 # Architecture and decisions
 
+## Relay 9.0 stable integration
+
+The bundled worker is selected by default for a new single HTTPS link entered in the desktop. A fresh redirect can switch to the standard engine before any checkpoint exists. Existing jobs, browser handoff and other protocols continue through their applicable engine. Stable setup compresses the worker for distribution and installs the uncompressed, hash-verified executable.
+
+The installer retains the Hyperion development install and library identifiers for in-place upgrades. Relay 8 stays side by side. The first-launch copy into a fresh Relay 9 library uses a new staging identity for each pending job and copies its saved ranges. It leaves the original library and partial files available for rollback.
+
 ## Baseline
 
 WPF and the browser host drive the same 8.x Engine. The queue pump starts job threads. HTTP uses HttpWebRequest, a global network gate, bounded segment threads and an interlocked index. Adaptive mode creates extra fixed pieces, without splitting an active interval. FTP has its own request path. Data lives in an XML-serialized Library. Save writes a sibling .new file then replaces or moves it. Jobs reference .relay-<id> folders containing numbered .part files and sometimes assembled.tmp. A supplied SHA-256 is checked before moving a complete candidate. Recovery of an alternate source uses separate staging.

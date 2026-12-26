@@ -1,4 +1,6 @@
-# Relay 9.0 HYPERION
+# Relay 9 Hyperion roadmap
+
+[Relay 9.0.0](docs/9.0.0.md) is the stable baseline. The 9.0.x line is for reliability and compatibility fixes. See the [9.1 roadmap](docs/9.1-roadmap.md) for deferred competitive work.
 
 This is the active engineering roadmap. It supersedes the earlier 8.x proposal for future work. The source plan is the owner-supplied Engineering Master Plan v1.0, SHA-256 `6bb3636b4d616dd6c2980b9b7a66f003f0bdacd980aae6676e3530bf2f028af3`. The original document stays outside the public tree. See [audit](docs/hyperion/AUDIT.md), [decisions](ARCHITECTURE.md), [evidence](BENCHMARKS.md), [threat model](SECURITY.md) and [phase log](docs/hyperion/PHASES.md).
 

@@ -1,6 +1,6 @@
 # Changes
 
-## 9.0.0 · Hyperion stable candidate
+## 9.0.0 · Hyperion Stable
 
 - Default to Hyperion when adding a single HTTPS link in the desktop. Fresh redirects can retry through the standard engine.
 - Copy a closed Relay 8 library into a fresh Relay 9 profile with private staging directories for imported partial files.

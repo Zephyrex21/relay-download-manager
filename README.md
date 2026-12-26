@@ -6,12 +6,12 @@
 <p align="center">
   <a href="https://relay-download-manager.vercel.app"><strong>Official website</strong></a>
   · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/latest"><strong>Download Relay</strong></a>
-  · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.7"><strong>Hyperion Dev 7 preview</strong></a>
+  · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.7"><strong>Previous Hyperion preview</strong></a>
 </p>
 <p align="center">
   <img alt="Platform: Windows x64 and x86" src="https://img.shields.io/badge/platform-Windows%20x64%20%2B%20x86-1473EF">
   <img alt="Development 9.0.0-dev.7" src="https://img.shields.io/badge/Hyperion-9.0.0--dev.7-8b5cf6">
-  <img alt="Stable 8.2" src="https://img.shields.io/badge/stable-8.2-1473EF">
+  <img alt="Stable 9.0" src="https://img.shields.io/badge/stable-9.0-1473EF">
   <img alt="Runtime: .NET Framework 4.8" src="https://img.shields.io/badge/runtime-.NET%20Framework%204.8-512BD4">
   <a href="https://github.com/Zephyrex21/relay-download-manager/actions"><img alt="Build checks" src="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/ci.yml/badge.svg"></a>
 </p>
@@ -28,14 +28,14 @@
 
 **Dev 3 · Queue efficiency.** Hyperion returns unused connections to the queue as soon as it knows how many a transfer can use. Other jobs can start while a single stream is still running.
 
-**Try [Dev 7](docs/9.0.0-dev.7.md).** Install the setup, open **New download**, paste one direct HTTPS URL and select **Use Hyperion for this download**. The selection applies to one job. Existing jobs keep their engine.
+**Use [Hyperion Stable](docs/9.0.0.md).** Open **New download** and paste one HTTPS link. It uses Hyperion by default. Uncheck the engine option to use the standard engine. Existing jobs keep their engine.
 
-**Public preview · 9.0.0-dev.7.** The [Hyperion preview](docs/9.0.0-dev.7.md) installs alongside Relay 8.x with a separate library. Open **Settings → About Relay → Run sample** to transfer and verify an 8 MiB file on your PC. You can also enable Hyperion for a direct HTTPS download. For daily use, choose **8.2.0 stable**.
+**Archived preview · 9.0.0-dev.7.** The [Hyperion preview](docs/9.0.0-dev.7.md) installs alongside Relay 8.x with a separate library. Open **Settings → About Relay → Run sample** to transfer and verify an 8 MiB file on your PC. You can also enable Hyperion for a direct HTTPS download. For daily use, choose **9.0.0 stable**.
 
 | Stage | Progress |
 | --- | --- |
 | Baseline | Rebuilt the 8.3 development source and recorded transfer results on Windows. |
-| Compatibility | Tested copying and reopening synthetic 8.0, 8.2 and 8.3 libraries. Live migration is still pending. |
+| Compatibility | Tested copying and reopening synthetic 8.0, 8.2 and 8.3 libraries. The first-launch copy from 8.2 into a fresh 9.0 library has separate staging and preserves the original. |
 | Transfer engine | Testing parallel writes, pause and resume, bandwidth sharing and work redistribution on x64 and x86. |
 | Next | Test storage failures and recovery across 1,000 seeded trials. Measure CPU and memory on more machines. |
 | Before release | Verify browser handoff, large libraries, accessibility, upgrade and rollback. Publish comparisons and test opt-in builds before stable. |
@@ -66,7 +66,16 @@ Relay is a native Windows download manager with parallel connections, a flexible
 
 Relay requires .NET Framework 4.8. Current builds are unsigned. Verify your download and back up your library before updating. Quit Relay before running setup.
 
-**8.2.0 Stable · Browser handoff**
+**9.0.0 · Hyperion Stable**
+
+Hyperion is the default for new single HTTPS links added in the desktop. Browser handoff, batches and other supported protocols use the standard engine.
+
+- [64-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0/Relay-9.0.0-x64-Setup.exe)
+- [32-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0/Relay-9.0.0-x86-Setup.exe)
+- [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0/SHA256SUMS.txt)
+- [Upgrade and rollback guide](docs/9.0.0.md)
+
+**8.2.0 · Previous stable release**
 
 Review links before sending them, check the desktop connection and return eligible captures to your browser. Includes download recovery from 8.1. Reload the updated extension after exporting it from Browser integration.
 
@@ -87,7 +96,7 @@ These setups include the local Hyperion test. Choose one architecture. The previ
 
 ## Build from source
 
-To build both experimental setups on 64-bit Windows, install the .NET 10 SDK and run these commands from the repository root. The first build downloads runtime packs.
+To build both Hyperion setups on 64-bit Windows, install the .NET 10 SDK and run these commands from the repository root. The first build downloads runtime packs.
 
 ```powershell
 ./build-hyperion.ps1
