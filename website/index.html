@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relay — Download Manager for Windows</title>
-<meta name="description" content="Download Relay for Windows. Choose stable 8.2, Hyperion Dev 6 or a previous Windows release. Schedule batches, resume supported transfers and track the progress of every file in one desktop app.">
+<meta name="description" content="Download Relay for Windows. Choose stable 8.2, Hyperion Dev 7 or a previous Windows release. Schedule batches, resume supported transfers and track the progress of every file in one desktop app.">
 <meta name="theme-color" content="#05070d">
 <meta property="og:title" content="Relay — Download Manager for Windows">
 <meta property="og:description" content="Explore the Relay download manager for Windows and get the latest build.">
@@ -71,7 +71,7 @@
 <section class="intro" aria-labelledby="headline">
   <div class="wrap hero">
     <div class="copy-block">
-      <button class="update" data-open="release"><span>9.0 Dev 6</span> Try Hyperion <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button>
+      <button class="update" data-open="release"><span>9.0 Dev 7</span> Try Hyperion <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button>
       <h1 id="headline" aria-label="Downloads, under control.">Downloads,<span class="words" aria-hidden="true"><em>under control.</em></span></h1>
       <p>Relay is a download manager for Windows. Speed up large files, resume interrupted transfers, and schedule batches for later.</p>
       <div class="actions">
@@ -224,27 +224,27 @@
 </section>
 <section class="section wrap hyperion" id="hyperion" aria-labelledby="hyperion-title" data-reveal>
   <div class="hyp-copy">
-    <div class="eyebrow">Experimental · 9.0.0-dev.6</div>
+    <div class="eyebrow">Experimental · 9.0.0-dev.7</div>
     <h2 id="hyperion-title">Relay 9.0<br><span>Hyperion</span></h2>
     <p>Share a speed limit across downloads. Hyperion uses up to eight connections for a direct HTTPS file and checks saved blocks before resuming.</p>
-    <button class="btn primary" data-open="downloads" data-version="experimental"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Get Dev 6 setup</button>
+    <button class="btn primary" data-open="downloads" data-version="experimental"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Get Dev 7 setup</button>
     <p class="hyp-note">Installs alongside Relay 8. Choose Hyperion per download. Your other transfers stay on the standard engine.</p>
     <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/ROADMAP.md">See the roadmap <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
   </div>
   <div class="hyp-panel">
     <div class="hyp-compare">
       <h3>Fewer requests for the same file</h3>
-      <p>129 MiB local test · Data ranges</p>
-      <div><span>Dev 5</span><i></i><b>129</b></div>
+      <p>64 MiB local test · HTTP requests</p>
       <div><span>Dev 6</span><i></i><b>65</b></div>
+      <div><span>Dev 7</span><i></i><b>17</b></div>
       <small>Both files matched the original. Request counts alone don’t measure speed.</small>
     </div>
     <ol>
-      <li><h3>New in Dev 6</h3><p>Dev 6 shares capped bandwidth by download. Larger files use larger blocks to reduce the number of requests.</p></li>
-      <li><h3>Recovery checks</h3><p>Relay resumed 1,000 interrupted downloads in a local 64-bit test. Half the runs included a damaged block. Every file matched the original.</p></li>
+      <li><h3>New in Dev 7</h3><p>Median transfer time fell from 1.486 to 1.243 seconds across five local runs per build.</p></li>
+      <li><h3>Recovery checks</h3><p>Dev 6 resumed 1,000 interrupted downloads in a local 64-bit test. Half the runs included a damaged block. Every file matched the original.</p></li>
       <li><h3>Up next</h3><p>Test recovery with several connections at once and compare results across more Windows PCs.</p></li>
     </ol>
-    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/BENCHMARKS.md#dev-6-range-counts">See test details <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/BENCHMARKS.md#dev-7-medium-file-ranges">See test details <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
   </div>
 </section>
 
@@ -253,7 +253,7 @@
     <div class="eyebrow">Version history</div>
     <h2 id="history-title">Previous releases</h2>
     <p>Choose a Windows build to see its downloads and checksums. Back up your library before switching versions.</p>
-    <button class="text-action" data-open="downloads" data-version="experimental">Latest experimental · Dev 6 <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button>
+    <button class="text-action" data-open="downloads" data-version="experimental">Latest experimental · Dev 7 <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button>
   </div>
   <div class="history-list">
     <div class="history-filter" role="group" aria-label="Filter previous releases" hidden>
@@ -262,8 +262,18 @@
       <button data-track="Beta" aria-pressed="false">Beta</button>
       <button data-track="Stable" aria-pressed="false">Stable</button>
     </div>
-    <details data-version-id="9.0.0-dev.6" data-track-name="Experimental" open>
-      <summary><span class="version-tag">Experimental</span><span>Relay 9.0.0-dev.6<small>Latest preview · Shared bandwidth</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary>
+    <details data-version-id="9.0.0-dev.7" data-track-name="Experimental" open>
+      <summary><span class="version-tag">Experimental</span><span>Relay 9.0.0-dev.7<small>Latest preview · Fewer range requests</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary>
+      <div class="old-build"><p>New 64 MiB transfers use 17 requests, including the initial probe.</p>
+        <div class="old-files">
+          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.7/Relay-9.0.0-dev.7-x64-Setup.exe" aria-label="Relay 9.0.0-dev.7 x64 Setup"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>x64 setup</a>
+          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.7/Relay-9.0.0-dev.7-x86-Setup.exe" aria-label="Relay 9.0.0-dev.7 x86 Setup"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>x86 setup</a>
+        </div>
+        <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.7">Release notes</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.7/SHA256SUMS.txt">SHA-256 checksums</a></div>
+      </div>
+    </details>
+    <details data-version-id="9.0.0-dev.6" data-track-name="Experimental">
+      <summary><span class="version-tag">Experimental</span><span>Relay 9.0.0-dev.6<small>Shared bandwidth</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary>
       <div class="old-build"><p>Share bandwidth across downloads and use larger blocks for large files.</p>
         <div class="old-files">
           <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.6/Relay-9.0.0-dev.6-x64-Setup.exe" aria-label="Relay 9.0.0-dev.6 x64 Setup"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>x64 setup</a>
@@ -274,20 +284,20 @@
     </details>
     <details data-version-id="9.0.0-dev.5" data-track-name="Experimental" data-source-only>
       <summary><span class="version-tag">Source only</span><span>Relay 9.0.0-dev.5<small>Checkpoint efficiency</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary>
-      <div class="old-build"><p>Dev 5 is included in Dev 6. No separate installer was published.</p>
-        <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/tree/8ff66bbfb92f2cb745c9b1e07ff7fce357c71071">View Dev 5 source</a><button data-open="downloads" data-version="experimental">Get Dev 6 setup</button></div>
+      <div class="old-build"><p>Dev 5 is included in Dev 7. No separate installer was published.</p>
+        <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/tree/8ff66bbfb92f2cb745c9b1e07ff7fce357c71071">View Dev 5 source</a><button data-open="downloads" data-version="experimental">Get Dev 7 setup</button></div>
       </div>
     </details>
     <details data-version-id="9.0.0-dev.4" data-track-name="Experimental" data-source-only>
       <summary><span class="version-tag">Source only</span><span>Relay 9.0.0-dev.4<small>Interrupted range recovery</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary>
-      <div class="old-build"><p>Dev 4 is included in Dev 6. No separate installer was published.</p>
-        <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/tree/ff37d9770c9d2770f913acf02a079be49c16cb3e">View Dev 4 source</a><button data-open="downloads" data-version="experimental">Get Dev 6 setup</button></div>
+      <div class="old-build"><p>Dev 4 is included in Dev 7. No separate installer was published.</p>
+        <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/tree/ff37d9770c9d2770f913acf02a079be49c16cb3e">View Dev 4 source</a><button data-open="downloads" data-version="experimental">Get Dev 7 setup</button></div>
       </div>
     </details>
     <details data-version-id="9.0.0-dev.3" data-track-name="Experimental" data-source-only>
       <summary><span class="version-tag">Source only</span><span>Relay 9.0.0-dev.3<small>Connection sharing</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary>
-      <div class="old-build"><p>Dev 3 is included in Dev 6. No separate installer was published.</p>
-        <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/tree/7fcbf35c125660426023b49b7edb412f4bff27e1">View Dev 3 source</a><button data-open="downloads" data-version="experimental">Get Dev 6 setup</button></div>
+      <div class="old-build"><p>Dev 3 is included in Dev 7. No separate installer was published.</p>
+        <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/tree/7fcbf35c125660426023b49b7edb412f4bff27e1">View Dev 3 source</a><button data-open="downloads" data-version="experimental">Get Dev 7 setup</button></div>
       </div>
     </details>
     <details data-version-id="9.0.0-dev.2" data-track-name="Experimental">
@@ -365,7 +375,7 @@
 <p>Windows · .NET Framework 4.8 · Unsigned</p>
 <div class="channels" role="group" aria-label="Choose release">
 <button data-channel="stable" aria-pressed="true">8.2.0 Stable</button>
-<button data-channel="experimental" aria-pressed="false">9.0 Dev 6</button>
+<button data-channel="experimental" aria-pressed="false">9.0 Dev 7</button>
 </div>
 <div data-build="stable">
 <div class="channels architectures" role="group" aria-label="Windows architecture">
@@ -385,26 +395,26 @@
 </div>
 <div data-build="experimental" hidden>
   <div class="hyp-build">
-    <h3>Relay 9.0.0-dev.6 · Hyperion</h3>
+    <h3>Relay 9.0.0-dev.7 · Hyperion</h3>
     <p>This preview uses a separate library. In <strong>New download</strong>, paste one direct HTTPS link and select <strong>Use Hyperion for this download</strong>. Redirects require the standard engine.</p>
   </div>
   <article class="build">
-    <div><h3>Windows 64-bit · x64</h3><span>Relay-9.0.0-dev.6-x64-Setup.exe</span></div>
-    <a class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.6/Relay-9.0.0-dev.6-x64-Setup.exe" aria-label="Download Relay 9.0.0-dev.6 x64 experimental setup"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Get x64 setup</a>
+    <div><h3>Windows 64-bit · x64</h3><span>Relay-9.0.0-dev.7-x64-Setup.exe</span></div>
+    <a class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.7/Relay-9.0.0-dev.7-x64-Setup.exe" aria-label="Download Relay 9.0.0-dev.7 x64 experimental setup"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Get x64 setup</a>
   </article>
   <article class="build">
-    <div><h3>Windows 32-bit · x86</h3><span>Relay-9.0.0-dev.6-x86-Setup.exe</span></div>
-    <a class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.6/Relay-9.0.0-dev.6-x86-Setup.exe" aria-label="Download Relay 9.0.0-dev.6 x86 experimental setup"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Get x86 setup</a>
+    <div><h3>Windows 32-bit · x86</h3><span>Relay-9.0.0-dev.7-x86-Setup.exe</span></div>
+    <a class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.7/Relay-9.0.0-dev.7-x86-Setup.exe" aria-label="Download Relay 9.0.0-dev.7 x86 experimental setup"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Get x86 setup</a>
   </article>
-  <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.6">Preview notes</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.6/SHA256SUMS.txt">Checksums</a></div>
+  <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.7">Preview notes</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.7/SHA256SUMS.txt">Checksums</a></div>
 </div>
 <a class="history-jump" href="#releases">Previous releases <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
 <div class="status" role="status"></div></dialog>
-<dialog id="release" aria-labelledby="release-title"><button class="round close" aria-label="Close" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button><div class="eyebrow">Release notes</div><h2 id="release-title">Relay 9.0 Dev 6</h2>
+<dialog id="release" aria-labelledby="release-title"><button class="round close" aria-label="Close" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button><div class="eyebrow">Release notes</div><h2 id="release-title">Relay 9.0 Dev 7</h2>
 <article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg><div><h3>Try the Hyperion engine</h3><p>Choose Hyperion in New download for direct HTTPS files. On supported servers, Relay checks saved blocks before it resumes. Single streams restart after a pause.</p></div></article>
-<article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg><div><h3>Share bandwidth by download</h3><p>Dev 6 gives each download a turn under a shared speed limit. Larger transfers use fewer requests while older checkpoints keep their block sizes.</p></div></article>
-<button class="btn primary" data-open="downloads" data-version="experimental">Get 9.0.0-dev.6 setup</button>
+<article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg><div><h3>Fewer requests per file</h3><p>New 64 MiB downloads use 4 MiB blocks. Existing jobs keep their saved block sizes when you resume.</p></div></article>
+<button class="btn primary" data-open="downloads" data-version="experimental">Get 9.0.0-dev.7 setup</button>
 <h2>Relay 8.2.0 Stable</h2>
 <article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-shield"/></svg><div><h3>Send links with confidence</h3><p>See when Relay is connected, review your selection and check the receipt after sending links.</p></div></article><article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-time"/></svg><div><h3>Switch back to your browser</h3><p>Find transfers with the From browser filter. For an eligible capture, Relay confirms the pause before your browser resumes its own copy.</p></div></article><article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg><div><h3>Choose your Windows build</h3><p>Install Relay or run it directly on 32-bit and 64-bit Windows. The filename shows the exact version and architecture.</p></div></article><button class="btn primary" data-open="downloads" data-version="stable">Get 8.2.0 Stable</button></dialog>
-<noscript><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.2.0">Relay 8.2.0 stable downloads</a> · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.6">Relay 9.0.0-dev.6 experimental setups</a></noscript>
+<noscript><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.2.0">Relay 8.2.0 stable downloads</a> · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0-dev.7">Relay 9.0.0-dev.7 experimental setups</a></noscript>
 </body></html>

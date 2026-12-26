@@ -21,9 +21,9 @@ Work proceeds in order. Verify the exit criteria before advancing. Keep 8.x avai
 | 10 Comparative verification | Planned | Independent review, security audit, complete compatibility and benchmark matrices, explicit wins, ties and losses. |
 | 11 Release | Planned | Opt-in alpha, beta and stable gates. Verify installation, removal, rollback, registration, checksums, signing status and recovery documentation. |
 
-## Work queue after Dev 6
+## Work queue after Dev 7
 
-Dev 3–6 extended the opt-in transfer engine with earlier slot release, partial range retries, incremental block hashing, capped bandwidth sharing and larger blocks. The public [Dev 6 notes](docs/9.0.0-dev.6.md) describe usage and limitations. Development builds are milestones within Phase 2. They do not advance the phase number.
+Dev 3–7 extended the opt-in transfer engine with earlier slot release, partial range retries, incremental block hashing, capped bandwidth sharing and larger blocks. The public [Dev 7 notes](docs/9.0.0-dev.7.md) describe usage and limitations. Development builds are milestones within Phase 2. They do not advance the phase number.
 
 1. **Close Phase 2.** The [1 GiB loopback pilot](BENCHMARKS.md#large-file-pilot) covers two local origins. The [10 GiB x64 check](BENCHMARKS.md#10-gib-transfer-check) passed on one host. Compare 8.x and Hyperion on identical large files, mixed origins and throttled links. Measure CPU, RAM, disk I/O, retries, tail latency and the cost of interrupted large blocks. Include x86 and resource-constrained hardware. Test cancellation and verify every file.
 2. **Guardian recovery.** The [1,000-trial x64 checkpoint run](docs/hyperion/PHASES.md#1000-seeded-checkpoint-recoveries) and five publication checks passed. Extend randomized interruptions to concurrent writes and final publication. Include storage exhaustion, changed servers and damaged journals. Keep physical power-loss tests separate.

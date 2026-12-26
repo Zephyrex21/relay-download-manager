@@ -374,6 +374,6 @@ dialog .btn{width:fit-content}
 .hyp-compare div{display:grid;grid-template-columns:auto 1fr 3ch;align-items:center;gap:12px;margin:14px 0;font-size:.94rem;font-variant-numeric:tabular-nums}
 .hyp-compare b{text-align:right}
 .hyp-compare i{height:9px;border-radius:9px;background:var(--sub);opacity:.55}
-.hyp-compare div:last-of-type i{width:calc(100% * 65 / 129);opacity:1;background:linear-gradient(90deg,#7164ff,#dc65b2,#ff9059)}
+.hyp-compare div:last-of-type i{width:calc(100% * 17 / 65);opacity:1;background:linear-gradient(90deg,#7164ff,#dc65b2,#ff9059)}
 @media(prefers-reduced-motion:no-preference){.hyp-compare i{transform-origin:left;animation:range-grow .85s ease-out both}.hyp-compare div:last-of-type i{animation-delay:.15s}}
 @keyframes range-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
