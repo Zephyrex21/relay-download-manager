@@ -1,12 +1,28 @@
 {
   "manifest_version": 3,
-  "name": "Relay 9 • Send to desktop",
-  "description": "Send direct file links to Relay. Optional automatic capture keeps a paused browser copy as a fallback.",
-  "version": "9.0.0",
-  "version_name": "9.0.0",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtZhGTu0ig+1lnUEGfTPr8/N1Q9RWKvQukhOP9Rup6a8tXmMGK9TKe9SQiicsz3YKU1NecrGDS0BVFAXPXTcc8jfGBF2LT3habGLbGQgNtyhTY5smvkpDk5nV6HFi5VPSR5zDMOxlG6fzF6iCjzRaGOLuGAxkXKKd1NE9d3hocr+p13WaNp9CPkR1QwmtWjaVCd/xWRA3zhzDcRsIhp1UQdiInNpGKOteg5jnvxeEBALCI3GdJIXlvIHBvAnSWhdZC2d7XoAciwdxXGtwPD1kUjhT1vfF39kMXYT6hU6aKI7oPb+T0ZFZq9RZWFX4WNDQGDBrbvKX+3MWZh1aUd2O9QIDAQAB",
-  "permissions": ["nativeMessaging", "contextMenus", "storage", "downloads", "activeTab", "scripting"],
+  "name": "Relay Companion",
+  "description": "Send direct downloads to Relay Desktop with an optional browser fallback.",
+  "version": "9.1.0.1",
+  "version_name": "9.1.0-dev.1",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4iVaTZR8YNcHxXY2DaYKCKo0j4RoBzPFvM9aJwQMz1f3RhH0N63/SF7FWezYiuu9NhvPxy593wpFSnBm7A+/qSVuFjd7W7lF2QlvnJfomBbKeer+7YyFhDMW1WoQs9RHhjEFFEleCxh5VxhhOb3c0/WuzpSZ5OFH2zBSluseygrVjHRrY9dVaYLX0tTH7oFKkGPurjA8Igg3V/XcSjdhWVDtB1A15rgZ7+ze74RIrmd1vOh+pF4r+EgY08VEyDf5Kp1pMcAhHJnCD4xdnwDEAWoH4FJwoIRKgUbQP2q1wImwQi5XAwtluUm1RVCF22w2+FUJHPVnKUEvT/GjaZ1cIwIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "contextMenus",
+    "storage",
+    "downloads",
+    "activeTab",
+    "scripting"
+  ],
   "incognito": "not_allowed",
-  "background": { "service_worker": "worker.js" },
-  "action": { "default_title": "Relay capture", "default_popup": "popup.html" }
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "Relay Companion",
+    "default_popup": "popup.html",
+    "default_icon": "icon.png"
+  },
+  "icons": {
+    "48": "icon.png"
+  }
 }

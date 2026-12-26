@@ -12,6 +12,7 @@ using System.Diagnostics;
 namespace Relay {
 public partial class Job {
     public string BrowserRequestId;
+    internal bool BrowserCapture { get {return BrowserRequestId!=null && BrowserRequestId.StartsWith("capture:",StringComparison.Ordinal);} }
     [System.ComponentModel.DefaultValue(false)] public bool Hyperion;
     [System.ComponentModel.DefaultValue(0L)] public long HyperionSaved;
     [System.ComponentModel.DefaultValue(false)] public bool AutomaticHyperion;
@@ -310,14 +311,18 @@ public partial class Engine {
             if(closing || String.IsNullOrEmpty(requestId) || !requestId.StartsWith("capture:",StringComparison.Ordinal))
                 throw new InvalidOperationException("Invalid capture.");
             var job=Data.Items.SingleOrDefault(j=>j.BrowserRequestId==requestId);
-            if(job==null || job.State=="Completed")throw new InvalidOperationException("Capture unavailable.");
+            if(job==null){
+                if(Data.History.Any(j=>j.BrowserRequestId==requestId))throw new InvalidOperationException("Capture is archived.");
+                return null;
+            }
+            if(job.State=="Completed")throw new InvalidOperationException("Capture already completed.");
             Pause(job);
             return job;
         }
     }
     // Persist the request ID with the job, so a lost acknowledgement can be
     // retried after an app restart without creating another file.
-    public Job AcceptBrowserLink(string text,string requestId){
+    public Job AcceptBrowserLink(string text,string requestId,bool automatic=false){
         var url=Parse(text);
         if(url.Scheme=="ftp" || (requestId!=null && !Regex.IsMatch(requestId,@"\A[A-Za-z0-9:._-]{1,96}\z")))
             throw new ArgumentException("Invalid browser request.");
@@ -331,10 +336,15 @@ public partial class Engine {
                     return prior;
                 }
             }
-            if(Data.SkipDuplicates && Data.Items.Any(j=>j.Url==url.AbsoluteUri))
-                throw new InvalidOperationException("Link already in the library.");
+            if((automatic || Data.SkipDuplicates) && Data.Items.Any(j=>j.Url==url.AbsoluteUri &&
+                (j.State!="Completed" || File.Exists(j.Output))))
+                return null;
             var added=Insert(url.AbsoluteUri,Data.Folder,null,null,Data.DefaultQueue,Data.HoldBrowser);
             added.BrowserRequestId=requestId;
+#if HYPERION
+            added.Hyperion=automatic && url.Scheme=="https" && File.Exists(WorkerPath);
+            added.AutomaticHyperion=added.Hyperion;
+#endif
             try{Save();return added;}
             catch{Data.Items.Remove(added);throw;}
         }
@@ -600,7 +610,7 @@ public partial class Engine {
             if(first>last) return;
             Fetch(j,first,last,j.Validator,r=>{
                 CheckRange(r,first,last,j.Total,j.Validator,j.Source);
-                if(j.RecoveryCopy && IsPage(r))throw new InvalidDataException("Expected a file, received a web page.");
+                if((j.RecoveryCopy || j.BrowserCapture) && IsPage(r))throw new InvalidDataException("Expected a file, received a web page.");
                 using(var output=new FileStream(j.Piece(i),FileMode.Append,FileAccess.Write,FileShare.Read))
                     Copy(j,r.GetResponseStream(),output,last-first+1,true,i);
             });
@@ -688,7 +698,7 @@ public partial class Engine {
         long length=-1;
         try {
             Retry(j,()=>Fetch(j,0,0,null,r=>{
-                if((j.Done>0 || j.PendingUrl!=null || j.RecoveryCopy) && IsPage(r))
+                if((j.Done>0 || j.PendingUrl!=null || j.RecoveryCopy || j.BrowserCapture) && IsPage(r))
                     throw new InvalidDataException("The link returned a web page. Check for a fresh download link.");
                 var match=Regex.Match(r.Headers["Content-Range"]??"", @"^bytes 0-0/(\d+)$");
                 if((int)r.StatusCode==206 && match.Success && long.TryParse(match.Groups[1].Value,out length) && length>0) {
@@ -727,7 +737,7 @@ public partial class Engine {
         if(token==null) {
             Retry(j,()=>Fetch(j,-1,-1,null,r=>{
                 if((int)r.StatusCode!=200) throw new InvalidDataException("Expected a complete response.");
-                if(j.RecoveryCopy && IsPage(r))throw new InvalidDataException("Expected a file, received a web page.");
+                if((j.RecoveryCopy || j.BrowserCapture) && IsPage(r))throw new InvalidDataException("Expected a file, received a web page.");
                 j.ServerUtc=Modified(r);j.Total=r.ContentLength; j.Done=0;Reserve(j,j.Total);
                 using(var output=File.Create(j.Piece(0))) Copy(j,r.GetResponseStream(),output,j.Total,true);
                 j.Total=j.Done;
@@ -753,6 +763,14 @@ public partial class Engine {
             }
         }
         if(new FileInfo(staging).Length!=j.Total) throw new IOException("File length mismatch.");
+        // A browser-authenticated file can become a sign-in page when fetched without cookies.
+        if(j.BrowserCapture){
+            using(var input=new BinaryReader(File.OpenRead(staging))){
+                var prefix=System.Text.Encoding.UTF8.GetString(input.ReadBytes(512)).TrimStart('\uFEFF',' ','\t','\r','\n');
+                if(Regex.IsMatch(prefix,@"\A(?:<!doctype\s+html\b|<html\b|<head\b|<body\b)",RegexOptions.IgnoreCase))
+                    throw new InvalidDataException("The link returned a web page. Resume the original download in the browser.");
+            }
+        }
         if(!String.IsNullOrEmpty(j.Expected) && !String.Equals(Tools.Digest(staging),j.Expected,StringComparison.OrdinalIgnoreCase)){
             if(candidate==null)j.Validator=null;
             throw new InvalidDataException("SHA-256 mismatch. File withheld. Check the source and expected checksum.");

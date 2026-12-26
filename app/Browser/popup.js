@@ -1,54 +1,85 @@
-const checkbox=document.getElementById("auto");
-chrome.storage.local.get(["auto","last"]).then(state=>{
-  checkbox.checked=!!state.auto;
-  document.getElementById("last").textContent=state.last||"Automatic capture is off by default.";
-});
-checkbox.onchange=()=>chrome.storage.local.set({auto:checkbox.checked});
-chrome.action.setBadgeText({text:""});
-const $=id=>document.getElementById(id);
-async function checkConnection(){
-  const label=$('connection');
-  try{
-    const reply=await chrome.runtime.sendNativeMessage('com.relaydownloads.hyperion',{action:'ping'});
-    if(!reply?.ok || !reply.version)throw Error();
-    label.textContent="Connected · "+reply.version+" · "+reply.arch;
-    label.dataset.ready="true";
-  }catch{label.textContent="Desktop unavailable · Check browser integration in Relay";}
+const native = 'com.relaydownloads.companion';
+const $ = id => document.getElementById(id);
+const checkbox = $('auto');
+chrome.storage.local.get('auto').then(({auto}) => { checkbox.checked = !!auto; checkbox.disabled = false; });
+checkbox.onchange = async () => {
+  try { await chrome.storage.local.set({auto: checkbox.checked}); }
+  catch { checkbox.checked = !checkbox.checked; $('last').textContent = 'Could not save automatic capture.'; }
+};
+async function checkConnection() {
+  const label = $('connection');
+  label.dataset.ready = 'false';
+  $('openDesktop').disabled = true;
+  try {
+    const reply = await chrome.runtime.sendNativeMessage(native, {action: 'ping'});
+    if (!reply?.ok || !reply.version) throw Error();
+    label.dataset.ready = String(!!reply.running);
+    label.textContent = (reply.running ? 'Connected' : 'Desktop closed') + ' · ' + reply.version + ' · ' + reply.arch;
+    $('openDesktop').disabled = false;
+  } catch { label.textContent = 'Setup needed · Enable the connection in Relay Desktop'; }
 }
+$('openDesktop').onclick = async () => {
+  $('openDesktop').disabled = true;
+  try {
+    const reply = await chrome.runtime.sendNativeMessage(native, {action: 'open'});
+    if (!reply?.ok) throw Error();
+  } catch { $('last').textContent = 'Could not open Relay. Start it from the Windows Start menu.'; }
+  await checkConnection();
+};
 checkConnection();
-async function pausedCopy(fallback){
-  const [copy]=await chrome.downloads.search({id:fallback.id});
-  return copy && !copy.incognito && copy.startTime===fallback.start && copy.paused && copy.state==='in_progress';
+
+async function showFallback() {
+  const state = await chrome.storage.session.get(null);
+  const copies = Object.entries(state).filter(([key]) => key.startsWith('capture.')).map(([, copy]) => copy);
+  const active = await chrome.downloads.search({state: 'in_progress', paused: true});
+  const list = $('fallbackList');
+  list.replaceChildren();
+  for (const copy of copies.sort((a, b) => b.at - a.at)) {
+    const match = active.find(item => !item.incognito && item.id === copy.id && item.startTime === copy.start);
+    if (!match) continue;
+    const button = document.createElement('button');
+    button.textContent = 'Resume in browser';
+    const name = document.createElement('strong');
+    name.textContent = match.filename?.split(/[\\/]/).pop() || 'Paused browser copy';
+    const row = document.createElement('div');
+    row.className = 'copy';
+    row.append(name, button);
+    list.append(row);
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const reply = await chrome.runtime.sendNativeMessage(native, {action: 'pauseCapture', requestId: copy.key});
+        if (reply?.requestId !== copy.key ||
+            !(reply.ok && ['Paused', 'Failed'].includes(reply.state)) && reply.code !== 'missing') throw Error();
+        const [current] = await chrome.downloads.search({id: copy.id});
+        if (!current || current.startTime !== copy.start || !current.paused || current.state !== 'in_progress') throw Error();
+        await chrome.downloads.resume(copy.id);
+        await chrome.storage.session.remove('capture.' + copy.id);
+        await chrome.storage.session.set({last: 'Resumed in the browser. Any saved Relay parts were kept.'});
+      } catch {
+        $('last').textContent = 'Could not confirm the switch. Open Relay to check before resuming from browser Downloads.';
+      } finally { button.disabled = false; }
+    };
+  }
+  $('fallback').hidden = !list.childElementCount;
 }
-async function showFallback(){
-  const {fallback}=await chrome.storage.session.get('fallback');
-  if(!fallback || !await pausedCopy(fallback))return;
-  $('pausedFile').textContent='Paused browser copy · '+fallback.name;
-  $('fallback').hidden=false;
-  $('handback').onclick=async()=>{
-    $('handback').disabled=true;
-    try{
-      if(!await pausedCopy(fallback))throw Error();
-      const reply=await chrome.runtime.sendNativeMessage('com.relaydownloads.hyperion',{action:'pauseCapture',requestId:fallback.key});
-      if(!reply?.ok || reply.requestId!==fallback.key || !['Paused','Failed'].includes(reply.state))throw Error();
-      if(!await pausedCopy(fallback))throw Error();
-      await chrome.downloads.resume(fallback.id);
-      $('fallback').hidden=true;
-      $('last').textContent='Browser download resumed. Relay kept the saved parts.';
-    }catch{
-      $('last').textContent='Could not confirm the switch. Check the transfer in both apps.';
-    }finally{$('handback').disabled=false;}
-  };
+function renderReceipt(receipt) {
+  $('receipt').hidden = !receipt?.name;
+  if (!receipt?.name) return;
+  $('received').textContent = 'Last accepted · ' + new Date(receipt.at).toLocaleTimeString();
+  $('filename').textContent = receipt.name;
+  $('destination').textContent = [receipt.folder, receipt.state, receipt.engine].filter(Boolean).join(' · ');
 }
-showFallback().catch(()=>{$('fallback').hidden=true;});
-function renderReceipt(receipt){
-  $('receipt').hidden=!receipt?.name;
-  if(!receipt?.name)return;
-  $('received').textContent="Received at "+new Date(receipt.at).toLocaleTimeString();
-  $('filename').textContent=receipt.name;
-  $('destination').textContent=[receipt.folder,receipt.state+" at handoff"].filter(Boolean).join(" · ");
+function updateStatus(state) {
+  $('last').textContent = state.last || 'No handoffs in this browser session.';
+  renderReceipt(state.receipt);
+  showFallback().catch(() => { $('fallback').hidden = true; });
 }
-chrome.storage.session.get("receipt").then(({receipt})=>renderReceipt(receipt));
+async function refreshStatus() { updateStatus(await chrome.storage.session.get(['last', 'receipt'])); }
+refreshStatus();
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session') refreshStatus();
+});
 let files=[],selected=new Set(),sending=false;
 const groups=["documents","archives","media","images"];
 chrome.storage.local.get(["groups","minKB","ignored"]).then(prefs=>{
@@ -126,21 +157,21 @@ $('send').onclick=async()=>{
   sending=true;
   const busy=flag=>{for(const key of ['scan','all','none','type','query'])$(key).disabled=flag;$('list').inert=flag;};
   busy(true);
-  const queue=[...selected];$('send').disabled=true;
+  let already=0;const queue=[...selected];$('send').disabled=true;
   try{
     for(const [i,file] of queue.entries()){
       $('last').textContent='Sending '+(i+1)+' of '+queue.length;
       file.requestId??=crypto.randomUUID();
-      const response=await chrome.runtime.sendNativeMessage('com.relaydownloads.hyperion',{url:file.url,requestId:file.requestId});
-      if(!response?.ok || (response.requestId && response.requestId!==file.requestId))throw Error();
+      const response=await chrome.runtime.sendNativeMessage(native,{action:'send',url:file.url,requestId:file.requestId});
+      if(response?.requestId!==file.requestId || (!response.ok && response.code!=="duplicate"))throw Error();
+      if(response.code==="duplicate")already++;
       selected.delete(file);
       delete file.requestId;
-      const receipt=response.name ? {name:response.name,folder:response.folder,state:response.state,at:Date.now()}:null;
+      const receipt=response.name ? {name:response.name,folder:response.folder,state:response.state,engine:response.engine,at:Date.now()}:null;
       renderReceipt(receipt);
       await chrome.storage.session.set({receipt});
     }
-    $('last').textContent='Sent to Relay.';
-    await chrome.storage.local.set({last:'Sent to Relay.'});
+    await chrome.storage.session.set({last:already ? (queue.length-already)+' accepted · '+already+' already in Relay.' : 'Sent to Relay.'});
   }catch{$('last').textContent='Could not send. Check Relay browser settings.';}
   sending=false;busy(false);render();
 };

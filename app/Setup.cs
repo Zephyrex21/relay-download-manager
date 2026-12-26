@@ -25,13 +25,13 @@ class RelaySetup {
     }
     static void Paths() {
         string uid="RelayTest-"+Guid.NewGuid().ToString("N");
-        root=test?Path.Combine(Path.GetTempPath(),uid):Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),"Programs","RelayHyperionDev");
+        root=test?Path.Combine(Path.GetTempPath(),uid):Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),"Programs",Release.Profile);
         app=Path.Combine(root,"Relay.exe");
         sample=Path.Combine(root,"Relay.Hyperion.exe");
         setup=Path.Combine(root,"RelaySetup.exe");
-        desktop=Path.Combine(test?root:Folder(Environment.SpecialFolder.DesktopDirectory),"Relay 9 Experimental.lnk");
-        menu=Path.Combine(test?root:Folder(Environment.SpecialFolder.Programs),"Relay 9 Experimental.lnk");
-        key=test?@"Software\"+uid:@"Software\Microsoft\Windows\CurrentVersion\Uninstall\RelayHyperionDev";
+        desktop=Path.Combine(test?root:Folder(Environment.SpecialFolder.DesktopDirectory),Release.Product+".lnk");
+        menu=Path.Combine(test?root:Folder(Environment.SpecialFolder.Programs),Release.Product+".lnk");
+        key=test?@"Software\"+uid:@"Software\Microsoft\Windows\CurrentVersion\Uninstall\"+Release.Profile;
     }
     static dynamic Link(string path) {
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
@@ -196,7 +196,7 @@ class RelaySetup {
             Shortcut(menu);
             if(addDesktop)Shortcut(desktop);
             using(var k=Registry.CurrentUser.CreateSubKey(key)){
-                k.SetValue("DisplayName","Relay 9 ("+Release.Architecture+")");
+                k.SetValue("DisplayName",Release.Product+" ("+Release.Architecture+")");
                 k.SetValue("DisplayVersion",Release.Label);
                 k.SetValue("DisplayIcon",app);
                 k.SetValue("InstallLocation",root);
@@ -229,9 +229,9 @@ class RelaySetup {
         if(preview!=null){Verify(sample,preview);File.Delete(sample);}
         File.Delete(app);
         if(!test){
-            string manifest=Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),"RelayHyperionDev","native-host.json");
-            foreach(var browser in new[]{@"Google\Chrome",@"Microsoft\Edge"}){
-                string branch=@"Software\"+browser+@"\NativeMessagingHosts\com.relaydownloads.hyperion";
+            string manifest=Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),Release.Profile,"native-host.json");
+            foreach(var browser in new[]{@"Google\Chrome",@"Microsoft\Edge",@"BraveSoftware\Brave-Browser"}){
+                string branch=@"Software\"+browser+@"\NativeMessagingHosts\"+Release.Host;
                 if((string)Registry.GetValue(@"HKEY_CURRENT_USER\"+branch,"",null)==manifest)
                     Registry.CurrentUser.DeleteSubKey(branch,false);
             }
@@ -286,7 +286,7 @@ class RelaySetup {
                 return 0;
             }
             using(var f=new Form()){
-                f.Text="Relay 9  ·  "+Release.Architecture; f.Icon=Icon.ExtractAssociatedIcon(self);
+                f.Text=Release.Product+"  ·  "+Release.Architecture; f.Icon=Icon.ExtractAssociatedIcon(self);
                 f.StartPosition=FormStartPosition.CenterScreen; f.FormBorderStyle=FormBorderStyle.FixedDialog;
                 f.MaximizeBox=false; f.MinimizeBox=false; f.BackColor=Color.White;
                 f.Font=new Font("Segoe UI",10); f.ClientSize=new Size(530,326);
@@ -310,7 +310,7 @@ class RelaySetup {
                     try {
                         if(ready){Process.Start(app); f.Close();return;}
                         Install(box.Checked);
-                        ready=true; title.Text="Relay is ready";info.Text="Open Relay 9 from your Start menu.";
+                        ready=true; title.Text="Relay is ready";info.Text="Open "+Release.Product+" from your Start menu.";
                         box.Visible=false;cancel.Text="Close";go.Text="Open Relay";
                     } catch(Exception ex) { MessageBox.Show(f,ex.Message,"Relay Setup",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
                 };
