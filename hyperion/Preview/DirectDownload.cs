@@ -72,6 +72,7 @@ internal sealed class DirectDownload : IProgress<ProgressSnapshot>
         catch(OperationCanceledException) { return 5; }
         catch(InvalidDataException) { return 6; }
         catch(HttpRequestException) { return 7; }
+        catch(RedirectRequiredException) { return 9; }
         catch(IOException) { return 8; }
         catch(Exception) { return 4; }
     }

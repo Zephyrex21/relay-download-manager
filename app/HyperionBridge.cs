@@ -23,6 +23,8 @@ public partial class Engine {
             return count;
         }
     }
+    sealed class HyperionRedirect : IOException { }
+
     string DownloadHyperion(Job j){
         if(j.Parts!=0 || j.PendingUrl!=null)
             throw new InvalidDataException("Keep this transfer on its original link or start a separate copy.");
@@ -35,17 +37,26 @@ public partial class Engine {
             j.Done=j.Total;
             return target;
         }
-        if(j.HyperionSaved>0 && !File.Exists(target+".partial.json"))
-            throw new InvalidDataException("Missing checkpoint. Reconnect the original drive or start a separate copy.");
+        if(j.HyperionSaved>0){
+            if(!File.Exists(target+".partial.json"))
+                throw new InvalidDataException("Missing checkpoint. Reconnect the original drive or start a separate copy.");
+            if(!File.Exists(target+".partial"))
+                throw new InvalidDataException("Missing partial file. Reconnect the original drive or start a separate copy.");
+        }
+        if(!File.Exists(WorkerPath))
+            throw new IOException("The Hyperion worker is missing. Run the matching Relay experimental installer, then retry.");
         Directory.CreateDirectory(j.Temp);
         WaitForServer(j);
         int slots=ClaimWorkers(j);
         try{
             j.Record("Hyperion · Direct transfer");
-            using(var file=File.OpenRead(WorkerPath))
+            // Hash the entire worker before launch. Keep the same read share
+            // until it exits so the verified executable cannot be replaced.
+            using(var file=new FileStream(WorkerPath,FileMode.Open,FileAccess.Read,FileShare.Read,
+                128*1024,FileOptions.SequentialScan))
             using(var sha=System.Security.Cryptography.SHA256.Create()){
                 if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=SampleBuild.Hash)
-                    throw new InvalidDataException("The Hyperion component does not match this build.");
+                    throw new InvalidDataException("The Hyperion worker does not match this build. Run the matching Relay experimental installer, then retry.");
                 var info=new ProcessStartInfo(WorkerPath,"--direct"){
                     UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
                 };
@@ -62,6 +73,12 @@ public partial class Engine {
                     if(child.ExitCode!=0 || j.HyperionDigest==null || !File.Exists(target)){
                         if(child.ExitCode==2 || child.ExitCode==4)
                             throw new IOException("Hyperion could not process the download request. Check your link and connection settings.");
+                        if(child.ExitCode==9){
+                            if(j.AutomaticHyperion && j.HyperionSaved==0 &&
+                                !File.Exists(target+".partial") && !File.Exists(target+".partial.json"))
+                                throw new HyperionRedirect();
+                            throw new InvalidDataException("Hyperion needs a direct link. Start a separate copy with the standard engine to follow redirects.");
+                        }
                         if(child.ExitCode==8)throw new IOException("Hyperion could not read or write the staged file.");
                         if(child.ExitCode==7)throw new IOException("Hyperion connection interrupted. Retry this transfer.");
                         throw new InvalidDataException("Hyperion could not verify the response. Check the direct link and checksum, or start a separate copy.");

@@ -14,6 +14,7 @@ public partial class Job {
     public string BrowserRequestId;
     [System.ComponentModel.DefaultValue(false)] public bool Hyperion;
     [System.ComponentModel.DefaultValue(0L)] public long HyperionSaved;
+    [System.ComponentModel.DefaultValue(false)] public bool AutomaticHyperion;
     public string HyperionDigest;
     [XmlIgnore] internal Action StopWorker;
     internal readonly object DebitGate=new object();
@@ -92,7 +93,7 @@ public class Library {
 public partial class Engine {
     readonly object gate = new object();
     readonly string file;
-    public readonly Library Data;
+    public Library Data { get; private set; }
     bool closing;
     readonly object limiter = new object();
     readonly Stopwatch elapsed = Stopwatch.StartNew();
@@ -205,6 +206,54 @@ public partial class Engine {
         lock(gate) return new Engine(Path.GetDirectoryName(file)).Data;
     }
 #endif
+    // Import only into a new library. Give pending jobs new staging paths
+    // so neither version can change the other version's saved bytes.
+    internal void ImportStableLibrary(string sourceRoot) {
+        lock(gate){
+            if(File.Exists(file) || Data.Items.Count!=0 || Data.History.Count!=0)
+                throw new InvalidOperationException("Relay 9 already has a library.");
+            var sourceFile=Path.Combine(sourceRoot,"library.xml");
+            if(!File.Exists(sourceFile) || (File.GetAttributes(sourceFile)&FileAttributes.ReparsePoint)!=0)
+                throw new InvalidDataException("The Relay 8 library file could not be read safely.");
+            var incoming=new Engine(sourceRoot).Data;
+            var prior=Data;
+            var created=new List<string>();
+            try{
+                foreach(var j in incoming.Items.Where(j=>j.State!="Completed")){
+                    string oldTemp=j.Temp;
+                    if(j.Hyperion)throw new InvalidDataException("Select a Relay 8 library.");
+                    j.Id=Guid.NewGuid().ToString("N");
+                    if(j.State=="Queued")j.State="Paused";
+                    if(j.Parts==0 || !Directory.Exists(oldTemp))continue;
+                    if((File.GetAttributes(oldTemp)&FileAttributes.ReparsePoint)!=0)
+                        throw new InvalidDataException("An 8.2 staging directory is a link.");
+                    for(int i=0;i<j.Parts;i++){
+                        string part=Path.Combine(oldTemp,i.ToString()+".part");
+                        if(!File.Exists(part))continue;
+                        if((File.GetAttributes(part)&FileAttributes.ReparsePoint)!=0)
+                            throw new InvalidDataException("An 8.2 partial file is a link.");
+                        if(!Directory.Exists(j.Temp)){
+                            Directory.CreateDirectory(j.Temp);
+                            created.Add(j.Temp);
+                        }
+                        File.Copy(part,j.Piece(i),false);
+                    }
+                }
+                Data=incoming;
+                Save();
+            }catch{
+                Data=prior;
+                foreach(var path in created){
+                    try {
+                        foreach(var part in Directory.EnumerateFiles(path,"*.part"))File.Delete(part);
+                        Directory.Delete(path);
+                    }catch(IOException){}catch(UnauthorizedAccessException){}
+                }
+                throw;
+            }
+        }
+    }
+
     public void Save() {
         lock(gate) {
             using(var s=File.Create(file+".new")) serializer.Serialize(s,Data);
@@ -296,12 +345,12 @@ public partial class Engine {
     public List<Job> AddList(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat=null,RoutePreview[] routes=null){
         return AddBatch(urls,folder,name,startUtc,group,held,skip,repeat,routes,false);
     }
-    public List<Job> AddHyperion(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat=null,RoutePreview[] routes=null){
+    public List<Job> AddHyperion(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat=null,RoutePreview[] routes=null,bool autoFallback=false){
 #if HYPERION
         if(urls.Length!=1 || !(urls[0].Scheme=="https" || (urls[0].Scheme=="http" && urls[0].IsLoopback)))
             throw new ArgumentException("Choose one direct HTTPS link for Hyperion.");
         if(!File.Exists(WorkerPath))throw new IOException("Install the Hyperion setup to use Hyperion.");
-        return AddBatch(urls,folder,name,startUtc,group,held,skip,repeat,routes,true);
+        return AddBatch(urls,folder,name,startUtc,group,held,skip,repeat,routes,true,autoFallback);
 #else
         throw new InvalidOperationException("Hyperion requires the experimental setup.");
 #endif
@@ -309,7 +358,7 @@ public partial class Engine {
     internal Job FindDownload(Uri link) {
         lock(gate) return Data.Items.FirstOrDefault(j=>j.Url==link.AbsoluteUri);
     }
-    List<Job> AddBatch(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat,RoutePreview[] routes,bool hyperion){
+    List<Job> AddBatch(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat,RoutePreview[] routes,bool hyperion,bool autoFallback=false){
         if(urls.Length>500)throw new ArgumentException("Use at most 500 links at once.");
         lock(gate){
             var added=new List<Job>();
@@ -323,6 +372,7 @@ public partial class Engine {
                     if(skip && !explicitRepeat && !existing.Add(link))continue;
                     var next=Insert(link,folder,urls.Length==1?name:null,startUtc,group,held,plan);
                     next.Hyperion=hyperion;
+                    next.AutomaticHyperion=hyperion && autoFallback;
                     if(explicitRepeat)next.Expected=repeat.Expected;
                     added.Add(next);
                 }
@@ -593,10 +643,19 @@ public partial class Engine {
             throw new IOException("Unexpected temporary folder link.");
         if(j.Hyperion){
 #if HYPERION
-            string ready=DownloadHyperion(j);
-            Space(j,0);
-            Finish(j,ready);
-            return;
+            string ready=null;
+            try { ready=DownloadHyperion(j); }
+            catch(HyperionRedirect) {
+                j.Check();
+                j.Hyperion=j.AutomaticHyperion=false;
+                j.Record("Redirect uses the standard engine");
+                Save();
+            }
+            if(ready!=null){
+                Space(j,0);
+                Finish(j,ready);
+                return;
+            }
 #else
             throw new InvalidDataException("Use the Hyperion setup to resume this transfer.");
 #endif

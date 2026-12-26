@@ -350,7 +350,7 @@ public partial class Desktop {
         var sampleText=T("8 MiB   ·   Four connections   ·   Local only",13,muted);
         sampleText.TextWrapping=TextWrapping.Wrap;
         var sampleBox=Stack();
-        sampleBox.Children.Add(SettingRow("Hyperion engine preview","Test a local file here, or select Hyperion in New download for a direct HTTPS link.",runSample,146));
+        sampleBox.Children.Add(SettingRow("Hyperion engine","Run a local verification sample. New single HTTPS downloads use Hyperion by default.",runSample,146));
         sampleText.Margin=M(16,0,16,12);sampleBox.Children.Add(sampleText);
         pages[7].Children.Add(GroupCard(sampleBox));
         runSample.Click+=async (sender,ev)=>{

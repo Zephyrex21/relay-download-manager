@@ -30,7 +30,21 @@ class Upgrade {
         Console.WriteLine("PASS "+typeof(Engine).Assembly.GetName().Version+" saved a test library and partial file");
 #else
         if(typeof(Engine).Assembly.GetName().Version.ToString()!="9.0.0.0")throw new Exception("Wrong release assembly");
+        string oldLibrary=null,oldPiece=null;
+#if COPY82
+        oldLibrary=Path.Combine(args[0],"library.xml");
+        var original=File.ReadAllBytes(oldLibrary);
+        oldPiece=engine.Data.Items.Single(i=>i.Group=="Study").Piece(0);
+        engine=new Engine(args[1]);
+        typeof(Engine).GetMethod("ImportStableLibrary",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)
+            .Invoke(engine,new object[]{args[0]});
+        if(!File.ReadAllBytes(oldLibrary).SequenceEqual(original))throw new Exception("Source library changed");
+#endif
         var job=engine.Data.Items.Single(i=>i.Group=="Study");
+#if COPY82
+        if(job.Piece(0)==oldPiece || !File.ReadAllBytes(oldPiece).SequenceEqual(new byte[]{1,2,3,4}))
+            throw new Exception("The imported job shares or damaged the old partial");
+#endif
 #if FROM4
         if(job.AddedUtc!=DateTime.MinValue)throw new Exception("Unknown dates should stay unknown");
 #elif FROM51 || FROM60 || FROM70 || FROM80 || FROM82
@@ -48,7 +62,7 @@ class Upgrade {
         var window=new Desktop(engine,true);
         window.ContentRendered+=(s,e)=>{window.Close();};
         app.Run(window);
-        var saved=new Engine(args[0]).Data.Items.Single(i=>i.Group=="Study");
+        var saved=new Engine(args.Length>1?args[1]:args[0]).Data.Items.Single(i=>i.Group=="Study");
         if(!File.ReadAllBytes(saved.Piece(0)).SequenceEqual(new byte[]{1,2,3,4})||saved.Done!=4)throw new Exception("Partial file changed");
         Console.WriteLine("PASS 9.0 release window rendered offscreen and preserved queue, partial bytes, note and accent after reload");
 #endif

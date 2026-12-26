@@ -7,6 +7,8 @@ from fixture import serve, block
 parser=argparse.ArgumentParser()
 parser.add_argument('--public',action='store_true')
 parser.add_argument('--x86',action='store_true')
+parser.add_argument('--worker-checks',action='store_true',
+                    help='Run worker launch and missing-part recovery checks only.')
 args=parser.parse_args()
 arch='x86' if args.x86 else 'x64'
 compiler=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
@@ -46,12 +48,15 @@ with tempfile.TemporaryDirectory() as tmp:
             for i,(case,mode) in enumerate([
                 ('range','normal'),('ignore','normal'),('weak','normal'),('range','pause'),
                 ('range','collision'),('range','limited'),('range','bad-digest'),('wrong','invalid'),
-                ('changed','invalid'),('drop','invalid'),('redirect','invalid'),('range','reserve'),
+                ('changed','invalid'),('drop','invalid'),('redirect','invalid'),('redirect','redirect-fallback'),('range','reserve'),
                 ('slow','cancel'),('range','staged'),('range','corrupt'),('range','resized'),
                 ('retry503','retry'),('range','mixed'),('range','utf8'),('ignore','share'),
                 ('broken-once','suffix'),('broken-changed','reject'),
                 ('broken-twice','reject'),('broken-budget','reject'),('range','tail'),
-                ('range','global-share'),('range','queue-share')]):
+                ('range','global-share'),('range','queue-share'),
+                ('range','missing-part'),('range','worker-mismatch')]):
+                if args.worker_checks and mode not in ('normal','missing-part','worker-mismatch','redirect-fallback'):
+                    continue
                 folder=root/str(i)
                 url=base+'/'+case
                 start=len(requests)
@@ -60,8 +65,19 @@ with tempfile.TemporaryDirectory() as tmp:
                     (folder/'fixture').write_bytes(b''.join(block(i) for i in range(64)))
                 if mode=='tail':
                     peer.clear()
-                run(folder,url,mode)
-                if mode in ('staged','corrupt'):
+                if mode == 'worker-mismatch':
+                    worker = root/'Relay.Hyperion.exe'
+                    length = worker.stat().st_size
+                    with worker.open('ab') as stream:
+                        stream.write(b'\x00')
+                    try:
+                        run(folder,url,mode)
+                    finally:
+                        with worker.open('r+b') as stream:
+                            stream.truncate(length)
+                else:
+                    run(folder,url,mode)
+                if mode in ('staged','corrupt','missing-part','worker-mismatch'):
                     assert len(requests)==start
                 if mode=='retry':
                     assert requests[start:start+2]==[('/retry503','bytes=0-0')]*2
@@ -80,7 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     start=len(requests)
                     run(folder,url,'resume')
                     assert len(requests)-start<5
-                if mode in ('bad-digest','invalid','reserve','cancel','corrupt','resized','reject'):
+                if mode in ('bad-digest','invalid','reserve','cancel','corrupt','resized','reject','missing-part','worker-mismatch'):
                     assert not (folder/'test.bin').exists()
                 else:
                     file=folder/('test (2).bin' if mode=='collision' else 'test.bin')

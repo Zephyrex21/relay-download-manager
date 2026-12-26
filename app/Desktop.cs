@@ -347,7 +347,7 @@ public partial class Desktop:Window {
         var chooseGroup=Pick(Groups(),repeat!=null?repeat.Group:groupFilter=="All queues"?engine.Data.DefaultQueue:groupFilter);
         var hold=Option("Add paused",engine.Data.DefaultPaused);
 #if HYPERION
-        var useHyperion=Option("Use Hyperion for this download",false);
+        var useHyperion=Option("Use Hyperion for this download",true);
         useHyperion.Name="ChooseHyperion";
         useHyperion.Margin=M(0,12,0,0);
 #endif
@@ -392,7 +392,7 @@ public partial class Desktop:Window {
         if(!settings){
             var card=Stack();
             card.Children.Add(useHyperion);
-            var hint=T("Experimental  ·  One direct HTTPS link. Redirects require the standard engine. Single streams restart after a pause.",12,muted);
+            var hint=T("Hyperion is the default for a single HTTPS link. Redirects, batches and other protocols use the standard engine.",12,muted);
             hint.TextWrapping=TextWrapping.Wrap;hint.Margin=M(0,4,0,12);
             card.Children.Add(hint);
             var inset=Box(card,MutedFill(),12);
@@ -449,8 +449,8 @@ public partial class Desktop:Window {
                     }
                     List<Job> added;
 #if HYPERION
-                    if(useHyperion.IsChecked==true)
-                        added=engine.AddHyperion(links,dir,name.Text,start,(string)chooseGroup.SelectedItem,hold.IsChecked==true,engine.Data.SkipDuplicates,repeat,plans);
+                    if(useHyperion.IsChecked==true && links.Length==1 && links[0].Scheme==Uri.UriSchemeHttps)
+                        added=engine.AddHyperion(links,dir,name.Text,start,(string)chooseGroup.SelectedItem,hold.IsChecked==true,engine.Data.SkipDuplicates,repeat,plans,true);
                     else
 #endif
                         added=engine.AddList(links,dir,name.Text,start,(string)chooseGroup.SelectedItem,hold.IsChecked==true,engine.Data.SkipDuplicates,repeat,plans);
@@ -691,6 +691,14 @@ public partial class Desktop:Window {
         using(var input=new StreamReader(zip.GetEntry("summary.json").Open())){
             var content=input.ReadToEnd();
             if(content.Contains("127.0.0.1")||content.Contains("Zephyr")||content.Contains(d.Items[0].Name)||!content.Contains("Transfers"))throw new Exception("Diagnostic report");
+            var data=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,object>>(content);
+            if((string)data["Architecture"]!=Release.Architecture || (int)data["HyperionTransfers"]!=d.Items.Count(j=>j.Hyperion))
+                throw new Exception("Missing Hyperion diagnostic fields");
+#if HYPERION
+            if((string)data["HyperionWorker"]!="Present")throw new Exception("Missing installed worker status");
+#else
+            if((string)data["HyperionWorker"]!="Unavailable")throw new Exception("Incorrect stable worker status");
+#endif
         }
         if(PublicModel("https://example.invalid/owner/project","some/path.bin")!="https://example.invalid/owner/project/resolve/main/some/path.bin")throw new Exception("Model link");
         try{PublicModel("https://example.invalid/bad/name","../secret");throw new Exception("Invalid model path accepted");}catch(ArgumentException){}
@@ -900,16 +908,16 @@ public partial class Desktop:Window {
                 var optInStep=Dispatcher.BeginInvoke(new Action(()=>{
                     var dialog=Application.Current.Windows.OfType<Window>().First(w=>w!=this);
                     var choose=Descend(dialog).OfType<CheckBox>().Single(x=>x.Name=="ChooseHyperion");
-                    if(choose.IsChecked!=false || !choose.IsEnabled)throw new Exception("Unexpected engine default");
+                    if(choose.IsChecked!=true || !choose.IsEnabled)throw new Exception("Unexpected engine default");
                     choose.IsChecked=true;
                     Descend(dialog).OfType<Button>().Single(x=>x.Name=="StartTransfer").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }));
-                Dialog(false,url+"/opt-in.zip");await optInStep;
+                Dialog(false,"https://example.invalid/default-engine.zip");await optInStep;
                 var optedIn=engine.Data.Items.Single();
-                if(!optedIn.Hyperion || optedIn.State!="Paused")throw new Exception("Opt-in selection was lost");
+                if(!optedIn.Hyperion || !optedIn.AutomaticHyperion || optedIn.State!="Paused")throw new Exception("Opt-in selection was lost");
                 engine.Remove(optedIn);
                 engine.Data.DefaultPaused=false;
-                Console.WriteLine("PASS Hyperion is optional and persists on a paused job");
+                Console.WriteLine("PASS Hyperion defaults on for a single HTTPS download");
 #endif
                 var sizeRule=new DownloadRule{Name="Large documents",Domain="127.0.0.1",Extensions="pdf",MinMB=1,LimitKB=8000};
                 engine.Data.DownloadRules.Add(sizeRule);
@@ -1070,6 +1078,21 @@ public partial class Desktop:Window {
                 var app=new Application();
                 if(!SystemParameters.HighContrast)app.Resources[typeof(ScrollBar)]=scrollSkin;
                 var engine=new Engine(path);
+                if(!test && !File.Exists(Path.Combine(path,"library.xml"))){
+                    var legacy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayDownloads");
+                    if(File.Exists(Path.Combine(legacy,"library.xml")) &&
+                        MessageBox.Show("Copy your Relay 8 library into Relay 9? This also copies saved parts. Your Relay 8 library stays on disk.",
+                        "Import Relay 8 library",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
+                        bool first;
+                        using(var old=new Mutex(true,"Local\\Relay.Downloads.839650",out first)){
+                            if(!first){
+                                MessageBox.Show("Quit Relay 8 from its tray icon, then open Relay 9 again to copy the library.","Import Relay 8 library");
+                                return 0;
+                            }
+                            try{engine.ImportStableLibrary(legacy);}finally{old.ReleaseMutex();}
+                        }
+                    }
+                }
                 var view=new Desktop(engine,test);
                 ((Window)view).Icon=RenderLogo(64);
 #if TEST_UI

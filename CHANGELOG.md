@@ -1,5 +1,11 @@
 # Changes
 
+## 9.0.0 · Hyperion stable candidate
+
+- Default to Hyperion when adding a single HTTPS link in the desktop. Fresh redirects can retry through the standard engine.
+- Copy a closed Relay 8 library into a fresh Relay 9 profile with private staging directories for imported partial files.
+- Carry forward the compact Hyperion installer, verified worker launch and durable recovery from the development builds.
+
 ## 9.0.0-dev.7 · Hyperion development
 
 - Use 2 MiB ranges for new transfers from 32 to under 64 MiB and 4 MiB ranges from 64 to under 512 MiB.

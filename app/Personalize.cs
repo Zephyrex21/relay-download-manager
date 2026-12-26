@@ -290,7 +290,13 @@ public partial class Desktop {
     }
     void DiagnosticReport(string path){
         var d=engine.Data;
-        var summary=new{Version=Release.Label,OS=Environment.OSVersion.VersionString,DesktopHelper=BrowserBridge.Enabled,
+        string worker="Unavailable";
+#if HYPERION
+        worker=File.Exists(Engine.WorkerPath)?"Present":"Missing";
+#endif
+        var summary=new{Version=Release.Label,Architecture=Release.Architecture,OS=Environment.OSVersion.VersionString,
+            DesktopHelper=BrowserBridge.Enabled,HyperionWorker=worker,
+            HyperionTransfers=d.Items.Count(j=>j.Hyperion),
             d.Connections,d.MaxNetwork,d.Parallel,d.Retries,d.TimeoutSeconds,d.ReadSeconds,d.Scan,
             Queues=d.Queues.Count,Categories=d.Categories.Count,Transfers=d.Items.GroupBy(j=>j.State).ToDictionary(g=>g.Key,g=>g.Count())};
         using(var stream=File.Create(path))using(var zip=new ZipArchive(stream,ZipArchiveMode.Create))
