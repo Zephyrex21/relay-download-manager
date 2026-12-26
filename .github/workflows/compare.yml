@@ -1,7 +1,7 @@
 name: Controlled engine comparison
 on:
   push:
-    branches: ['lab/compare-820', 'hyperion/dev-9']
+    branches: ['lab/compare-820', 'hyperion/dev-10']
     paths:
       - 'hyperion/**'
       - 'lab/**'
@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 560549aa828b67b34acc24ed09002b62ca7979eb
+          ref: 1b4971ba8a2ada7f5f0f1ec992b9b2a42ee47784
           path: baseline
           persist-credentials: false
       - uses: actions/setup-dotnet@v4

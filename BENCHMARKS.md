@@ -185,3 +185,22 @@ Each candidate ran twice against the locally built Dev 8 engine using `lab/worke
 | Reuse 64 KiB positional reads for final file hashing | 0.903 → 0.904 s | 0.957 → 0.915 s |
 
 The engine retains one durability acknowledgment per block and one byte approval before each write. The byte protocol also enforces bandwidth and reserved space. Connection pooling was already verified in Dev 8. Next, isolate acknowledgment round-trip latency with the real desktop bridge under capped and uncapped transfer settings before designing any pipelining.
+
+## Dev 10 desktop byte approvals
+
+An isolated instrumented Dev 9 build used the existing `Direct.cs` harness with the real desktop engine, pipe protocol and x64 worker. Each job downloaded a 16 MiB object over four connections. Concurrent jobs used separate loopback origins and shared the desktop's global cap when active. Each condition had one discarded warmup and three measured runs. All 48 outputs matched the fixture SHA-256 digest. Jobs ended with zero reserved bytes and zero worker slots.
+
+Wall time covers the desktop queue pump through completion. Worker byte round trips cover writing each byte message through receiving its approval. Lock wait is time across byte senders queued behind the worker's send lock. Desktop service includes parsing, cap checks, accounting and sending the reply. The throttle column is nested within desktop service. Other acknowledgment time includes plan, checkpoint and completion messages. All columns other than wall time sum activity across jobs and threads before taking medians. They can overlap and are not additive.
+
+| Delay per GET | Global cap | Jobs | Wall ms | Byte messages | Worker byte round trips ms | Worker lock wait ms | Desktop service ms | Throttle ms | Other acknowledgments ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 ms | Unlimited | 1 | 1114 | 256 | 43.9 | 9.0 | 13.9 | 6.0 | 57.1 |
+| 0 ms | Unlimited | 2 | 1281 | 512 | 119.8 | 40.3 | 25.6 | 8.7 | 145.7 |
+| 0 ms | 8 MiB/s | 1 | 2884 | 256 | 1891.4 | 4977.1 | 1850.3 | 1838.1 | 58.4 |
+| 0 ms | 8 MiB/s | 2 | 4955 | 512 | 7725.4 | 20939.1 | 7635.6 | 7607.9 | 130.7 |
+| 30 ms | Unlimited | 1 | 1203 | 256 | 38.0 | 18.3 | 12.1 | 5.4 | 58.2 |
+| 30 ms | Unlimited | 2 | 1488 | 512 | 86.9 | 28.4 | 25.0 | 8.0 | 183.8 |
+| 30 ms | 8 MiB/s | 1 | 2917 | 256 | 1856.3 | 4554.6 | 1812.5 | 1798.3 | 55.7 |
+| 30 ms | 8 MiB/s | 2 | 5233 | 512 | 7744.0 | 20111.1 | 7637.9 | 7611.8 | 204.9 |
+
+An uncapped single download spent about 3–4% of its wall time in byte round trips. The uncapped results were already near one message per 64 KiB. Under caps, intentional rate enforcement accounted for over 99% of desktop approval time. Pipelining or allocating byte credit would require changes to accounting, live cap changes and cancellation for a small measured opportunity. Keep the current protocol. Profile the full desktop transfer lifecycle before spending more effort on IPC.

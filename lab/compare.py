@@ -45,7 +45,7 @@ if __name__ == "__main__":
     relay, other, *baseline = map(Path, sys.argv[1:])
     engines = {"Relay": relay, "Prism": other}
     if baseline:
-        engines["Dev8"] = baseline[0]
+        engines["Dev9"] = baseline[0]
     report_startup({name: worker for name, worker in engines.items() if name != "Prism"})
     for latency in (0, 30):
         connections = set()
