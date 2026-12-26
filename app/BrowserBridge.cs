@@ -27,7 +27,7 @@ internal static class BrowserBridge {
     }
     public static void Export(string folder) {
         Directory.CreateDirectory(folder);
-        foreach(var name in new[]{"manifest.json","worker.js","popup.html","popup.js","icon.png"}) {
+        foreach(var name in new[]{"manifest.json","worker.js","popup.html","popup.js","icon.png","icon-16.png","icon-32.png","icon-128.png"}) {
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Browser."+name))
             using(var f=File.Create(Path.Combine(folder,name)))stream.CopyTo(f);
         }
@@ -79,7 +79,7 @@ internal static class BrowserBridge {
                 case "ping": case "open":
                     if(url!=null || id!=null)throw new InvalidDataException();
                     break;
-                case "pauseCapture":
+                case "pauseCapture": case "checkCapture":
                     if(url!=null || !request.CaptureId)throw new InvalidDataException();
                     break;
                 case "capture": case "send":
@@ -105,7 +105,7 @@ internal static class BrowserBridge {
     static JavaScriptSerializer Serializer(){
         return new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4};
     }
-    public static void Listen(string channel,Func<string,string,bool,Job> accept,Action open){
+    public static void Listen(string channel,Func<string,string,bool,Job> accept,Action open,Func<string,bool> completed){
         var acl=new PipeSecurity();
         acl.SetAccessRuleProtection(true,false);
         acl.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User,PipeAccessRights.FullControl,AccessControlType.Allow));
@@ -122,6 +122,10 @@ internal static class BrowserBridge {
                                 open();Write(server,"{\"ok\":true}");continue;
                             }
                             if(request.Action=="ping")throw new InvalidDataException();
+                            if(request.Action=="checkCapture"){
+                                Write(server,serializer.Serialize(new {ok=true,requestId=request.Id,completed=completed(request.Id)}));
+                                continue;
+                            }
                             var job=accept(request.Url,request.Id,request.Action=="capture");
                             if(job==null){
                                 Write(server,serializer.Serialize(new {ok=false,code=request.Action=="pauseCapture"?"missing":"duplicate",requestId=request.Id}));continue;
@@ -141,9 +145,9 @@ internal static class BrowserBridge {
         }){IsBackground=true};
         worker.Start();
     }
-    public static void Start(Func<string,string,bool,Job> accept,Action open) {
-        if(Enabled)Listen(Channel,accept,open);
-        else ListenAfterEnable=()=>Listen(Channel,accept,open);
+    public static void Start(Func<string,string,bool,Job> accept,Action open,Func<string,bool> completed) {
+        if(Enabled)Listen(Channel,accept,open,completed);
+        else ListenAfterEnable=()=>Listen(Channel,accept,open,completed);
     }
     public static Action ListenAfterEnable;
     static bool Running(){

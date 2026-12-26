@@ -67,6 +67,8 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       await tab.getByRole('link',{name:'Download test file'}).click();
       await page.waitForFunction(()=>document.querySelector('#filename').textContent==='capture.zip');
       const copy=page.getByRole('button',{name:'Resume in browser'});
+      await page.getByRole('button',{name:'Check Relay'}).click();
+      await page.waitForFunction(()=>document.querySelector('#last').textContent.includes('Keep the browser copy'));
       await copy.click();
       await page.waitForFunction(()=>document.querySelector('#last').textContent.includes('Resumed in the browser'));
       const [download]=await worker.evaluate(()=>chrome.downloads.search({urlRegex:'capture[.]zip$'}));

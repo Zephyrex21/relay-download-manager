@@ -5,7 +5,7 @@ try {
     $framework=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
     if (!(Test-Path "$framework\csc.exe")) { $framework=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319' }
     $refs=@('PresentationCore','PresentationFramework','WindowsBase') | ForEach-Object {"/r:$framework\WPF\$_.dll"}
-    $assets=@('manifest.json','worker.js','popup.html','popup.js','icon.png') | ForEach-Object {"/resource:Browser\$_,Browser.$_"}
+    $assets=@('manifest.json','worker.js','popup.html','popup.js','icon.png','icon-16.png','icon-32.png','icon-128.png') | ForEach-Object {"/resource:Browser\$_,Browser.$_"}
     $topics=[regex]::Matches((Get-Content -Raw -LiteralPath Guide.cs),'(?m)(?:^|@")([a-z]+[0-9]*)\|[a-z-]+\|')
     if($topics.Count -ne 33){throw 'Missing guide topics'}
     foreach($topic in $topics){
@@ -50,6 +50,19 @@ try {
         "$((Get-FileHash "$release/$name").Hash)  $name" | Out-File -FilePath "$release/SHA256SUMS.txt" -Append:($arch -eq 'x86' -or $kind -eq 'Standalone') -Encoding ascii
     }
     }
-    Compress-Archive -Path Browser/* -DestinationPath "$release/Relay-Companion-$version.zip" -Force
+    $extension="Relay-Companion-$version.zip"
+    $storeArchive="Relay-Companion-$version-Store.zip"
+    Compress-Archive -Path Browser/* -DestinationPath "$release/$extension" -Force
+    # The store assigns the production extension ID. Keep the fixed unpacked key out of its upload.
+    $store="bin/store-stage/$version"
+    New-Item -ItemType Directory -Force -Path $store | Out-Null
+    Copy-Item -Path Browser/* -Destination $store -Force
+    $manifest=Get-Content -Raw "$store/manifest.json" | ConvertFrom-Json
+    $manifest.PSObject.Properties.Remove('key')
+    [IO.File]::WriteAllText((Resolve-Path "$store/manifest.json"),($manifest | ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+    Compress-Archive -Path "$store/*" -DestinationPath "$release/$storeArchive" -Force
+    foreach($name in $extension,$storeArchive){
+        "$((Get-FileHash "$release/$name").Hash)  $name" | Out-File -FilePath "$release/SHA256SUMS.txt" -Append -Encoding ascii
+    }
     Write-Host "Packaged Relay $version for x86 and x64 in $release"
 } finally { Pop-Location }

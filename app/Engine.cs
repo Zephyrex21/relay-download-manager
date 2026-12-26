@@ -306,6 +306,18 @@ public partial class Engine {
             candidate=FitName(requested," ("+i+")");
         }
     }
+    public bool BrowserCaptureCompleted(string requestId){
+        if(String.IsNullOrEmpty(requestId) || !requestId.StartsWith("capture:",StringComparison.Ordinal))return false;
+        lock(gate){
+            var job=Data.Items.Concat(Data.History).FirstOrDefault(j=>j.BrowserRequestId==requestId);
+            if(job==null || job.State!="Completed" || job.Busy || job.Error!=null)return false;
+            try {
+                var file=new FileInfo(job.Output);
+                return file.Exists && (file.Attributes&FileAttributes.ReparsePoint)==0 && file.Length==job.Total;
+            } catch(IOException) {return false;}
+              catch(UnauthorizedAccessException) {return false;}
+        }
+    }
     public Job PauseBrowserCapture(string requestId){
         lock(gate){
             if(closing || String.IsNullOrEmpty(requestId) || !requestId.StartsWith("capture:",StringComparison.Ordinal))

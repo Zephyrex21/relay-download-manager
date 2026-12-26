@@ -9,7 +9,7 @@ assert(fs.readFileSync(__dirname + '/../BrowserBridge.cs', 'utf8').includes('chr
 assert.equal(manifest.host_permissions, undefined);
 assert.equal(manifest.incognito, 'not_allowed');
 
-let click, created, erased, auto = false, running = true, outcome = 'accepted';
+let click, created, erased, changed, afterPause, auto = false, running = true, outcome = 'accepted';
 const events = [], session = {}, downloads = new Map();
 let rules = {};
 global.crypto ??= crypto.webcrypto;
@@ -19,7 +19,8 @@ global.chrome = {
     if (msg.action === 'ping') return {ok: true, running};
     events.push(msg.action);
     if (msg.action === 'pauseCapture') return {ok: true};
-    if (outcome === 'lost') throw Error('Disconnected after dispatch');
+    if (outcome === 'lost-canceled') downloads.delete(1);
+    if (outcome === 'lost' || outcome === 'lost-canceled') throw Error('Disconnected after dispatch');
     if (outcome === 'canceled') downloads.delete(1);
     if (outcome === 'duplicate') return {ok: false, code: 'duplicate', requestId: msg.requestId};
     if (outcome === 'unavailable') return {ok: false, code: 'unavailable'};
@@ -27,9 +28,9 @@ global.chrome = {
   }},
   downloads: {
     onCreated: {addListener: f => created = f}, onErased: {addListener: f => erased = f},
-    onChanged: {addListener() {}},
+    onChanged: {addListener: f => changed = f},
     search: async ({id}) => id && downloads.has(id) ? [downloads.get(id)] : [],
-    pause: async id => { events.push('pause'); downloads.get(id).paused = true; },
+    pause: async id => { events.push('pause'); downloads.get(id).paused = true; Object.assign(downloads.get(id), afterPause); },
     resume: async id => { events.push('resume'); downloads.get(id).paused = false; }
   },
   storage: {
@@ -59,6 +60,19 @@ require('../Browser/worker.js');
     {mime: 'text/html'}, {url: 'https://example.invalid/x.exe'}
   ]) await create(change);
   expect([]);
+  const installer = {url: 'https://example.invalid/app.EXE', mime: 'application/x-msdownload'};
+  await create(installer); expect([]);
+  rules = {groups: {software: true}};
+  for (const variant of [{mime: ''}, {mime: 'text/plain'}, {url: 'http://example.invalid/app.msi'},
+    {danger: 'uncommon'}, {url: installer.url + '?session=1'}]) await create({...installer, ...variant});
+  expect([]);
+  await create(installer); expect(['pause', 'capture']); erased(1);
+  await create({url: 'https://example.invalid/report.xlsx'}); expect(['pause', 'capture']); erased(1);
+  afterPause = {finalUrl: 'https://example.invalid/login'};
+  await create(); expect(['pause', 'resume']);
+  afterPause = {danger: 'uncommon'};
+  await create(); expect(['pause']);
+  afterPause = undefined;
   rules = {minKB: 100, ignored: 'mirror.invalid', groups: {archives: false}};
   await create({totalBytes: 200000});
   rules.groups.archives = true;
@@ -89,10 +103,14 @@ require('../Browser/worker.js');
   outcome = 'lost';
   await create(); expect(['pause', 'capture']);
   assert(downloads.get(1).paused && session['capture.1']);
+  changed({id: 1, state: {current: 'interrupted'}});
+  assert(session['capture.1'], 'interruption keeps the recovery association');
   erased(1);
-  outcome = 'canceled';
-  await create(); expect(['pause', 'capture', 'pauseCapture']);
-  assert.equal(session['capture.1'], undefined);
+  for (const canceled of ['canceled', 'lost-canceled']) {
+    outcome = canceled;
+    await create(); expect(['pause', 'capture', 'pauseCapture']);
+    assert.equal(session['capture.1'], undefined);
+  }
 
   const popup = fs.readFileSync(__dirname + '/../Browser/popup.js', 'utf8');
   const elems = new Map();
