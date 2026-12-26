@@ -62,8 +62,15 @@ public sealed partial class HttpTransfer
             JsonSerializer.Serialize(new[]{job.Source.AbsoluteUri,tag.Tag,Path.GetFullPath(job.Destination),job.ExpectedSha256}))));
         const long MiB=1048576;
         long legacy=Math.Max(MiB,1+(total-1)/4096);
-        long tier=total>=2048*MiB?8:total>=512*MiB?4:total>=128*MiB?2:1;
-        long block=desktop==null?legacy:Math.Max(legacy,tier*MiB);
+        // Keep at least two rounds of work for eight connections at each transition.
+        long preferred = total switch
+        {
+            >= 2048 * MiB => 8 * MiB,
+            >= 64 * MiB => 4 * MiB,
+            >= 32 * MiB => 2 * MiB,
+            _ => MiB
+        };
+        long block = desktop == null ? legacy : Math.Max(legacy, preferred);
         int count=checked((int)(1+(total-1)/block));
         long Length(int i) => Math.Min(block,total-block*i);
         Map map;
@@ -82,9 +89,11 @@ public sealed partial class HttpTransfer
             }
             catch (JsonException e) { throw new InvalidDataException("Unreadable checkpoint.",e); }
             // Old journals keep their exact byte boundaries, even across a tier change.
-            if (map.PieceSize==legacy)
+            bool dev6Block = desktop != null && total >= 128 * MiB && total < 512 * MiB
+                && map.PieceSize == 2 * MiB;
+            if (map.PieceSize == legacy || dev6Block)
             {
-                block=legacy;
+                block = map.PieceSize;
                 count=checked((int)(1+(total-1)/block));
             }
             if (map.Version!=1 || map.Identity!=identity || map.Length!=total || map.PieceSize!=block ||

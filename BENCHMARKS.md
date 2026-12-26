@@ -114,3 +114,14 @@ Relay Dev 6 and the Prism 1.3.4 source tree's prism-get example each ran in a fr
 | 30 ms | Prism | 0.593 | 0.534–1.124 | 13–14 |
 
 Prism finished sooner in both conditions. These observations include process startup and client-specific verification and checkpoint costs. They exclude interactive UI, desktop queueing and internet variability. GET counts exclude HEAD requests. Relay's lower median at 30 ms than at 0 ms is a reason to repeat on other hosts. Isolate startup, per-block flushes and request count before changing block sizing or durability.
+
+## Dev 7 medium-file ranges
+
+On one Windows x64 host, run `python lab/worker_cost.py <Dev6-x64-worker> <Dev7-x64-worker> --mib 64`. The two locally built workers alternated order on the same loopback fixture with four connections and immediate acknowledgments. Each had one warmup and five measured runs. Every completed file passed independent SHA-256 verification.
+
+| Build | Median elapsed seconds (min–max) | Median worker CPU seconds | Median peak MiB |
+| --- | ---: | ---: | ---: |
+| Dev 6 | 1.486 (1.374–1.923) | 2.156 | 82.36 |
+| Dev 7 | 1.243 (1.172–1.333) | 1.734 | 82.13 |
+
+Median elapsed time fell 16.4% on this host. A fresh 64 MiB transfer now uses 16 data ranges plus a probe. Each finished range still requires a durable checkpoint. At interruption each active range can have up to 4 MiB of uncommitted work. The earlier external comparison used a different machine.

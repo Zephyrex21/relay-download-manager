@@ -1,5 +1,11 @@
 # Changes
 
+## 9.0.0-dev.7 · Hyperion development
+
+- Use 2 MiB ranges for new transfers from 32 to under 64 MiB and 4 MiB ranges from 64 to under 512 MiB.
+- Resume older jobs at their original boundaries. Finish new jobs before downgrading because earlier workers may reject larger blocks.
+- Recognize published and local Dev 6 installers during setup.
+
 ## [8.2.0 · Stable](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v8.2.0)
 
 - Bring verified link recovery and browser handoff receipts to the stable channel.
