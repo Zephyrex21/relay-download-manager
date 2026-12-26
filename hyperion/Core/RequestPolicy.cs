@@ -5,6 +5,8 @@ namespace Relay.Core;
 
 public sealed partial class HttpTransfer
 {
+    private static TimeSpan RetryDelay(int attempt) => TimeSpan.FromMilliseconds((250 << attempt) + Random.Shared.Next(100));
+
     private readonly Dictionary<string,DateTimeOffset> deadlines = new();
     private async Task<HttpResponseMessage> Send(TransferRequest job,long? start,long? end,
         EntityTagHeaderValue? tag,CancellationToken ct, Action<int>? spent=null)
@@ -28,8 +30,6 @@ public sealed partial class HttpTransfer
             if (start!=null) request.Headers.Range=new RangeHeaderValue(start,end);
             if (tag!=null) request.Headers.IfRange=new RangeConditionHeaderValue(tag);
             HttpResponseMessage response;
-            int jitter=Random.Shared.Next(0,100);
-            var delay=TimeSpan.FromMilliseconds((250<<attempt)+jitter);
             try
             {
                 response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);
@@ -37,7 +37,7 @@ public sealed partial class HttpTransfer
             catch (HttpRequestException ex) when (attempt<job.Retries &&
                 ex.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.ResponseEnded)
             {
-                await Task.Delay(delay,ct);
+                await Task.Delay(RetryDelay(attempt),ct);
                 continue;
             }
             if (response.StatusCode is not (HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable))
@@ -47,7 +47,7 @@ public sealed partial class HttpTransfer
             }
             var retry=response.Headers.RetryAfter;
             var now=DateTimeOffset.UtcNow;
-            var untilTime=now+delay;
+            var untilTime=now+RetryDelay(attempt);
             if (retry?.Delta is TimeSpan delta)
             {
                 var target=delta>DateTimeOffset.MaxValue-now?DateTimeOffset.MaxValue:now+delta;

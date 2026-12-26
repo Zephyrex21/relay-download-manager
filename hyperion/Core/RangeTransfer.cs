@@ -113,16 +113,14 @@ public sealed partial class HttpTransfer
             using var idle=CancellationTokenSource.CreateLinkedTokenSource(token);
             while (true)
             {
-                idle.CancelAfter(idleTimeout);
                 int n;
                 try
                 {
                     int size=budgets.Limited?RateBudget.Quantum:buffer.Length;
-                    n=await body.ReadAsync(buffer.AsMemory(0,size),idle.Token);
+                    n=await ReadWithIdleTimeout(body, buffer.AsMemory(0, size), idle);
                 }
                 catch (IOException) when (CanRetry()) { return false; }
                 catch (OperationCanceledException) when (idle.IsCancellationRequested && CanRetry()) { return false; }
-                idle.CancelAfter(Timeout.InfiniteTimeSpan);
                 if (n==0)
                 {
                     if (position==end+1) return true;

@@ -9,8 +9,8 @@ import tempfile
 from fixture import serve
 
 
-def transfer(worker, folder, url, digest, pause, *, crash_after=None):
-    fields = [url, str(folder), digest, "1", "0", "Relay/Lab", "", "15", "30"]
+def transfer(worker, folder, url, digest, pause, *, crash_after=None, connections=1):
+    fields = [url, str(folder), digest, str(connections), "0", "Relay/Lab", "", "15", "30"]
     with subprocess.Popen([worker, "--direct"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         proc.stdin.write(base64.b64encode(json.dumps(fields).encode()) + b"\n")
         proc.stdin.flush()

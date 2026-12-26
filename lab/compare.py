@@ -27,14 +27,19 @@ def reference(program, base, digest):
 
 
 if __name__ == "__main__":
-    relay, other = map(Path, sys.argv[1:])
+    relay, other, *baseline = map(Path, sys.argv[1:])
+    engines = {"Relay": relay, "Prism": other}
+    if baseline:
+        engines["Dev7"] = baseline[0]
     for latency in (0, 30):
         with serve(64, latency_ms=latency) as (base, digest, requests):
-            samples = {"Relay": [], "Prism": []}
+            samples = {name: [] for name in engines}
             for i in range(7):
-                for name in (list(samples) if i % 2 else reversed(samples)):
+                names = list(engines)
+                offset = i % len(names)
+                for name in names[offset:] + names[:offset]:
                     requests.clear()
-                    elapsed = (measure(relay.resolve(), base, digest)[0] if name == "Relay"
+                    elapsed = (measure(engines[name].resolve(), base, digest)[0] if name != "Prism"
                                else reference(other.resolve(), base, digest))
                     print("VERIFIED", latency, i, name, elapsed, len(requests), flush=True)
                     if i:
