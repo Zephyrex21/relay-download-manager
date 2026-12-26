@@ -56,7 +56,7 @@ class Direct {
             engine.Data.Connections=2;
             engine.Resume(saved);
         }else{
-            var added=engine.AddHyperion(new[]{Engine.Parse(url)},path,"test.bin",null,"Main",false,false);
+            var added=engine.AddHyperion(new[]{Engine.Parse(url)},path,"test.bin",null,"Main",false,false,autoFallback:mode=="redirect-fallback");
             Require(added.Single().Hyperion,"Wrong engine");
             if(mode=="bad-digest")added.Single().Expected=new string('0',64);
             if(mode=="pause"){engine.Data.LimitKB=1024;engine.Data.Connections=1;}
@@ -156,9 +156,10 @@ class Direct {
             if(mode=="worker-mismatch")
                 Require(job.Error.StartsWith("The Hyperion worker does not match this build."),"Wrong worker was accepted");
         }else{
-            Require(job.State=="Completed" && job.HyperionDigest!=null && job.Total==job.Done,job.Error??"Missing output");
+            Require(job.State=="Completed" && (mode=="redirect-fallback" || job.HyperionDigest!=null) && job.Total==job.Done,job.Error??"Missing output");
             Require(!Directory.Exists(job.Temp),"Staging left behind");
             if(mode=="resume")Require(job.Reused>0,"No reused blocks");
+            if(mode=="redirect-fallback")Require(!job.Hyperion && job.Events.Contains("Redirect uses the standard engine"),"Redirect fallback missing");
             if(mode=="mixed")Require(timer.Elapsed.TotalSeconds>3.5,"Lost shared speed limit");
             if(mode=="limited")Require(timer.Elapsed.TotalSeconds>1.8,"Lost queue speed control");
             if(mode=="collision")Require(File.ReadAllText(Path.Combine(path,"test.bin"))=="keep","Clobbered destination");

@@ -23,6 +23,8 @@ public partial class Engine {
             return count;
         }
     }
+    sealed class HyperionRedirect : IOException { }
+
     string DownloadHyperion(Job j){
         if(j.Parts!=0 || j.PendingUrl!=null)
             throw new InvalidDataException("Keep this transfer on its original link or start a separate copy.");
@@ -71,6 +73,12 @@ public partial class Engine {
                     if(child.ExitCode!=0 || j.HyperionDigest==null || !File.Exists(target)){
                         if(child.ExitCode==2 || child.ExitCode==4)
                             throw new IOException("Hyperion could not process the download request. Check your link and connection settings.");
+                        if(child.ExitCode==9){
+                            if(j.AutomaticHyperion && j.HyperionSaved==0 &&
+                                !File.Exists(target+".partial") && !File.Exists(target+".partial.json"))
+                                throw new HyperionRedirect();
+                            throw new InvalidDataException("Hyperion needs a direct link. Start a separate copy with the standard engine to follow redirects.");
+                        }
                         if(child.ExitCode==8)throw new IOException("Hyperion could not read or write the staged file.");
                         if(child.ExitCode==7)throw new IOException("Hyperion connection interrupted. Retry this transfer.");
                         throw new InvalidDataException("Hyperion could not verify the response. Check the direct link and checksum, or start a separate copy.");

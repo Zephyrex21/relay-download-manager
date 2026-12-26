@@ -1,7 +1,7 @@
 name: Build and test
 on:
   push:
-    branches: [main, 'hyperion/**']
+    branches: [main, 'hyperion/**', 'release/hyperion-9.0']
   pull_request:
   workflow_dispatch:
 
@@ -84,6 +84,12 @@ jobs:
         run: python app/tests/run.py --release --x86
       - name: Verify x86 setup and migration
         run: python app/tests/upgrade.py --published --x86
+      - name: Verify copy migration from stable Relay 8.2
+        shell: pwsh
+        run: |
+          python app/tests/upgrade.py --published-82
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python app/tests/upgrade.py --published-82 --x86
       - name: Prepare website
         shell: pwsh
         run: ./prepare-website.ps1

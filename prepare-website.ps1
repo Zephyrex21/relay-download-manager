@@ -13,6 +13,19 @@ $version = (Get-Item (Join-Path $app 'Relay.exe')).VersionInfo.ProductVersion
 if ($version -cne (Get-Item (Join-Path $app 'Relay-Setup.exe')).VersionInfo.ProductVersion) {
     throw "The app and installer versions differ."
 }
+if ($version -eq '9.0.0') {
+    $downloads = Join-Path $output 'downloads'
+    New-Item -ItemType Directory -Path $downloads -Force | Out-Null
+    $release = Join-Path $app "bin/releases/$version"
+    foreach ($name in 'Relay-9.0.0-x64-Setup.exe','Relay-9.0.0-x86-Setup.exe') {
+        Copy-Item -LiteralPath (Join-Path $release $name) -Destination $downloads -Force
+    }
+    Get-Content -LiteralPath (Join-Path $release 'SHA256SUMS.txt') |
+        Where-Object { $_ -match '-Setup\.exe$' } |
+        Set-Content -LiteralPath (Join-Path $downloads 'SHA256SUMS.txt') -Encoding ascii
+    Write-Host "Preview keeps published links. Local verified setup files are in $downloads."
+    return
+}
 if ($version.Contains('-')) {
     Write-Host "Preview keeps published download links. Skipping prerelease $version."
     return

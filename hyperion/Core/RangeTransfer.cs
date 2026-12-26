@@ -6,6 +6,8 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Relay.Core;
 
+public sealed class RedirectRequiredException : IOException { }
+
 public sealed partial class HttpTransfer
 {
     private static void ValidateRange(HttpResponseMessage message, long start, long end, long total,
@@ -28,6 +30,9 @@ public sealed partial class HttpTransfer
         EntityTagHeaderValue tag;
         using (var response = await Send(job,0,0,null,token))
         {
+            if (desktop != null && !reopening && response.Headers.Location != null &&
+                (int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
+                throw new RedirectRequiredException();
             if (job.Resume && (desktop==null || reopening) && (response.StatusCode != HttpStatusCode.PartialContent ||
                 response.Headers.ETag is not { IsWeak:false }))
                 throw new InvalidDataException("Resume requires verified range support.");

@@ -53,6 +53,12 @@ jobs:
         run: python app/tests/run.py --ui --visual --hyperion-ui --x86
       - name: Verify x86 installation and migration
         run: python app/tests/upgrade.py --published --x86
+      - name: Validate Relay 8.2 library copy on both architectures
+        shell: pwsh
+        run: |
+          python app/tests/upgrade.py --published-82
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python app/tests/upgrade.py --published-82 --x86
       - name: Prepare local website preview
         run: ./prepare-website.ps1
       - name: Publish the requested experimental setup or stage other versions as drafts
@@ -72,14 +78,18 @@ jobs:
           $dir = "app/bin/releases/$($env:RELEASE_TAG.Substring(1))"
           $assets = @(Get-ChildItem -LiteralPath $dir -File | ForEach-Object FullName)
           if ($assets.Count -ne 5) { throw 'Expected four builds and a checksum manifest' }
-          if ($env:RELEASE_TAG -ceq 'v9.0.0-dev.7') {
+          if ($env:RELEASE_TAG -in 'v9.0.0-dev.7','v9.0.0') {
             # Standalone builds lack the companion and must stay out of this preview.
             $setups = @(Get-ChildItem -LiteralPath $dir -Filter '*-Setup.exe' -File | Sort-Object Name)
             if ($setups.Count -ne 2) { throw 'Expected both setup architectures' }
             $manifest = Join-Path $dir 'SHA256SUMS.txt'
             $setups | ForEach-Object { "$((Get-FileHash $_.FullName).Hash)  $($_.Name)" } | Set-Content $manifest -Encoding ascii
             $assets = @($setups.FullName) + @($manifest)
+            if ($env:RELEASE_TAG -eq 'v9.0.0') {
+              $options = @('--verify-tag','--latest','--title','Relay 9.0.0 — Hyperion Stable','--notes-file','docs/9.0.0.md')
+            } else {
             $options = @('--verify-tag','--prerelease','--latest=false','--title','Relay 9.0.0-dev.7 · Hyperion experimental','--notes-file','docs/9.0.0-dev.7.md')
+            }
           }
           gh release create $env:RELEASE_TAG @assets @options
           if ($LASTEXITCODE) { throw 'Release creation failed' }

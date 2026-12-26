@@ -48,14 +48,14 @@ with tempfile.TemporaryDirectory() as tmp:
             for i,(case,mode) in enumerate([
                 ('range','normal'),('ignore','normal'),('weak','normal'),('range','pause'),
                 ('range','collision'),('range','limited'),('range','bad-digest'),('wrong','invalid'),
-                ('changed','invalid'),('drop','invalid'),('redirect','invalid'),('range','reserve'),
+                ('changed','invalid'),('drop','invalid'),('redirect','invalid'),('redirect','redirect-fallback'),('range','reserve'),
                 ('slow','cancel'),('range','staged'),('range','corrupt'),('range','resized'),
                 ('retry503','retry'),('range','mixed'),('range','utf8'),('ignore','share'),
                 ('broken-once','suffix'),('broken-changed','reject'),
                 ('broken-twice','reject'),('broken-budget','reject'),('range','tail'),
                 ('range','global-share'),('range','queue-share'),
                 ('range','missing-part'),('range','worker-mismatch')]):
-                if args.worker_checks and mode not in ('normal','missing-part','worker-mismatch'):
+                if args.worker_checks and mode not in ('normal','missing-part','worker-mismatch','redirect-fallback'):
                     continue
                 folder=root/str(i)
                 url=base+'/'+case

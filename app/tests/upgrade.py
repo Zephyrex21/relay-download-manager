@@ -23,11 +23,24 @@ with tempfile.TemporaryDirectory() as tmp:
     baseline.mkdir()
     for kind,filename in [('Setup','Relay-Setup.exe'),('Standalone','Relay.exe')]:
         shutil.copyfile(root/'bin/releases/8.2.0-beta.1'/f'Relay-8.2.0-beta.1-{arch}-{kind}.exe',baseline/filename)
-  for legacy in ([82] if '--from-82' in sys.argv else [80] if published or '--from-8' in sys.argv else [4,5,51,60,70,80]):
+  copy82='--published-82' in sys.argv
+  if copy82:
+    baseline=Path(tmp)/'stable82'
+    baseline.mkdir()
+    expected={'x64':'30A1A8171231D365D05BC5FD253EE1FD016839AAF8B3487C736F055965FCBD8C',
+              'x86':'D15146A8675A711DE0D9299038775D9408EC274E6C35986402CF9DA7FD7DDE19'}
+    name=f'Relay-8.2.0-{arch}-Standalone.exe'
+    url='https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/'+name
+    with urllib.request.urlopen(url,timeout=60) as response:
+        payload=response.read(16000000)
+    if hashlib.sha256(payload).hexdigest().upper()!=expected[arch]:
+        raise RuntimeError("Unexpected stable 8.2 fixture")
+    (baseline/'Relay.exe').write_bytes(payload)
+  for legacy in ([82] if '--from-82' in sys.argv or '--published-82' in sys.argv else [80] if published or '--from-8' in sys.argv else [4,5,51,60,70,80]):
     data=Path(tmp)/('library'+str(legacy))
     previous=baseline if published or legacy==82 else root/('v'+str(legacy if legacy>=51 else legacy*10)+'-backup')
     binary=root/'bin/x86' if arch=='x86' else root
-    if legacy in (80,82):
+    if legacy in (80,82) and not copy82:
         for args in [[],[previous]]:
             subprocess.run([binary/'Relay-Setup.exe','/test',*args],check=True,timeout=90)
         print('PASS isolated clean install, upgrade, reinstall and uninstall')
@@ -36,5 +49,6 @@ with tempfile.TemporaryDirectory() as tmp:
         test.mkdir()
         shutil.copyfile(source/'Relay.exe',test/'Relay.exe')
         refs=['/r:'+str(net/'WPF'/(name+'.dll')) for name in ('WindowsBase','PresentationCore','PresentationFramework')]
-        subprocess.run([net/'csc.exe','/nologo','/platform:'+('x64' if version==legacy and legacy!=82 else arch),'/out:check.exe','/r:Relay.exe','/r:System.Xaml.dll',*refs,'/define:V'+str(version)+';FROM'+str(legacy),root/'tests/Upgrade.cs'],cwd=test,check=True)
-        subprocess.run([test/'check.exe',data],cwd=test,check=True,timeout=30)
+        subprocess.run([net/'csc.exe','/nologo','/platform:'+('x64' if version==legacy and legacy!=82 else arch),'/out:check.exe','/r:Relay.exe','/r:System.Xaml.dll',*refs,'/define:V'+str(version)+';FROM'+str(legacy)+(';COPY82' if copy82 and version==90 else ''),root/'tests/Upgrade.cs'],cwd=test,check=True)
+        args=[data,Path(tmp)/'copied-library'] if copy82 and version==90 else [data]
+        subprocess.run([test/'check.exe',*args],cwd=test,check=True,timeout=30)

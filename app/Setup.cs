@@ -8,7 +8,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Relay Setup")]
-[assembly: AssemblyProduct("Relay 9 Experimental")]
+[assembly: AssemblyProduct("Relay 9")]
 
 class RelaySetup {
     static string app, setup, desktop, menu, key, root;
@@ -47,7 +47,7 @@ class RelaySetup {
         link.TargetPath=app;
         link.WorkingDirectory=root;
         link.IconLocation=app+",0";
-        link.Description="Relay 9 Experimental";
+        link.Description="Relay 9";
         link.Save();
     }
     static byte[] Sample() {
@@ -196,7 +196,7 @@ class RelaySetup {
             Shortcut(menu);
             if(addDesktop)Shortcut(desktop);
             using(var k=Registry.CurrentUser.CreateSubKey(key)){
-                k.SetValue("DisplayName","Relay 9 Experimental ("+Release.Architecture+")");
+                k.SetValue("DisplayName","Relay 9 ("+Release.Architecture+")");
                 k.SetValue("DisplayVersion",Release.Label);
                 k.SetValue("DisplayIcon",app);
                 k.SetValue("InstallLocation",root);
@@ -286,14 +286,14 @@ class RelaySetup {
                 return 0;
             }
             using(var f=new Form()){
-                f.Text="Relay 9 Experimental  ·  "+Release.Architecture; f.Icon=Icon.ExtractAssociatedIcon(self);
+                f.Text="Relay 9  ·  "+Release.Architecture; f.Icon=Icon.ExtractAssociatedIcon(self);
                 f.StartPosition=FormStartPosition.CenterScreen; f.FormBorderStyle=FormBorderStyle.FixedDialog;
                 f.MaximizeBox=false; f.MinimizeBox=false; f.BackColor=Color.White;
                 f.Font=new Font("Segoe UI",10); f.ClientSize=new Size(530,326);
                 f.AutoScaleDimensions=new SizeF(96,96); f.AutoScaleMode=AutoScaleMode.Dpi;
                 var mark=new PictureBox{Image=f.Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(30,23,44,44)};
                 var title=new Label{Text="Install Relay",Font=new Font("Segoe UI",17,FontStyle.Bold),ForeColor=Color.FromArgb(23,33,58),Bounds=new Rectangle(83,26,423,44)};
-                var info=new Label{Text="Installs separately from Relay 8. Select Hyperion in New download for a direct HTTPS link. Other downloads keep the standard engine.",Bounds=new Rectangle(29,87,471,51)};
+                var info=new Label{Text="Installs alongside Relay 8. New single HTTPS downloads use Hyperion. Relay can copy your 8.2 library on first launch.",Bounds=new Rectangle(29,87,471,51)};
                 var path=new Label{Text=root,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,8,0),Bounds=new Rectangle(31,141,467,44),AutoEllipsis=true,ForeColor=Color.FromArgb(68,87,115),BackColor=Color.FromArgb(243,247,254),Font=new Font("Segoe UI",9)};
                 var box=new CheckBox{Text="Create a desktop shortcut",Checked=true,Bounds=new Rectangle(32,198,430,30)};
                 var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Bounds=new Rectangle(253,259,104,40)};
@@ -310,7 +310,7 @@ class RelaySetup {
                     try {
                         if(ready){Process.Start(app); f.Close();return;}
                         Install(box.Checked);
-                        ready=true; title.Text="Relay is ready";info.Text="Find Relay 9 Experimental in your Start menu.";
+                        ready=true; title.Text="Relay is ready";info.Text="Open Relay 9 from your Start menu.";
                         box.Visible=false;cancel.Text="Close";go.Text="Open Relay";
                     } catch(Exception ex) { MessageBox.Show(f,ex.Message,"Relay Setup",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
                 };
