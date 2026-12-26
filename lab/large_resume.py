@@ -1,4 +1,4 @@
-"""Check fresh and resumed 129 MiB jobs with two packaged Hyperion workers."""
+"""Check fresh and resumed 64 and 129 MiB jobs with two packaged Hyperion workers."""
 import argparse
 import base64
 import hashlib
@@ -37,17 +37,18 @@ if __name__ == "__main__":
     parser.add_argument("old", type=Path)
     parser.add_argument("current", type=Path)
     args = parser.parse_args()
-    with serve(129) as (base,digest,requests):
-        for starter,unit in [(args.old,1048576),(args.current,2097152)]:
-            with tempfile.TemporaryDirectory() as tmp:
-                root=Path(tmp).resolve()
-                transfer(starter.resolve(),root,base+"/range",digest,True)
-                journal=json.loads((root/"hyperion.bin.partial.json").read_bytes())
-                assert journal["PieceSize"]==unit and list(journal["Pieces"])==["0"]
-                requests.clear()
-                transfer(args.current.resolve(),root,base+"/range",digest,False)
-                assert requests[1][1]==f"bytes={unit}-{2*unit-1}"
-                assert len(requests)==(129*1048576+unit-1)//unit
-                with (root/"hyperion.bin").open("rb") as f:
-                    assert hashlib.file_digest(f,"sha256").hexdigest()==digest
-                print("PASS",starter,unit,"bytes per block",len(requests)-1,"remaining ranges")
+    for size, old_unit in [(64, 1048576), (129, 2097152)]:
+        with serve(size) as (base,digest,requests):
+            for starter,unit in [(args.old,old_unit),(args.current,4194304)]:
+                with tempfile.TemporaryDirectory() as tmp:
+                    root=Path(tmp).resolve()
+                    transfer(starter.resolve(),root,base+"/range",digest,True)
+                    journal=json.loads((root/"hyperion.bin.partial.json").read_bytes())
+                    assert journal["PieceSize"]==unit and list(journal["Pieces"])==["0"]
+                    requests.clear()
+                    transfer(args.current.resolve(),root,base+"/range",digest,False)
+                    assert requests[1][1]==f"bytes={unit}-{2*unit-1}"
+                    assert len(requests)==(size*1048576+unit-1)//unit
+                    with (root/"hyperion.bin").open("rb") as f:
+                        assert hashlib.file_digest(f,"sha256").hexdigest()==digest
+                    print("PASS",starter,unit,"bytes per block",len(requests)-1,"remaining ranges")

@@ -25,7 +25,7 @@ def run(workers, mib):
                 for job, origin, size in zip(jobs, (large, small), (mib, 16)):
                     elapsed, cpu, peak = job.result()
                     ranges = [r for _, r in origin[2] if r != "bytes=0-0"]
-                    unit = 1 if size == 16 else 2 if size == 128 else 4 if size == 1024 else 8
+                    unit = 1 if size == 16 else 4 if size in (128, 1024) else 8
                     width = unit * 1048576
                     expected = [f"bytes={i}-{i+width-1}" for i in range(0, size*1048576, width)]
                     if sorted(ranges) != sorted(expected):

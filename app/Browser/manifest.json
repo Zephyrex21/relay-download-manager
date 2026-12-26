@@ -3,7 +3,7 @@
   "name": "Relay 9 Experimental • Send to desktop",
   "description": "Send direct file links to Relay. Optional automatic capture keeps a paused browser copy as a fallback.",
   "version": "9.0.0",
-  "version_name": "9.0.0-dev.6",
+  "version_name": "9.0.0-dev.7",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtZhGTu0ig+1lnUEGfTPr8/N1Q9RWKvQukhOP9Rup6a8tXmMGK9TKe9SQiicsz3YKU1NecrGDS0BVFAXPXTcc8jfGBF2LT3habGLbGQgNtyhTY5smvkpDk5nV6HFi5VPSR5zDMOxlG6fzF6iCjzRaGOLuGAxkXKKd1NE9d3hocr+p13WaNp9CPkR1QwmtWjaVCd/xWRA3zhzDcRsIhp1UQdiInNpGKOteg5jnvxeEBALCI3GdJIXlvIHBvAnSWhdZC2d7XoAciwdxXGtwPD1kUjhT1vfF39kMXYT6hU6aKI7oPb+T0ZFZq9RZWFX4WNDQGDBrbvKX+3MWZh1aUd2O9QIDAQAB",
   "permissions": ["nativeMessaging", "contextMenus", "storage", "downloads", "activeTab", "scripting"],
   "incognito": "not_allowed",

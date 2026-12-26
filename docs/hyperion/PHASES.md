@@ -119,3 +119,7 @@ These are 12 scenarios repeated on two builds. They cover only the interval afte
 Run `python lab/guardian.py <Dev6-x64-worker> --trials 1000 --workers 6 --seed 9008`. Each lane owns an independent loopback server. The seed determines inputs before parallel scheduling. On one Windows x64 machine all 1,000 distinct trial numbers passed. The test stopped a single-connection worker after one to seven saved blocks of an 8 MiB file. Half the trials also flipped one bit at a randomly chosen saved byte. All restarts fetched exactly the missing or damaged ranges and produced the expected digest. No incomplete final file appeared.
 
 This is a process-interruption result for one architecture and one block size. It does not cover every failure point, device or storage condition. The five publication tests above are separate. Physical power loss, real disk exhaustion and multi-connection interruption coverage remain open.
+
+## Dev 7 · Medium-file transfer cost
+
+Both x64 and x86 setups passed isolated upgrade tests with published and locally built Dev 6 files. Run `python lab/large_resume.py <Dev6-worker> <Dev7-worker>` on each architecture. The 64 and 129 MiB fixtures paused after one saved block. Dev 7 preserved the original 1 and 2 MiB boundaries on upgrade. Fresh jobs used 4 MiB. All eight resumed downloads matched their SHA-256 digests. Additional x64 checks passed at 31, 32 and 63 MiB and in 12 seeded recovery trials. See [timings](../../BENCHMARKS.md#dev-7-medium-file-ranges).
