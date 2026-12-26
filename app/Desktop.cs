@@ -521,7 +521,7 @@ public partial class Desktop:Window {
                 Show();
                 if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
                 Activate();
-            })));
+            })),engine.BrowserCaptureCompleted);
             if(engine.Data.StartMinimized)WindowState=WindowState.Minimized;
         };
         Closing+=(s,args)=>{

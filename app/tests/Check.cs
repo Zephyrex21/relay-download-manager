@@ -183,7 +183,7 @@ class Check {
         Job sent=null;
         BrowserBridge.Export(Path.Combine(root,"extension"));
         e.Data.Folder=root;
-        BrowserBridge.Listen(channel,(link,messageId,automatic)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId,automatic),()=>{});
+        BrowserBridge.Listen(channel,(link,messageId,automatic)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId,automatic),()=>{},id=>e.BrowserCaptureCompleted(id));
         Assert(Handoff(null,channel,null,"ping").Contains(Release.Label),"native host status without queue mutation");
         Assert(!Message("file:///C:/sample",channel),"reject local path");
         Assert(Handoff(null,channel,null,"open").Contains("true"),"open routes to the desktop");
@@ -193,9 +193,18 @@ class Check {
                Handoff(url+"/item.zip",channel,null,"open")==null,"native request schema rejects unsupported actions and links");
         var captured=Handoff(url+"/auto.zip",channel,"capture:automatic","capture");
         Assert(captured.Contains("Standard"),"HTTP browser capture uses the standard engine");
+        Assert(Handoff(null,channel,"capture:automatic","checkCapture").Contains("\"completed\":false"),"queued capture is not confirmed");
+        var capturedJob=sent;
+        Complete(e,capturedJob,data);
+        Assert(Handoff(null,channel,"capture:automatic","checkCapture").Contains("\"completed\":true"),"completed browser capture is confirmed");
         int afterAutomatic=e.Data.Items.Count;
         Assert(Handoff(url+"/auto.zip",channel,"capture:duplicate","capture",true).Contains("duplicate") &&
             e.Data.Items.Count==afterAutomatic,"duplicate automatic URL does not create a second Relay job");
+        e.Archive(new[]{capturedJob});
+        Assert(Handoff(null,channel,"capture:automatic","checkCapture").Contains("\"completed\":true"),"archived capture is confirmed while its output exists");
+        File.Delete(capturedJob.Output);
+        Assert(Handoff(null,channel,"capture:automatic","checkCapture").Contains("\"completed\":false"),"missing browser capture output is not confirmed");
+        e.Restore(capturedJob);
         Assert(Handoff(null,channel,"capture:missing","pauseCapture",true).Contains("missing"),"missing browser capture can be handed back");
         e.Remove(e.Data.Items.Single(j=>j.BrowserRequestId=="capture:automatic"));
         Assert(Handoff(url+"/signin",channel,"capture:signin","capture")!=null,"accept direct browser URL for verification");

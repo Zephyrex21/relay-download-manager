@@ -54,6 +54,7 @@ main{display:grid;gap:10px}
 #fallback{margin-bottom:0}
 .copy{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px}
 .copy strong{min-width:0;overflow-wrap:anywhere}.copy button{flex:none;width:auto!important;margin:0!important}
+.copy-actions{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
 details{margin-top:0}
 </style>
 <header>
@@ -72,13 +73,14 @@ details{margin-top:0}
   <small id="last" role="status">No handoffs in this browser session.</small>
   <div id="receipt" hidden><small id="received"></small><strong id="filename"></strong><small id="destination"></small></div>
 </section>
-<section id="fallback" hidden class="card" aria-label="Paused browser copies">
-  <strong>Paused browser copies</strong>
-  <small>Resume a copy after Relay confirms its transfer is stopped.</small>
+<section id="fallback" hidden class="card" aria-label="Recoverable browser copies">
+  <strong>Recoverable browser copies</strong>
+  <small>Check whether Relay finished, or switch the transfer back to the browser.</small>
   <div id="fallbackList"></div>
 </section>
 <details><summary>Capture preferences</summary>
-<div class="grid"><label><input type="checkbox" id="documents" checked>Documents</label><label><input type="checkbox" id="archives" checked>Archives</label><label><input type="checkbox" id="media" checked>Audio &amp; video</label><label><input type="checkbox" id="images" checked>Images</label></div>
+<div class="grid"><label><input type="checkbox" id="documents" checked>Documents</label><label><input type="checkbox" id="archives" checked>Archives</label><label><input type="checkbox" id="media" checked>Audio &amp; video</label><label><input type="checkbox" id="images" checked>Images</label><label><input type="checkbox" id="software">Software &amp; installers</label></div>
+<small>Software capture is opt-in and requires an eligible HTTPS link.</small>
 <label>Minimum size in KB<input id="minKB" type="number" min="0" max="100000000" value="0"></label>
 <small>Use 0 to include unknown sizes. Larger minimums skip them.</small>
 <label for="ignored">Ignore these domains and their subdomains</label>

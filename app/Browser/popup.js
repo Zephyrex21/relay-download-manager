@@ -28,31 +28,57 @@ $('openDesktop').onclick = async () => {
 };
 checkConnection();
 
+function recoverable(item, copy) {
+  return item && !item.incognito && item.id === copy.id && item.startTime === copy.start &&
+    ((item.state === 'in_progress' && item.paused) || (item.state === 'interrupted' && item.canResume));
+}
 async function showFallback() {
   const state = await chrome.storage.session.get(null);
   const copies = Object.entries(state).filter(([key]) => key.startsWith('capture.')).map(([, copy]) => copy);
-  const active = await chrome.downloads.search({state: 'in_progress', paused: true});
+  const candidates = copies.length ? (await Promise.all([
+    chrome.downloads.search({state: 'in_progress', paused: true}),
+    chrome.downloads.search({state: 'interrupted'})
+  ])).flat() : [];
   const list = $('fallbackList');
   list.replaceChildren();
   for (const copy of copies.sort((a, b) => b.at - a.at)) {
-    const match = active.find(item => !item.incognito && item.id === copy.id && item.startTime === copy.start);
+    const match = candidates.find(item => recoverable(item, copy));
     if (!match) continue;
     const button = document.createElement('button');
-    button.textContent = 'Resume in browser';
+    button.textContent = match.danger === 'safe' ? 'Resume in browser' : 'Review in browser';
+    button.disabled = match.danger !== 'safe';
     const name = document.createElement('strong');
     name.textContent = match.filename?.split(/[\\/]/).pop() || 'Paused browser copy';
     const row = document.createElement('div');
     row.className = 'copy';
-    row.append(name, button);
+    const check = document.createElement('button');
+    check.textContent = 'Check Relay';
+    const actions = document.createElement('div');
+    actions.className = 'copy-actions';
+    actions.append(check, button);
+    row.append(name, actions);
     list.append(row);
+    check.onclick = async () => {
+      check.disabled = true;
+      try {
+        const reply = await chrome.runtime.sendNativeMessage(native, {action: 'checkCapture', requestId: copy.key});
+        if (!reply?.ok || reply.requestId !== copy.key) throw Error();
+        $('last').textContent = reply.completed
+          ? 'Relay confirmed the finished file. Your browser copy is still available.'
+          : 'Relay has no confirmed finished file. Keep the browser copy.';
+      } catch { $('last').textContent = 'Could not confirm the finished file. Keep the browser copy.'; }
+      finally { check.disabled = false; }
+    };
     button.onclick = async () => {
       button.disabled = true;
       try {
+        const [before] = await chrome.downloads.search({id: copy.id});
+        if (!recoverable(before, copy) || before.danger !== 'safe') throw Error();
         const reply = await chrome.runtime.sendNativeMessage(native, {action: 'pauseCapture', requestId: copy.key});
         if (reply?.requestId !== copy.key ||
             !(reply.ok && ['Paused', 'Failed'].includes(reply.state)) && reply.code !== 'missing') throw Error();
         const [current] = await chrome.downloads.search({id: copy.id});
-        if (!current || current.startTime !== copy.start || !current.paused || current.state !== 'in_progress') throw Error();
+        if (!recoverable(current, copy) || current.danger !== 'safe') throw Error();
         await chrome.downloads.resume(copy.id);
         await chrome.storage.session.remove('capture.' + copy.id);
         await chrome.storage.session.set({last: 'Resumed in the browser. Any saved Relay parts were kept.'});
@@ -81,9 +107,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session') refreshStatus();
 });
 let files=[],selected=new Set(),sending=false;
-const groups=["documents","archives","media","images"];
+const groups=["documents","archives","media","images","software"];
 chrome.storage.local.get(["groups","minKB","ignored"]).then(prefs=>{
-  for(const name of groups)$(name).checked=prefs.groups?.[name]!==false;
+  for(const name of groups)$(name).checked=name==='software' ? prefs.groups?.software===true : prefs.groups?.[name]!==false;
   $('minKB').value=prefs.minKB||0;
   $('ignored').value=prefs.ignored||'';
 });
