@@ -26,11 +26,27 @@ def reference(program, base, digest):
         return elapsed
 
 
+def report_startup(workers):
+    samples = {name: [] for name in workers}
+    for i in range(10):
+        names = list(workers)
+        for name in names if i % 2 else reversed(names):
+            start = perf_counter()
+            result = subprocess.run([workers[name].resolve()], capture_output=True, timeout=30)
+            if result.returncode != 2:
+                raise RuntimeError(f"unexpected startup exit {result.returncode}")
+            if i:
+                samples[name].append(perf_counter() - start)
+    for name, times in samples.items():
+        print("STARTUP", name, "median seconds", median(times), flush=True)
+
+
 if __name__ == "__main__":
     relay, other, *baseline = map(Path, sys.argv[1:])
     engines = {"Relay": relay, "Prism": other}
     if baseline:
         engines["Dev7"] = baseline[0]
+    report_startup({name: worker for name, worker in engines.items() if name != "Prism"})
     for latency in (0, 30):
         connections = set()
         with serve(64, latency_ms=latency, connections=connections) as (base, digest, requests):
@@ -41,9 +57,11 @@ if __name__ == "__main__":
                 for name in names[offset:] + names[:offset]:
                     requests.clear()
                     connections.clear()
-                    elapsed = (measure(engines[name].resolve(), base, digest)[0] if name != "Prism"
-                               else reference(other.resolve(), base, digest))
-                    print("VERIFIED", latency, i, name, elapsed, "GETs", len(requests), "TCP connections for GETs", len(connections), flush=True)
+                    elapsed, cpu, peak = (
+                        measure(engines[name].resolve(), base, digest) if name != "Prism"
+                        else (reference(other.resolve(), base, digest), None, None)
+                    )
+                    print("VERIFIED", latency, i, name, elapsed, "CPU s", cpu, "peak MiB", peak, "GETs", len(requests), "TCP connections for GETs", len(connections), flush=True)
                     if i:
                         samples[name].append(elapsed)
             for name, times in samples.items():

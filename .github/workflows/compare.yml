@@ -1,7 +1,11 @@
 name: Controlled engine comparison
 on:
   push:
-    branches: ['lab/compare-820']
+    branches: ['lab/compare-820', 'hyperion/dev-8']
+    paths:
+      - 'hyperion/**'
+      - 'lab/**'
+      - '.github/workflows/compare.yml'
   workflow_dispatch:
 permissions:
   contents: read
