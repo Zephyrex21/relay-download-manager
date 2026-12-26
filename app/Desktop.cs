@@ -691,6 +691,14 @@ public partial class Desktop:Window {
         using(var input=new StreamReader(zip.GetEntry("summary.json").Open())){
             var content=input.ReadToEnd();
             if(content.Contains("127.0.0.1")||content.Contains("Zephyr")||content.Contains(d.Items[0].Name)||!content.Contains("Transfers"))throw new Exception("Diagnostic report");
+            var data=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,object>>(content);
+            if((string)data["Architecture"]!=Release.Architecture || (int)data["HyperionTransfers"]!=d.Items.Count(j=>j.Hyperion))
+                throw new Exception("Missing Hyperion diagnostic fields");
+#if HYPERION
+            if((string)data["HyperionWorker"]!="Present")throw new Exception("Missing installed worker status");
+#else
+            if((string)data["HyperionWorker"]!="Unavailable")throw new Exception("Incorrect stable worker status");
+#endif
         }
         if(PublicModel("https://example.invalid/owner/project","some/path.bin")!="https://example.invalid/owner/project/resolve/main/some/path.bin")throw new Exception("Model link");
         try{PublicModel("https://example.invalid/bad/name","../secret");throw new Exception("Invalid model path accepted");}catch(ArgumentException){}

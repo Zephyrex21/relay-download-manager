@@ -204,3 +204,18 @@ Wall time covers the desktop queue pump through completion. Worker byte round tr
 | 30 ms | 8 MiB/s | 2 | 5233 | 512 | 7744.0 | 20111.1 | 7637.9 | 7611.8 | 204.9 |
 
 An uncapped single download spent about 3–4% of its wall time in byte round trips. The uncapped results were already near one message per 64 KiB. Under caps, intentional rate enforcement accounted for over 99% of desktop approval time. Pipelining or allocating byte credit would require changes to accounting, live cap changes and cancellation for a small measured opportunity. Keep the current protocol. Profile the full desktop transfer lifecycle before spending more effort on IPC.
+
+## Dev 12 desktop launch and probe
+
+The existing desktop harness ran uncapped 16 MiB loopback jobs over four connections on one Windows x64 PC. Each delay setting had one warmup and five measured transfers per choice in alternating order. Timings use the real desktop bridge and a temporary instrumented worker with the same transfer engine. Every output matched the expected SHA-256 digest. End-to-end covers worker verification through file publication.
+
+| Median stage | 0 ms per GET, default → sequential | 30 ms per GET, default → sequential |
+| --- | ---: | ---: |
+| Full worker SHA-256 | 251 → 134 ms | 260 → 134 ms |
+| Process start call | 15 → 13 ms | 12 → 13 ms |
+| Process start to managed entry | 187 → 186 ms | 182 → 178 ms |
+| Managed entry to first HTTP send | 120 → 121 ms | 119 → 118 ms |
+| First HTTP send to headers | 114 → 112 ms | 141 → 144 ms |
+| End-to-end | 1,104 → 979 ms | 1,270 → 1,084 ms |
+
+A separate ten-pair full-file check on .NET Framework measured 219 → 125 ms with the 128 KiB sequential buffer. The digest and file sharing mode were identical. The SHA-256 provider comparison showed inconsistent end-to-end gains, so the provider was kept. The worker still verifies all downloaded content. These local desktop results do not establish a speedup on other machines or WAN connections.

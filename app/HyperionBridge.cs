@@ -35,17 +35,26 @@ public partial class Engine {
             j.Done=j.Total;
             return target;
         }
-        if(j.HyperionSaved>0 && !File.Exists(target+".partial.json"))
-            throw new InvalidDataException("Missing checkpoint. Reconnect the original drive or start a separate copy.");
+        if(j.HyperionSaved>0){
+            if(!File.Exists(target+".partial.json"))
+                throw new InvalidDataException("Missing checkpoint. Reconnect the original drive or start a separate copy.");
+            if(!File.Exists(target+".partial"))
+                throw new InvalidDataException("Missing partial file. Reconnect the original drive or start a separate copy.");
+        }
+        if(!File.Exists(WorkerPath))
+            throw new IOException("The Hyperion worker is missing. Run the matching Relay experimental installer, then retry.");
         Directory.CreateDirectory(j.Temp);
         WaitForServer(j);
         int slots=ClaimWorkers(j);
         try{
             j.Record("Hyperion · Direct transfer");
-            using(var file=File.OpenRead(WorkerPath))
+            // Hash the entire worker before launch. Keep the same read share
+            // until it exits so the verified executable cannot be replaced.
+            using(var file=new FileStream(WorkerPath,FileMode.Open,FileAccess.Read,FileShare.Read,
+                128*1024,FileOptions.SequentialScan))
             using(var sha=System.Security.Cryptography.SHA256.Create()){
                 if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=SampleBuild.Hash)
-                    throw new InvalidDataException("The Hyperion component does not match this build.");
+                    throw new InvalidDataException("The Hyperion worker does not match this build. Run the matching Relay experimental installer, then retry.");
                 var info=new ProcessStartInfo(WorkerPath,"--direct"){
                     UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
                 };

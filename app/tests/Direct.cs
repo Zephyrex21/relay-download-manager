@@ -68,6 +68,12 @@ class Direct {
             engine.Data.Retries=1;
             engine.Data.Connections=1;
         }
+        if(mode=="missing-part"){
+            Directory.CreateDirectory(job.Temp);
+            File.WriteAllText(Path.Combine(job.Temp,"hyperion.bin.partial.json"),"{}");
+            job.Total=4194304;
+            job.Done=job.HyperionSaved=1048576;
+        }
         if(mode=="staged" || mode=="corrupt" || mode=="resized"){
             // Recreate the on-disk state at the final rename or before a resumed probe.
             Directory.CreateDirectory(job.Temp);
@@ -140,8 +146,15 @@ class Direct {
         if(mode=="pause"||mode=="cancel"){
             Require(job.State=="Paused" && !File.Exists(job.Output),"Paused transfer published");
             if(mode=="pause")Require(job.HyperionSaved>0,"No checkpoint");
-        }else if(mode=="bad-digest"||mode=="invalid"||mode=="reject"||mode=="reserve"||mode=="corrupt"||mode=="resized"){
+        }else if(mode=="bad-digest"||mode=="invalid"||mode=="reject"||mode=="reserve"||mode=="corrupt"||mode=="resized"||mode=="missing-part"||mode=="worker-mismatch"){
             Require(job.State=="Failed" && !File.Exists(job.Output),"Unexpected success");
+            if(mode=="missing-part"){
+                Require(job.Error.StartsWith("Missing partial file."),"Missing recovery guidance");
+                Require(job.HyperionSaved==1048576 && File.ReadAllText(Path.Combine(job.Temp,"hyperion.bin.partial.json"))=="{}",
+                    "Missing partial file changed saved state");
+            }
+            if(mode=="worker-mismatch")
+                Require(job.Error.StartsWith("The Hyperion worker does not match this build."),"Wrong worker was accepted");
         }else{
             Require(job.State=="Completed" && job.HyperionDigest!=null && job.Total==job.Done,job.Error??"Missing output");
             Require(!Directory.Exists(job.Temp),"Staging left behind");
