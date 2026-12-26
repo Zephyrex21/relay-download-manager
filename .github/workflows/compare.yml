@@ -1,7 +1,8 @@
 name: Controlled engine comparison
 on:
   push:
-    branches: ['lab/compare-820', 'hyperion/transfer-overhead']
+    branches: ['lab/compare-820']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

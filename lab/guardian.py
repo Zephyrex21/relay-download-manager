@@ -59,16 +59,18 @@ if __name__ == "__main__":
 
     def batch(items):
         # Each lane owns a server and request log. Trial inputs are independent of scheduling.
-        for index, stop, damage in items:
-            gate = Barrier(args.connections, timeout=15)
-            first_wave = {f"bytes={i*1048576}-{(i+1)*1048576-1}" for i in range(args.connections)}
+        gate = Barrier(args.connections, timeout=15)
+        first_wave = set()
+        initial_ranges = {f"bytes={i*1048576}-{(i+1)*1048576-1}" for i in range(args.connections)}
 
-            def synchronize(path, interval):
-                if path == "/range" and interval in first_wave:
-                    first_wave.remove(interval)
-                    gate.wait()
+        def synchronize(path, interval):
+            if path == "/range" and interval in first_wave:
+                first_wave.remove(interval)
+                gate.wait()
 
-            with serve(8, before_response=synchronize) as source:
+        with serve(8, before_response=synchronize) as source:
+            for index, stop, damage in items:
+                first_wave.update(initial_ranges)
                 with tempfile.TemporaryDirectory() as tmp:
                     try:
                         check(args.worker.resolve(), Path(tmp).resolve(), source, stop, damage, args.connections)

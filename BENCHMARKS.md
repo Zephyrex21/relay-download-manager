@@ -125,3 +125,18 @@ On one Windows x64 host, run `python lab/worker_cost.py <Dev6-x64-worker> <Dev7-
 | Dev 7 | 1.243 (1.172–1.333) | 1.734 | 82.13 |
 
 Median elapsed time fell 16.4% on this host. A fresh 64 MiB transfer now uses 16 data ranges plus a probe. Each finished range still requires a durable checkpoint. At interruption each active range can have up to 4 MiB of uncommitted work. The earlier external comparison used a different machine.
+
+## Dev 7 transfer overhead follow-up
+
+An x64 candidate deferred idle timers on synchronous reads and calculated retry delays only when needed. On the isolated 64 MiB loopback run, five measured transfers per build gave median elapsed times of 1.479 s for Dev 7 and 1.680 s for the candidate. Median CPU time was 1.906 s and 1.938 s respectively. The candidate was dropped as a batch. The test did not isolate the cost of either change.
+
+The existing Dev 7 worker made 17 GET requests over four TCP connections on the same 64 MiB loopback fixture. The comparison harness can now report unique TCP connections serving GETs alongside request counts. This check covers connection reuse within a transfer.
+
+[Same-run Windows comparison](https://github.com/Zephyrex21/relay-download-manager/actions/runs/51941526038) used four connections, identical 64 MiB loopback files and the same pinned Prism revision as before. Each client had one warmup and six measured transfers at each delay. All 42 outputs matched the expected SHA-256 digest.
+
+| Added delay per GET | Dev 7 median | Candidate median | Prism median |
+| --- | ---: | ---: | ---: |
+| 0 ms | 0.742 s | 0.763 s | 0.416 s |
+| 30 ms | 0.790 s | 0.791 s | 0.500 s |
+
+Prism led both scenarios. Dev 7 and the candidate each used 17 GETs per run. Prism used 9–14, including warmups. The comparison measures complete CLI processes on one runner. For the next pass, measure time spent waiting for staging and journal flushes, worker startup, and desktop acknowledgments before choosing an optimization.

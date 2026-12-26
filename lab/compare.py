@@ -32,16 +32,18 @@ if __name__ == "__main__":
     if baseline:
         engines["Dev7"] = baseline[0]
     for latency in (0, 30):
-        with serve(64, latency_ms=latency) as (base, digest, requests):
+        connections = set()
+        with serve(64, latency_ms=latency, connections=connections) as (base, digest, requests):
             samples = {name: [] for name in engines}
             for i in range(7):
                 names = list(engines)
                 offset = i % len(names)
                 for name in names[offset:] + names[:offset]:
                     requests.clear()
+                    connections.clear()
                     elapsed = (measure(engines[name].resolve(), base, digest)[0] if name != "Prism"
                                else reference(other.resolve(), base, digest))
-                    print("VERIFIED", latency, i, name, elapsed, len(requests), flush=True)
+                    print("VERIFIED", latency, i, name, elapsed, "GETs", len(requests), "TCP connections for GETs", len(connections), flush=True)
                     if i:
                         samples[name].append(elapsed)
             for name, times in samples.items():

@@ -29,15 +29,6 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
         client.DefaultRequestHeaders.AcceptEncoding.ParseAdd("identity");
     }
 
-    private async ValueTask<int> ReadWithIdleTimeout(Stream stream, Memory<byte> buffer, CancellationTokenSource idle)
-    {
-        var read = stream.ReadAsync(buffer, idle.Token);
-        if (read.IsCompletedSuccessfully) return read.Result;
-        idle.CancelAfter(idleTimeout);
-        try { return await read; }
-        finally { idle.CancelAfter(Timeout.InfiniteTimeSpan); }
-    }
-
     public void Dispose() => client.Dispose();
 
     public async Task<VerifiedFile> DownloadAsync(TransferRequest job,
@@ -146,8 +137,9 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
         {
             while (true)
             {
-                int size = budgets.Limited ? RateBudget.Quantum : buffer.Length;
-                int read = await ReadWithIdleTimeout(body, buffer.AsMemory(0, size), idle);
+                idle.CancelAfter(idleTimeout);
+                int read = await body.ReadAsync(buffer.AsMemory(0,!budgets.Limited?buffer.Length:RateBudget.Quantum),idle.Token);
+                idle.CancelAfter(Timeout.InfiniteTimeSpan);
                 if (read == 0) break;
                 if (length.HasValue && read > length.Value-done)
                     throw new InvalidDataException("Unexpected body length.");
