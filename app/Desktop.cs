@@ -400,9 +400,25 @@ public partial class Desktop:Window {
         }
 #endif
         var error=T("",13,"#B43244");error.TextWrapping=TextWrapping.Wrap;error.Margin=M(0,10);p.Children.Add(error);
+        Job existing=null;
+        var openExisting=Btn("Open existing download","info",()=>{
+            var match=existing;
+            if(match==null)return;
+            w.Close();
+            Guard(()=>Details(match));
+        });
+        openExisting.Name="OpenExistingDownload";
+        openExisting.Visibility=Visibility.Collapsed;
+        openExisting.HorizontalAlignment=HorizontalAlignment.Left;
+        p.Children.Add(openExisting);
+        url.TextChanged+=(s,e)=>{
+            if(existing==null)return;
+            existing=null;openExisting.Visibility=Visibility.Collapsed;error.Text="";
+        };
         var actions=Stack(true);actions.HorizontalAlignment=HorizontalAlignment.Right;actions.Margin=M(0,14);
         var cancel=Btn("Cancel",null,()=>w.Close());cancel.IsCancel=true;cancel.Margin=M(0,0,10);actions.Children.Add(cancel);
         var submit=Btn("Start download","download",()=>{
+            existing=null;openExisting.Visibility=Visibility.Collapsed;
             try {
                 var dir=path.Text.Trim();
                 if(!Path.IsPathRooted(dir))throw new ArgumentException("Choose a full folder path.");
@@ -430,7 +446,17 @@ public partial class Desktop:Window {
                     else
 #endif
                         added=engine.AddList(links,dir,name.Text,start,(string)chooseGroup.SelectedItem,hold.IsChecked==true,engine.Data.SkipDuplicates,repeat,plans);
-                    if(added.Count==0)throw new ArgumentException("Those URLs are already in the library.");
+                    if(added.Count==0){
+                        if(links.Length==1){
+                            existing=engine.Data.Items.FirstOrDefault(x=>x.Url==links[0].AbsoluteUri);
+                            if(existing!=null){
+                                error.Text="This link is already in Downloads.";
+                                openExisting.Visibility=Visibility.Visible;
+                                return;
+                            }
+                        }
+                        throw new ArgumentException("Those URLs are already in the library.");
+                    }
                     RefreshGroup("All queues");
                     search.Clear();SelectFilter("All downloads");
                 }
@@ -462,7 +488,9 @@ public partial class Desktop:Window {
                 Guard(Mini);args.Handled=true;return;
             }
             if(selected.Count==0 || search.IsKeyboardFocusWithin)return;
-            if(Keyboard.Modifiers==ModifierKeys.Control && args.Key==Key.C){
+            if(Keyboard.Modifiers==ModifierKeys.None && args.Key==Key.Escape){
+                ToggleSelection(false);
+            }else if(Keyboard.Modifiers==ModifierKeys.Control && args.Key==Key.C){
                 Guard(()=>Clipboard.SetText(String.Join(Environment.NewLine,shown.Where(selected.Contains).Select(x=>x.Url))));
             }else if(Keyboard.Modifiers==ModifierKeys.None && args.Key==Key.Space && !(Keyboard.FocusedElement is CheckBox)){
                 Guard(()=>Multi(pauseSet.IsEnabled?"Paused":"Queued"));
@@ -545,6 +573,11 @@ public partial class Desktop:Window {
         if(shown.Length!=0 || !String.Equals(file.Output,new FileInfo(moved).FullName,StringComparison.OrdinalIgnoreCase))
             throw new Exception("Relink: missing rows="+shown.Length+", actual="+file.Output+", expected="+moved);
         SelectFilter("Finished");ToggleSelection(true);
+        master.Focus();
+        var escape=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(this),0,Key.Escape){RoutedEvent=Keyboard.PreviewKeyDownEvent};
+        RaiseEvent(escape);
+        if(selected.Count!=0 || !escape.Handled)throw new Exception("Escape did not clear the selection");
+        ToggleSelection(true);
         archiveSet.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if(!engine.Data.History.Contains(file)||!File.Exists(moved))throw new Exception("Selection archive");
         CheckPopup(ArchiveWindow,"archive");engine.Restore(file);SelectFilter("All downloads");
@@ -586,8 +619,46 @@ public partial class Desktop:Window {
         Dialog(false,file.Url,file);await submitAgain;
         var fresh=engine.Data.Items[0];
         if(fresh==file||fresh.Url!=file.Url||fresh.Name==file.Name||fresh.Expected!=file.Expected||fresh.State!="Paused"||!File.Exists(file.Output))throw new Exception("Repeat checksum, name or original file");
-        engine.Remove(fresh);engine.Data.SkipDuplicates=false;engine.Data.DefaultPaused=false;
+        engine.Remove(fresh);
+        int beforeDuplicate=engine.Data.Items.Count;
+        var blockedDuplicate=Dispatcher.BeginInvoke(new Action(()=>{
+            var dialog=Application.Current.Windows.OfType<Window>().First(a=>a!=this);
+            var controls=Descend(dialog).ToArray();
+            var submit=controls.OfType<Button>().Single(x=>x.Name=="StartTransfer");
+            var existingDownload=controls.OfType<Button>().Single(x=>x.Name=="OpenExistingDownload");
+            submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if(existingDownload.Visibility!=Visibility.Visible || engine.Data.Items.Count!=beforeDuplicate)
+                throw new Exception("Missing action for an existing download");
+            Dispatcher.BeginInvoke(new Action(()=>{
+                var info=Application.Current.Windows.OfType<Window>().Single(a=>a!=this);
+                if(!SettingText((DependencyObject)info.Content).Contains(file.Name))
+                    throw new Exception("Wrong existing download opened");
+                info.Close();
+            }),DispatcherPriority.ApplicationIdle);
+            existingDownload.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }));
+        Dialog(false,file.Url);await blockedDuplicate;
+        engine.Data.SkipDuplicates=false;engine.Data.DefaultPaused=false;
+        Console.WriteLine("PASS duplicate opens the existing download and Escape clears selection");
         Console.WriteLine("PASS intentional duplicate and preserved SHA-256, new filename, original file");
+        var hyperion=new Job{Hyperion=true,State="Paused",Url=file.Url,Name="checkpoint.bin",
+            Folder=path,Group="Main",Done=1048576,HyperionSaved=1048576,Total=4194304};
+        var checkpointRecovery=Dispatcher.BeginInvoke(new Action(()=>{
+            var dialog=Application.Current.Windows.OfType<Window>().Single(a=>a!=this);
+            var controls=Descend(dialog).ToArray();
+            var submit=controls.OfType<Button>().Single(x=>x.Name=="RecoverTransfer");
+            var replacement=controls.OfType<TextBox>().Single(x=>x.Name=="ReplacementUrl");
+            if(!submit.IsEnabled)throw new Exception("Saved Hyperion checkpoint cannot retry original link");
+            replacement.Text="https://example.invalid/replacement.bin";
+            if(submit.IsEnabled)throw new Exception("Hyperion accepted an in-place replacement link");
+            replacement.Clear();
+            if(!submit.IsEnabled)throw new Exception("Original link did not re-enable retry");
+            submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }));
+        RecoveryPanel(hyperion);await checkpointRecovery;
+        if(hyperion.State!="Queued" || hyperion.HyperionSaved!=1048576)
+            throw new Exception("Retry did not preserve the Hyperion checkpoint");
+        Console.WriteLine("PASS Hyperion recovery enables retry on the original link and preserves separate-copy policy");
         Console.WriteLine("PASS missing file scan, relink by length and SHA-256, selected archive, restore, queue move, selected resume and pause, sort, overview, timestamps");
     }
     static IEnumerable<DependencyObject> Descend(DependencyObject parent){

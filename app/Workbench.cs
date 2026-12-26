@@ -241,23 +241,29 @@ public partial class Desktop {
         var cancel=Btn("Cancel",null,w.Close);cancel.IsCancel=true;Put(actions,cancel,1);
         var submit=Btn("",null,()=>{
             string value=String.IsNullOrWhiteSpace(link.Text)?j.Url:link.Text;
-            engine.Edit(j,value,j.Name,j.Group,j.Priority,j.LimitKB,j.Note,j.Expected??"");
+            if(j.Hyperion){
+                if(Engine.Parse(value).AbsoluteUri!=j.Url)
+                    throw new ArgumentException("Use a separate copy for a different link.");
+            }else engine.Edit(j,value,j.Name,j.Group,j.Priority,j.LimitKB,j.Note,j.Expected??"");
             engine.Resume(j);w.Close();shown=null;Tab("All");Tick();
         },true);
         submit.Name="RecoverTransfer";Put(actions,submit,3);
         Action update=()=>{
             bool replacement=!String.IsNullOrWhiteSpace(link.Text) && link.Text.Trim()!=j.Url;
             bool verified=!String.IsNullOrEmpty(j.Expected);
-            string action=replacement?"Check & resume":"Retry original";
+            string action=replacement?(j.Hyperion?"Use separate copy":"Check & resume"):"Retry original";
             submit.Content=T(action,13,"#FEFFFF",true);Accessible(submit,action);
             peak.Text=Size(Engine.PeakAdditional(j.Total,j.Done,j.Parts,replacement&&verified));
             peak.ToolTip="Estimated peak for recovery, including file assembly. A separate copy needs additional space.";
-            help.Text=j.Done==0?"Relay will try the link from the beginning.":
+            help.Text=j.Hyperion?
+                (replacement?"Start a separate copy to use a different link. The original checkpoint stays on disk.":
+                "Hyperion checks saved blocks when you retry the original link."):
+                j.Done==0?"Relay will try the link from the beginning.":
                 j.Validator==null?"The original ranges cannot be verified. Start a separate copy to keep your saved parts.":
                 replacement && verified?"Relay will check the recovered file against your saved SHA-256 before saving it.":
                 replacement?"Without a saved checksum, only a link to the same verified source can resume. A separate copy starts from zero.":
                 "Relay checks the source before resuming. A separate copy keeps the original paused.";
-            submit.IsEnabled=j.Done==0 || j.Validator!=null;
+            submit.IsEnabled=j.Hyperion?!replacement:j.Done==0 || j.Validator!=null;
         };
         link.TextChanged+=(s,e)=>update();update();
         Present(w,p,actions,"retry","Your original parts stay on disk until recovery succeeds or you remove the download.");
