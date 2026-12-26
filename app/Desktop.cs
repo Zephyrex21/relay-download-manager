@@ -385,7 +385,7 @@ public partial class Desktop:Window {
             var info=T("Local time • Keep Relay open for scheduled starts.",12,muted);info.Margin=M(0,5);p.Children.Add(info);
         }
         var ruleBar=GridOf(0,140);ruleBar.Margin=M(0,12);
-        var review=Option("Preview download rules",engine.Data.DownloadRules.Any(r=>r.Enabled));review.Margin=M();
+        var review=Option("Preview download rules",engine.Data.DownloadRules.Any(r=>r.Enabled));review.Name="PreviewDownloadRules";review.Margin=M();
         Put(ruleBar,review);Put(ruleBar,Btn("Manage rules","tag",()=>{ManageRules();review.IsChecked=engine.Data.DownloadRules.Any(r=>r.Enabled);}),1);
         p.Children.Add(ruleBar);
 #if HYPERION
@@ -411,6 +411,13 @@ public partial class Desktop:Window {
         openExisting.Visibility=Visibility.Collapsed;
         openExisting.HorizontalAlignment=HorizontalAlignment.Left;
         p.Children.Add(openExisting);
+        Func<Uri,bool> showExisting=link=>{
+            existing=engine.FindDownload(link);
+            if(existing==null)return false;
+            error.Text="This link is already in Downloads.";
+            openExisting.Visibility=Visibility.Visible;
+            return true;
+        };
         url.TextChanged+=(s,e)=>{
             if(existing==null)return;
             existing=null;openExisting.Visibility=Visibility.Collapsed;error.Text="";
@@ -432,6 +439,7 @@ public partial class Desktop:Window {
                             throw new ArgumentException("Enter a future local date and time as YYYY-MM-DD HH:mm.");
                         start=local.ToUniversalTime();
                     }
+                    if(links.Length==1 && repeat==null && engine.Data.SkipDuplicates && showExisting(links[0]))return;
                     RoutePreview[] plans=null;
                     if(review.IsChecked==true){
                         plans=ReviewRules(w,links,dir,name.Text,(string)chooseGroup.SelectedItem,engine.Data.SkipDuplicates && repeat==null,
@@ -447,14 +455,7 @@ public partial class Desktop:Window {
 #endif
                         added=engine.AddList(links,dir,name.Text,start,(string)chooseGroup.SelectedItem,hold.IsChecked==true,engine.Data.SkipDuplicates,repeat,plans);
                     if(added.Count==0){
-                        if(links.Length==1){
-                            existing=engine.Data.Items.FirstOrDefault(x=>x.Url==links[0].AbsoluteUri);
-                            if(existing!=null){
-                                error.Text="This link is already in Downloads.";
-                                openExisting.Visibility=Visibility.Visible;
-                                return;
-                            }
-                        }
+                        if(links.Length==1 && showExisting(links[0]))return;
                         throw new ArgumentException("Those URLs are already in the library.");
                     }
                     RefreshGroup("All queues");
@@ -626,6 +627,7 @@ public partial class Desktop:Window {
             var controls=Descend(dialog).ToArray();
             var submit=controls.OfType<Button>().Single(x=>x.Name=="StartTransfer");
             var existingDownload=controls.OfType<Button>().Single(x=>x.Name=="OpenExistingDownload");
+            controls.OfType<CheckBox>().Single(x=>x.Name=="PreviewDownloadRules").IsChecked=true;
             submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if(existingDownload.Visibility!=Visibility.Visible || engine.Data.Items.Count!=beforeDuplicate)
                 throw new Exception("Missing action for an existing download");

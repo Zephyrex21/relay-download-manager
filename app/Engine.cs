@@ -306,6 +306,9 @@ public partial class Engine {
         throw new InvalidOperationException("Hyperion requires the experimental setup.");
 #endif
     }
+    internal Job FindDownload(Uri link) {
+        lock(gate) return Data.Items.FirstOrDefault(j=>j.Url==link.AbsoluteUri);
+    }
     List<Job> AddBatch(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat,RoutePreview[] routes,bool hyperion){
         if(urls.Length>500)throw new ArgumentException("Use at most 500 links at once.");
         lock(gate){
