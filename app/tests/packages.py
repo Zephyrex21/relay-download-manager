@@ -1,6 +1,6 @@
 """Check the actual public filenames, PE headers, payload bytes and hashes."""
 from pathlib import Path
-import hashlib, json, struct
+import gzip, hashlib, json, struct
 
 root = Path(__file__).resolve().parents[1]
 version = json.loads((root/'Browser/manifest.json').read_text(encoding='utf8'))['version_name']
@@ -19,4 +19,11 @@ for arch, machine, folder in [('x86',0x14c,root/'bin/x86'),('x64',0x8664,root)]:
         assert struct.unpack_from('<H',data,pe+4)[0]==machine
         if kind=='Setup':
             assert (folder/'Relay.exe').read_bytes() in data
+            sample = root/'bin/sample'/arch/'Relay.Hyperion.exe'
+            compressed = sample.with_suffix('.exe.gz')
+            if version.startswith('9.'):
+                payload = compressed.read_bytes()
+                assert payload in data
+                assert gzip.decompress(payload) == sample.read_bytes()
+            print('SIZE', name, len(data), 'bytes')
         print('PASS',name,'architecture, payload and digest')

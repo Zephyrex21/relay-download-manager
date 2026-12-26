@@ -125,3 +125,82 @@ On one Windows x64 host, run `python lab/worker_cost.py <Dev6-x64-worker> <Dev7-
 | Dev 7 | 1.243 (1.172–1.333) | 1.734 | 82.13 |
 
 Median elapsed time fell 16.4% on this host. A fresh 64 MiB transfer now uses 16 data ranges plus a probe. Each finished range still requires a durable checkpoint. At interruption each active range can have up to 4 MiB of uncommitted work. The earlier external comparison used a different machine.
+
+## Dev 7 transfer overhead follow-up
+
+An x64 candidate deferred idle timers on synchronous reads and calculated retry delays only when needed. On the isolated 64 MiB loopback run, five measured transfers per build gave median elapsed times of 1.479 s for Dev 7 and 1.680 s for the candidate. Median CPU time was 1.906 s and 1.938 s respectively. The candidate was dropped as a batch. The test did not isolate the cost of either change.
+
+The existing Dev 7 worker made 17 GET requests over four TCP connections on the same 64 MiB loopback fixture. The comparison harness can now report unique TCP connections serving GETs alongside request counts. This check covers connection reuse within a transfer.
+
+[Same-run Windows comparison](https://github.com/Zephyrex21/relay-download-manager/actions/runs/51941526038) used four connections, identical 64 MiB loopback files and the same pinned Prism revision as before. Each client had one warmup and six measured transfers at each delay. All 42 outputs matched the expected SHA-256 digest.
+
+| Added delay per GET | Dev 7 median | Candidate median | Prism median |
+| --- | ---: | ---: | ---: |
+| 0 ms | 0.742 s | 0.763 s | 0.416 s |
+| 30 ms | 0.790 s | 0.791 s | 0.500 s |
+
+Prism led both scenarios. Dev 7 and the candidate each used 17 GETs per run. Prism used 9–14, including warmups. The comparison measures complete CLI processes on one runner. For the next pass, measure time spent waiting for staging and journal flushes, worker startup, and desktop acknowledgments before choosing an optimization.
+
+## Worker startup and bundle compression
+
+A temporary instrumented Dev 7 worker timed 64 MiB loopback downloads at four connections. Each condition had one warmup and six measured runs with the immediate-acknowledgment harness. The startup interval ran from process launch to the first managed marker. Serialization includes writing JSON into the journal stream. Flush time sums staging, journal, and final flush calls. Acknowledgment time includes writing each progress message and waiting for the harness reply. These measurements can overlap across worker threads and do not sum to elapsed time.
+
+| Median cost | 0 ms added per GET | 30 ms added per GET |
+| --- | ---: | ---: |
+| Startup | 281.90 ms | 275.29 ms |
+| Checkpoint serialization | 34.46 ms | 33.00 ms |
+| Disk flushes, summed medians | 147.52 ms | 125.11 ms |
+| Byte acknowledgments | 155.85 ms | 148.64 ms |
+| Other acknowledgments | 7.52 ms | 8.03 ms |
+
+The candidate disables single-file bundle compression. In nine alternating warm starts, median launch-to-exit time with no arguments fell from 274.76 ms to 158.60 ms. Two alternating `lab/worker_cost.py` series used five measured 64 MiB transfers per build with verified output digests.
+
+| Series | Dev 7 elapsed | Candidate elapsed | Dev 7 worker peak | Candidate worker peak |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 1.576 s | 1.503 s | 80.93 MiB | 40.97 MiB |
+| 2 | 1.554 s | 1.452 s | 81.07 MiB | 41.60 MiB |
+
+Measurements came from one Windows x64 host. The x64 worker grows from 37.75 MB to 73.73 MB and the x86 worker from 34.93 MB to 69.26 MB. Both candidate workers passed 12 four-connection recovery cases. The five publication and simulated disk-full cases also passed with the x64 candidate as the recovery worker. Before the next public build, measure installer size and startup on another machine.
+
+## Dev 9 fast path investigation
+
+A temporary standalone Dev 8 x64 worker recorded elapsed times in the 64 MiB loopback test with four connections and immediate acknowledgments. Six measured runs per condition followed one warmup. All output digests matched. Gate wait sums time across waiting workers, so it can overlap other work and cannot be read as time available to save.
+
+| Median measured cost | 0 ms per GET | 30 ms per GET |
+| --- | ---: | ---: |
+| Checkpoint gate wait across workers | 194.92 ms | 184.42 ms |
+| Byte message and acknowledgment | 146.27 ms | 140.39 ms |
+| Staging file flush calls | 113.50 ms | 89.53 ms |
+| Journal serialization | 30.50 ms | 32.73 ms |
+| Journal flush calls | 26.09 ms | 24.26 ms |
+| Journal replacement | 27.71 ms | 24.44 ms |
+| Final staged file flush | 0.88 ms | 0.89 ms |
+
+Each candidate ran twice against the locally built Dev 8 engine using `lab/worker_cost.py` with five timed transfers per series and alternating process order. These were separate pairs run on one host. All measured files matched the expected digest.
+
+| Candidate | Series 1 baseline → candidate | Series 2 baseline → candidate |
+| --- | --- | --- |
+| Group ready checkpoints behind the existing gate | 1.341 → 1.404 s | 1.309 → 1.493 s |
+| Generate the checkpoint JSON serializer at build time | 1.029 → 1.048 s | 1.036 → 1.035 s |
+| Reuse 64 KiB positional reads for final file hashing | 0.903 → 0.904 s | 0.957 → 0.915 s |
+
+The engine retains one durability acknowledgment per block and one byte approval before each write. The byte protocol also enforces bandwidth and reserved space. Connection pooling was already verified in Dev 8. Next, isolate acknowledgment round-trip latency with the real desktop bridge under capped and uncapped transfer settings before designing any pipelining.
+
+## Dev 10 desktop byte approvals
+
+An isolated instrumented Dev 9 build used the existing `Direct.cs` harness with the real desktop engine, pipe protocol and x64 worker. Each job downloaded a 16 MiB object over four connections. Concurrent jobs used separate loopback origins and shared the desktop's global cap when active. Each condition had one discarded warmup and three measured runs. All 48 outputs matched the fixture SHA-256 digest. Jobs ended with zero reserved bytes and zero worker slots.
+
+Wall time covers the desktop queue pump through completion. Worker byte round trips cover writing each byte message through receiving its approval. Lock wait is time across byte senders queued behind the worker's send lock. Desktop service includes parsing, cap checks, accounting and sending the reply. The throttle column is nested within desktop service. Other acknowledgment time includes plan, checkpoint and completion messages. All columns other than wall time sum activity across jobs and threads before taking medians. They can overlap and are not additive.
+
+| Delay per GET | Global cap | Jobs | Wall ms | Byte messages | Worker byte round trips ms | Worker lock wait ms | Desktop service ms | Throttle ms | Other acknowledgments ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 ms | Unlimited | 1 | 1114 | 256 | 43.9 | 9.0 | 13.9 | 6.0 | 57.1 |
+| 0 ms | Unlimited | 2 | 1281 | 512 | 119.8 | 40.3 | 25.6 | 8.7 | 145.7 |
+| 0 ms | 8 MiB/s | 1 | 2884 | 256 | 1891.4 | 4977.1 | 1850.3 | 1838.1 | 58.4 |
+| 0 ms | 8 MiB/s | 2 | 4955 | 512 | 7725.4 | 20939.1 | 7635.6 | 7607.9 | 130.7 |
+| 30 ms | Unlimited | 1 | 1203 | 256 | 38.0 | 18.3 | 12.1 | 5.4 | 58.2 |
+| 30 ms | Unlimited | 2 | 1488 | 512 | 86.9 | 28.4 | 25.0 | 8.0 | 183.8 |
+| 30 ms | 8 MiB/s | 1 | 2917 | 256 | 1856.3 | 4554.6 | 1812.5 | 1798.3 | 55.7 |
+| 30 ms | 8 MiB/s | 2 | 5233 | 512 | 7744.0 | 20111.1 | 7637.9 | 7611.8 | 204.9 |
+
+An uncapped single download spent about 3–4% of its wall time in byte round trips. The uncapped results were already near one message per 64 KiB. Under caps, intentional rate enforcement accounted for over 99% of desktop approval time. Pipelining or allocating byte credit would require changes to accounting, live cap changes and cancellation for a small measured opportunity. Keep the current protocol. Profile the full desktop transfer lifecycle before spending more effort on IPC.

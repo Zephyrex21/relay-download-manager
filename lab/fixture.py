@@ -10,7 +10,7 @@ def block(index):
     return hashlib.shake_256(b'relay-lab-v1/' + index.to_bytes(8, 'little')).digest(65536)
 
 @contextmanager
-def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response=None, streaming=False):
+def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response=None, streaming=False, connections=None):
     size = mib * 1048576
     if streaming:
         checksum = hashlib.sha256()
@@ -58,6 +58,8 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response
             if timeline is not None:
                 timeline.append((path, interval, time.monotonic()))
             requests.append((path, interval))
+            if connections is not None:
+                connections.add(self.client_address)
             if before_response is not None:
                 before_response(path,interval)
             time.sleep(latency_ms / 1000)

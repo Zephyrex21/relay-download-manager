@@ -1,7 +1,12 @@
 name: Controlled engine comparison
 on:
   push:
-    branches: ['lab/compare-820']
+    branches: ['lab/compare-820', 'hyperion/dev-10']
+    paths:
+      - 'hyperion/**'
+      - 'lab/**'
+      - '.github/workflows/compare.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -18,6 +23,11 @@ jobs:
           ref: 2942993a047980db16f60f670ef222ebdbdfe9a9
           path: reference
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 1b4971ba8a2ada7f5f0f1ec992b9b2a42ee47784
+          path: baseline
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -25,7 +35,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: dotnet publish hyperion/Preview -c Release -r win-x64 -o worker --source https://api.nuget.org/v3/index.json
+      - run: dotnet publish baseline/hyperion/Preview -c Release -r win-x64 -o baseline-worker --source https://api.nuget.org/v3/index.json
       - run: cargo build --locked --release -p prism-engine --example prism-get
         working-directory: reference
-      - run: python lab/compare.py worker/Relay.Hyperion.exe reference/target/release/examples/prism-get.exe
+      - run: python lab/compare.py worker/Relay.Hyperion.exe reference/target/release/examples/prism-get.exe baseline-worker/Relay.Hyperion.exe
 

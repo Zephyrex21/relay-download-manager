@@ -123,3 +123,7 @@ This is a process-interruption result for one architecture and one block size. I
 ## Dev 7 · Medium-file transfer cost
 
 Both x64 and x86 setups passed isolated upgrade tests with published and locally built Dev 6 files. Run `python lab/large_resume.py <Dev6-worker> <Dev7-worker>` on each architecture. The 64 and 129 MiB fixtures paused after one saved block. Dev 7 preserved the original 1 and 2 MiB boundaries on upgrade. Fresh jobs used 4 MiB. All eight resumed downloads matched their SHA-256 digests. Additional x64 checks passed at 31, 32 and 63 MiB and in 12 seeded recovery trials. See [timings](../../BENCHMARKS.md#dev-7-medium-file-ranges).
+
+### Concurrent recovery follow-up
+
+Run `python lab/guardian.py <worker> --connections 4 --workers 3 --trials 12 --seed 9071`. The server makes the first four range requests overlap. After abrupt process exit, each restart skips the verified saved ranges and requests precisely the missing ranges. Alternate trials corrupt a committed range, which must be fetched again. The same 12 seeded scenarios passed on both Dev 7 architecture builds on one Windows x64 host. CI runs eight scenarios per architecture.

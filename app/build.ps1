@@ -24,7 +24,16 @@ try {
         $identity="bin\sample\$arch\Identity.cs"
         ('internal static class SampleBuild { public const string Hash="'+$hash+'"; }') | Set-Content -LiteralPath $identity -Encoding ascii
         $appExtra=@('/define:HYPERION',$identity,'HyperionBridge.cs')
-        $setupExtra=@("/resource:$file,Relay.sample","/resource:bin\sample\$arch\RuntimeNotices.txt,Relay.runtime-notices")
+        $compressed="$file.gz"
+        $inputWorker=[IO.File]::OpenRead((Join-Path $PSScriptRoot $file))
+        try {
+            $outputWorker=[IO.File]::Create((Join-Path $PSScriptRoot $compressed))
+            try {
+                $gzip=[IO.Compression.GZipStream]::new($outputWorker,[IO.Compression.CompressionLevel]::Optimal,$true)
+                try { $inputWorker.CopyTo($gzip) } finally { $gzip.Dispose() }
+            } finally { $outputWorker.Dispose() }
+        } finally { $inputWorker.Dispose() }
+        $setupExtra=@("/resource:$compressed,Relay.sample.gz","/resource:bin\sample\$arch\RuntimeNotices.txt,Relay.runtime-notices")
     }
     & "$framework\csc.exe" /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay.exe" /win32icon:Relay.ico /codepage:65001 /r:System.Web.Extensions.dll /r:System.Xaml.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll $refs $assets /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll @appExtra Release.cs Engine.cs Rules.cs RulePanel.cs Recovery.cs Desktop.cs BrowserBridge.cs Features.cs Workbench.cs Home.cs Monitor.cs Surface.cs Glyphs.cs Settings.cs Workspace.cs Personalize.cs Panels.cs Guide.cs
     if($LASTEXITCODE){throw 'Compilation failed'}
