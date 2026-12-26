@@ -140,3 +140,24 @@ The existing Dev 7 worker made 17 GET requests over four TCP connections on the 
 | 30 ms | 0.790 s | 0.791 s | 0.500 s |
 
 Prism led both scenarios. Dev 7 and the candidate each used 17 GETs per run. Prism used 9–14, including warmups. The comparison measures complete CLI processes on one runner. For the next pass, measure time spent waiting for staging and journal flushes, worker startup, and desktop acknowledgments before choosing an optimization.
+
+## Worker startup and bundle compression
+
+A temporary instrumented Dev 7 worker timed 64 MiB loopback downloads at four connections. Each condition had one warmup and six measured runs with the immediate-acknowledgment harness. The startup interval ran from process launch to the first managed marker. Serialization includes writing JSON into the journal stream. Flush time sums staging, journal, and final flush calls. Acknowledgment time includes writing each progress message and waiting for the harness reply. These measurements can overlap across worker threads and do not sum to elapsed time.
+
+| Median cost | 0 ms added per GET | 30 ms added per GET |
+| --- | ---: | ---: |
+| Startup | 281.90 ms | 275.29 ms |
+| Checkpoint serialization | 34.46 ms | 33.00 ms |
+| Disk flushes, summed medians | 147.52 ms | 125.11 ms |
+| Byte acknowledgments | 155.85 ms | 148.64 ms |
+| Other acknowledgments | 7.52 ms | 8.03 ms |
+
+The candidate disables single-file bundle compression. In nine alternating warm starts, median launch-to-exit time with no arguments fell from 274.76 ms to 158.60 ms. Two alternating `lab/worker_cost.py` series used five measured 64 MiB transfers per build with verified output digests.
+
+| Series | Dev 7 elapsed | Candidate elapsed | Dev 7 worker peak | Candidate worker peak |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 1.576 s | 1.503 s | 80.93 MiB | 40.97 MiB |
+| 2 | 1.554 s | 1.452 s | 81.07 MiB | 41.60 MiB |
+
+Measurements came from one Windows x64 host. The x64 worker grows from 37.75 MB to 73.73 MB and the x86 worker from 34.93 MB to 69.26 MB. Both candidate workers passed 12 four-connection recovery cases. The five publication and simulated disk-full cases also passed with the x64 candidate as the recovery worker. Before the next public build, measure installer size and startup on another machine.
