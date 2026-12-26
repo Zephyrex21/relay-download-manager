@@ -161,3 +161,27 @@ The candidate disables single-file bundle compression. In nine alternating warm 
 | 2 | 1.554 s | 1.452 s | 81.07 MiB | 41.60 MiB |
 
 Measurements came from one Windows x64 host. The x64 worker grows from 37.75 MB to 73.73 MB and the x86 worker from 34.93 MB to 69.26 MB. Both candidate workers passed 12 four-connection recovery cases. The five publication and simulated disk-full cases also passed with the x64 candidate as the recovery worker. Before the next public build, measure installer size and startup on another machine.
+
+## Dev 9 fast path investigation
+
+A temporary standalone Dev 8 x64 worker recorded elapsed times in the 64 MiB loopback test with four connections and immediate acknowledgments. Six measured runs per condition followed one warmup. All output digests matched. Gate wait sums time across waiting workers, so it can overlap other work and cannot be read as time available to save.
+
+| Median measured cost | 0 ms per GET | 30 ms per GET |
+| --- | ---: | ---: |
+| Checkpoint gate wait across workers | 194.92 ms | 184.42 ms |
+| Byte message and acknowledgment | 146.27 ms | 140.39 ms |
+| Staging file flush calls | 113.50 ms | 89.53 ms |
+| Journal serialization | 30.50 ms | 32.73 ms |
+| Journal flush calls | 26.09 ms | 24.26 ms |
+| Journal replacement | 27.71 ms | 24.44 ms |
+| Final staged file flush | 0.88 ms | 0.89 ms |
+
+Each candidate ran twice against the locally built Dev 8 engine using `lab/worker_cost.py` with five timed transfers per series and alternating process order. These were separate pairs run on one host. All measured files matched the expected digest.
+
+| Candidate | Series 1 baseline → candidate | Series 2 baseline → candidate |
+| --- | --- | --- |
+| Group ready checkpoints behind the existing gate | 1.341 → 1.404 s | 1.309 → 1.493 s |
+| Generate the checkpoint JSON serializer at build time | 1.029 → 1.048 s | 1.036 → 1.035 s |
+| Reuse 64 KiB positional reads for final file hashing | 0.903 → 0.904 s | 0.957 → 0.915 s |
+
+The engine retains one durability acknowledgment per block and one byte approval before each write. The byte protocol also enforces bandwidth and reserved space. Connection pooling was already verified in Dev 8. Next, isolate acknowledgment round-trip latency with the real desktop bridge under capped and uncapped transfer settings before designing any pipelining.

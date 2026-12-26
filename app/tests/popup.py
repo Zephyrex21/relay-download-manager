@@ -21,7 +21,7 @@ for browser in [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),P
         chrome.action={setBadgeText:async()=>{}};
         chrome.tabs={query:async()=>[{id:91}]};
         chrome.scripting={executeScript:async()=>[{result:["https://example.invalid/one.pdf","https://example.invalid/two.jpg"]}]};
-        chrome.runtime={sendNativeMessage:async(host,job)=>{if(job.action==="ping")return {ok:true,version:"9.0.0-dev.8",arch:"x86"};
+        chrome.runtime={sendNativeMessage:async(host,job)=>{if(job.action==="ping")return {ok:true,version:"9.0.0-dev.9",arch:"x86"};
         if(job.action==="pauseCapture")return {ok:true,state:"Paused",requestId:job.requestId};
         sent.push(job.url);return {ok:true,requestId:job.requestId,name:"one.pdf",folder:"Documents",state:"Paused"}}};
         </script>"""
