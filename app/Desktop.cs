@@ -1093,14 +1093,19 @@ public partial class Desktop:Window {
                         "Copy a Relay library",MessageBoxButton.OK,MessageBoxImage.Warning);
                     return false;
                 }
-                try{engine.ImportStableLibrary(source,i<2);}finally{previous.ReleaseMutex();}
+                try {
+                    engine.ImportStableLibrary(source,i<2);
+                    // Only move Companion when its original request IDs are present in the copied library.
+                    if(i==0){
+                        try{BrowserBridge.CarryPreviewRegistration();}
+                        catch(Exception){
+                            MessageBox.Show("Open Browser integration and choose Enable & open folder to reconnect Companion.",
+                                "Reconnect Relay Companion",MessageBoxButton.OK,MessageBoxImage.Warning);
+                        }
+                    }
+                }finally{previous.ReleaseMutex();}
             }
             break;
-        }
-        try{BrowserBridge.CarryPreviewRegistration();}
-        catch(Exception){
-            MessageBox.Show("Open Browser integration and choose Enable & open folder to reconnect Companion.",
-                "Reconnect Relay Companion",MessageBoxButton.OK,MessageBoxImage.Warning);
         }
         return true;
     }
