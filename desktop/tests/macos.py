@@ -23,7 +23,7 @@ def rejected(*args, message):
 
 def verify(path, digest):
     assert hashlib.sha256(path.read_bytes()).hexdigest().lower() == digest.lower()
-    assert b"Relay" in os.getxattr(path, "com.apple.quarantine")
+    assert b"Relay" in subprocess.check_output(["xattr", "-p", "com.apple.quarantine", path], timeout=5)
 
 with tempfile.TemporaryDirectory(prefix="relay-macos-") as scratch:
     root = Path(scratch).resolve()

@@ -43,7 +43,10 @@ plutil -lint "$app/Contents/Info.plist"
 python3 desktop/tests/macos.py "$app"
 ditto -c -k --keepParent "$app" "$out/$stem.zip"
 cd "$out"
-if hdiutil create -ov -volname "Relay macOS Dev 1" -srcfolder "$app" -format UDZO "$stem.dmg"; then
+dmgRoot="$(mktemp -d)"
+trap 'rm -rf "$dmgRoot"' EXIT
+ditto "$app" "$dmgRoot/Relay.app"
+if hdiutil create -ov -volname "Relay macOS Dev 1" -srcfolder "$dmgRoot" -format UDZO "$stem.dmg"; then
   shasum -a 256 "$stem.zip" "$stem.dmg" > SHA256SUMS.txt
 else
   echo "DMG creation failed; preserving the tested application ZIP." >&2
