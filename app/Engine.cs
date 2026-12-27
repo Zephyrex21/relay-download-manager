@@ -12,6 +12,8 @@ using System.Diagnostics;
 namespace Relay {
 public partial class Job {
     public string BrowserRequestId;
+    [System.ComponentModel.DefaultValue(-1L)] public long BrowserLength=-1;
+    [System.ComponentModel.DefaultValue(false)] public bool BrowserObserved;
     internal bool BrowserCapture { get {return BrowserRequestId!=null && BrowserRequestId.StartsWith("capture:",StringComparison.Ordinal);} }
     [System.ComponentModel.DefaultValue(false)] public bool Hyperion;
     [System.ComponentModel.DefaultValue(0L)] public long HyperionSaved;
@@ -363,7 +365,7 @@ public partial class Engine {
     }
     // Persist the request ID with the job, so a lost acknowledgement can be
     // retried after an app restart without creating another file.
-    public Job AcceptBrowserLink(string text,string requestId,bool automatic=false){
+    public Job AcceptBrowserLink(string text,string requestId,bool automatic=false,string name=null,long length=-1){
         var url=Parse(text);
         if(url.Scheme=="ftp" || (requestId!=null && !Regex.IsMatch(requestId,@"\A[A-Za-z0-9:._-]{1,96}\z")))
             throw new ArgumentException("Invalid browser request.");
@@ -380,11 +382,14 @@ public partial class Engine {
             if((automatic || Data.SkipDuplicates) && Data.Items.Any(j=>j.Url==url.AbsoluteUri &&
                 (j.State!="Completed" || File.Exists(j.Output))))
                 return null;
-            var added=Insert(url.AbsoluteUri,Data.Folder,null,null,Data.DefaultQueue,Data.HoldBrowser);
+            var added=Insert(url.AbsoluteUri,Data.Folder,automatic?name:null,null,Data.DefaultQueue,Data.HoldBrowser);
             added.BrowserRequestId=requestId;
+            added.BrowserObserved=automatic;
+            added.BrowserLength=automatic?length:-1;
 #if HYPERION
             added.Hyperion=automatic && url.Scheme=="https" && File.Exists(WorkerPath);
-            added.AutomaticHyperion=added.Hyperion;
+            // For browser capture, the URL is already the final URL seen by Chromium.
+            added.AutomaticHyperion=false;
 #endif
             try{Save();return added;}
             catch{Data.Items.Remove(added);throw;}
@@ -535,11 +540,14 @@ public partial class Engine {
         r.ReadWriteTimeout=Data.ReadSeconds*1000;
         r.Headers[HttpRequestHeader.AcceptEncoding]="identity";
         r.MaximumAutomaticRedirections=8;
+        if(j.BrowserObserved)r.AllowAutoRedirect=false;
         if(start>=0) r.AddRange(start,end);
         if(!String.IsNullOrEmpty(validator)) r.Headers["If-Range"]=validator;
         lock(j.Requests) { j.Check(); j.Requests.Add(r); }
         try {
             using(var res=(HttpWebResponse)r.GetResponse()) {
+                if(j.BrowserObserved && (int)res.StatusCode>=300 && (int)res.StatusCode<400)
+                    throw new InvalidDataException("The browser link redirected again. Resume the browser copy.");
                 if(res.ResponseUri.Scheme!="https" && (res.ResponseUri.Scheme!="http" || Parse(j.RequestUrl).Scheme=="https"))
                     throw new InvalidDataException("Unexpected redirect protocol.");
                 if(res.ContentEncoding!="" && !res.ContentEncoding.Equals("identity",StringComparison.OrdinalIgnoreCase))
@@ -804,6 +812,8 @@ public partial class Engine {
             }
         }
         if(new FileInfo(staging).Length!=j.Total) throw new IOException("File length mismatch.");
+        if(j.BrowserLength>=0 && j.Total!=j.BrowserLength)
+            throw new InvalidDataException("The response size changed. Resume the browser copy.");
         // A browser-authenticated file can become a sign-in page when fetched without cookies.
         if(j.BrowserCapture){
             using(var input=new BinaryReader(File.OpenRead(staging))){

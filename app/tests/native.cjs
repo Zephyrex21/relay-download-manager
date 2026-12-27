@@ -1,5 +1,5 @@
 const {chromium}=require('playwright-core'), path=require('node:path'),assert=require('node:assert/strict');
-const http=require('node:http');
+const http=require('node:http'), fs=require('node:fs');
 const [root,origin,arch,denied]=process.argv.slice(2);
 (async()=>{
   const ext=path.join(root,'Browser');
@@ -23,37 +23,52 @@ const [root,origin,arch,denied]=process.argv.slice(2);
     const receipts=await worker.evaluate(async()=>{
       const id='capture:77:test',url='https://example.invalid/sample.pdf?private=test';
       const first=await send(url,id);
-      const automatic=await send('https://example.invalid/public.zip','capture:78:test','capture');
-      const duplicate=await send('https://example.invalid/public.zip','capture:79:test','capture');
+      const automatic=await send('https://example.invalid/get?id=2','capture:78:test','capture',{name:'public.zip',size:'10'});
+      const duplicate=await send('https://example.invalid/get?id=2','capture:79:test','capture',{name:'public.zip'});
       const malformed=await chrome.runtime.sendNativeMessage(native,{action:'capture',url:'https://example.invalid/test.zip',requestId:3});
+      const secret=await send('https://example.invalid/get?token=2','capture:80:test','capture');
       await status('Accepted by Relay.',first);
       const repeated=await send(url,id);
       const paused=await chrome.runtime.sendNativeMessage(native,{action:'pauseCapture',requestId:id});
-      return [first,repeated,paused,automatic,duplicate,malformed];
+      return [first,repeated,paused,automatic,duplicate,malformed,secret];
     });
     assert.deepEqual(receipts[0],receipts[1]);
     assert.equal(receipts[0].name,'sample.pdf');
     assert.equal(receipts[2].state,'Paused');
+    assert.equal(receipts[3].name,'public.zip');
     assert.equal(receipts[3].engine,'Hyperion');
     assert.equal(receipts[4].code,'duplicate');
     assert.equal(receipts[5].code,'invalid');
+    assert.equal(receipts[6].code,'invalid');
     await page.reload();
     await page.waitForSelector('#receipt:not([hidden])',{timeout:5000});
     assert.equal(await page.textContent('#filename'),'sample.pdf');
     assert(!(await page.textContent('#receipt')).includes('private'));
-    await worker.evaluate(()=>chrome.storage.local.set({auto:true}));
+    await worker.evaluate(async()=>{
+      await chrome.storage.local.set({auto:true,overlay:false});
+    });
     const server=http.createServer((req,res)=>{
       if(req.url==='/'){
         res.writeHead(200,{'Content-Type':'text/html'});
-        res.end('<a href="/capture.zip">Download test file</a>');
+        res.end('<a href="/redirect">Redirected attachment</a> <a href="/fetch?token=secret">Private attachment</a> '+
+          '<a href="/offline.zip">Offline attachment</a> <a href="/bypass.zip">Bypass attachment</a> '+
+          '<p><img width="240" height="130" src="/picture.svg" alt="Relay test image"></p>'+
+          '<video height="140" controls preload="none" src="/test.mp4"></video>'+
+          '<audio controls preload="none" src="/test.wav"></audio>');
         return;
+      }
+      if(req.url==='/redirect'){
+        res.writeHead(302,{Location:'/fetch?id=12'});res.end();return;
+      }
+      if(req.url==='/picture.svg'){
+        res.writeHead(200,{'Content-Type':'image/svg+xml'});
+        res.end('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="130"><rect width="240" height="130" fill="#3277dd"/></svg>');return;
       }
       res.writeHead(200,{'Content-Type':'application/zip','Content-Length':2097152,
         'Content-Disposition':'attachment; filename="capture.zip"'});
       let sent=0;
       const tick=()=>{
-        const block=Buffer.alloc(16384);
-        sent+=block.length;
+        const block=Buffer.alloc(16384);sent+=block.length;
         if(sent===2097152)res.end(block);else res.write(block);
       };
       tick();
@@ -61,20 +76,100 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       res.on('close',()=>clearInterval(timer));
     });
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-    try{
+    try {
       const tab=await browser.newPage();
+      const cdp=await browser.newCDPSession(tab);
+      // Use Chromium's actual Content-Disposition filenames rather than Playwright's GUID names.
+      await cdp.send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:path.join(root,'downloads'),eventsEnabled:true});
       await tab.goto('http://127.0.0.1:'+server.address().port+'/');
-      await tab.getByRole('link',{name:'Download test file'}).click();
-      await page.waitForFunction(()=>document.querySelector('#filename').textContent==='capture.zip');
+      // Enable detection after navigation, as when granting access to an open site.
+      await worker.evaluate(async()=>{
+        await chrome.storage.local.set({overlay:true});
+        await scheduleMedia();
+      });
+      const requestList=()=>worker.evaluate(async()=>chrome.downloads.search({orderBy:['-startTime'],limit:1}));
+      const waitDownload=async name=>{
+        const previous=(await requestList())[0]?.id;
+        await tab.getByRole('link',{name}).click();
+        for (let attempt=0;attempt<40;attempt++) {
+          const [item]=await requestList();
+          if (item && item.id!==previous) return item;
+          await new Promise(resolve=>setTimeout(resolve,50));
+        }
+        throw Error('Chromium did not register '+name);
+      };
+      await waitDownload('Redirected attachment');
+      try { await page.waitForFunction(()=>document.querySelector('#filename').textContent==='capture.zip',null,{timeout:10000}); }
+      catch(e) {
+        const debug=await worker.evaluate(async()=>({diagnostic:(await chrome.storage.session.get('captureDiagnostic')).captureDiagnostic,
+          item:(await chrome.downloads.search({orderBy:['-startTime'],limit:1}))[0]}));
+        throw Error(JSON.stringify(debug),{cause:e});
+      }
+      const [held]=await requestList();
+      assert(held.paused && held.finalUrl.endsWith('/fetch?id=12'));
+      const before=await worker.evaluate(()=>chrome.storage.session.get(null));
+      assert(before['capture.'+held.id]);
+      // Stop the MV3 worker, then exercise handback with the session record that survives it.
+      const service=await browser.newCDPSession(page);
+      await service.send('ServiceWorker.enable');
+      await worker.evaluate(()=>{globalThis.fixtureBeforeStop=42;});
+      await service.send('ServiceWorker.stopAllWorkers');
       const copy=page.getByRole('button',{name:'Resume in browser'});
       await page.getByRole('button',{name:'Check Relay'}).click();
       await page.waitForFunction(()=>document.querySelector('#last').textContent.includes('Keep the browser copy'));
       await copy.click();
       await page.waitForFunction(()=>document.querySelector('#last').textContent.includes('Resumed in the browser'));
-      const [download]=await worker.evaluate(()=>chrome.downloads.search({urlRegex:'capture[.]zip$'}));
+      const [download]=await requestList();
       assert(download && !download.paused);
+      const restarted=browser.serviceWorkers()[0] || worker;
+      assert.equal(await restarted.evaluate(()=>globalThis.fixtureBeforeStop),undefined);
       await worker.evaluate(id=>chrome.downloads.cancel(id),download.id);
+
+      const privateItem=await waitDownload('Private attachment');
+      await page.waitForFunction(()=>document.querySelector('#diagnostic').textContent.includes('Private or unsupported'));
+      assert(!(await requestList())[0].paused);
+      await worker.evaluate(id=>chrome.downloads.cancel(id),privateItem.id);
+
+      await page.getByRole('button',{name:'Bypass next download'}).click();
+      const bypass=await waitDownload('Bypass attachment');
+      await page.waitForFunction(()=>document.querySelector('#diagnostic').textContent.includes('Browser bypass used'));
+      assert(!(await requestList())[0].paused);
+      await worker.evaluate(id=>chrome.downloads.cancel(id),bypass.id);
+
+      const host=path.join(root,'host.json');
+      fs.renameSync(host,host+'.offline');
+      try {
+        const offline=await waitDownload('Offline attachment');
+        await page.waitForFunction(()=>document.querySelector('#diagnostic').textContent.includes('Relay Desktop unavailable'));
+        assert(!(await requestList())[0].paused);
+        await worker.evaluate(id=>chrome.downloads.cancel(id),offline.id);
+      } finally {fs.renameSync(host+'.offline',host);}
+
+      await tab.getByRole('img',{name:'Relay test image'}).hover();
+      const overlay=tab.locator('[data-relay-overlay]');
+      await overlay.waitFor({state:'visible'});
+      const box=await overlay.boundingBox();
+      await tab.mouse.click(box.x+35,box.y+box.height/2);
+      await page.waitForFunction(()=>document.querySelector('#filename').textContent==='picture.svg');
+      await tab.evaluate(()=>{
+        const img=document.createElement('img');img.src='/picture.svg?width=120';img.width=120;img.height=60;document.body.append(img);
+        const manifest=document.createElement('a');manifest.href='/stream';manifest.download='stream.mp4';
+        manifest.type='application/dash+xml'; document.body.append(manifest);
+      });
+      const items=await tab.evaluate(async()=>{
+        // List items via the extension page in the separate messaging round trip below.
+        return document.images.length;
+      });
+      assert.equal(items,2);
+      const videos=await worker.evaluate(async()=>{
+        const tabs=await chrome.tabs.query({});
+        const tests=tabs.find(tab=>tab.url?.startsWith('http://127.0.0.1:'));
+        return chrome.tabs.sendMessage(tests.id,{type:'relay.mediaList'});
+      });
+      assert(videos.files.some(x=>x.kind==='video') && videos.files.some(x=>x.kind==='audio'));
+      assert(videos.files.some(x=>x.url.endsWith('?width=120') && x.kind==='images'));
+      assert(!videos.files.some(x=>x.url.endsWith('/stream')));
     } finally {server.closeAllConnections();server.close();}
-    console.log('PASS',arch,'unpacked extension, light/dark popup, native authorization, open, engine selection, replay, automatic interception and handback');
+    console.log('PASS',arch,'origin authorization, filename/MIME handoff, safe redirect, worker restart, fallback, bypass, offline, dynamic media and overlay');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});

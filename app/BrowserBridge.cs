@@ -32,7 +32,7 @@ internal static class BrowserBridge {
     }
     public static void Export(string folder) {
         Directory.CreateDirectory(folder);
-        foreach(var name in new[]{"manifest.json","worker.js","popup.html","popup.js","icon.png","icon-16.png","icon-32.png","icon-128.png"}) {
+        foreach(var name in new[]{"manifest.json","worker.js","popup.html","popup.js","policy.js","media.js","icon.png","icon-16.png","icon-32.png","icon-128.png"}) {
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Browser."+name))
             using(var f=File.Create(Path.Combine(folder,name)))stream.CopyTo(f);
         }
@@ -66,19 +66,47 @@ internal static class BrowserBridge {
         writer.Write(bytes.Length);writer.Write(bytes);writer.Flush();
     }
     sealed class Request {
-        public string Action,Url,Id;
+        public string Action,Url,Id,Name;
+        public long Length=-1;
+        static readonly Dictionary<string,string> QueryRules=new Dictionary<string,string>(StringComparer.Ordinal){
+            {"id",@"\d{1,12}"},{"download","(?i:1|true|yes)"},{"raw","(?i:1|true)"},{"attachment","(?i:1|true)"},
+            {"format","(?i:pdf|zip|png|jpe?g|webp|mp4|webm|mp3|wav|csv)"},{"width",@"\d{1,5}"},{"height",@"\d{1,5}"},
+            {"v",@"\d{1,12}"},{"version",@"\d{1,5}(\.\d{1,5}){0,3}"}
+        };
+        static bool CaptureQueryAllowed(Uri url){
+            if(url.Query.Length==0)return true;
+            var seen=new HashSet<string>(StringComparer.Ordinal);
+            foreach(string pair in url.Query.Substring(1).Split('&')){
+                int at=pair.IndexOf('=');
+                if(at<=0)return false;
+                string key=Uri.UnescapeDataString(pair.Substring(0,at)),value=Uri.UnescapeDataString(pair.Substring(at+1)),rule;
+                if(value.Length>32 || !seen.Add(key) || !QueryRules.TryGetValue(key,out rule) ||
+                    !Regex.IsMatch(value,@"\A(?:"+rule.Replace(@"\d","[0-9]")+@")\z",RegexOptions.CultureInvariant))return false;
+            }
+            return true;
+        }
         bool CaptureId {get { return Id!=null && Id.Length>8 && Id.StartsWith("capture:",StringComparison.Ordinal); }}
         public static Request Parse(JavaScriptSerializer serializer,string frame){
             var fields=serializer.DeserializeObject(frame) as Dictionary<string,object>;
             if(fields==null)throw new InvalidDataException();
             foreach(var field in fields)
-                if(!(field.Value is string) || (field.Key!="action" && field.Key!="url" && field.Key!="requestId"))
+                if(!(field.Value is string) || (field.Key!="action" && field.Key!="url" && field.Key!="requestId" && field.Key!="name" && field.Key!="size"))
                     throw new InvalidDataException();
             object action,url,id;
             fields.TryGetValue("action",out action);
             fields.TryGetValue("url",out url);
             fields.TryGetValue("requestId",out id);
             var request=new Request{Action=(string)action??"send",Url=(string)url,Id=(string)id};
+            if(request.Action!="capture" && (fields.ContainsKey("name") || fields.ContainsKey("size")))throw new InvalidDataException();
+            object name,size;
+            if(fields.TryGetValue("name",out name)){
+                request.Name=(string)name;
+                if(request.Name.Length>255 || request.Name.Length==0 || request.Name=="." || request.Name==".." ||
+                    request.Name.IndexOfAny(Path.GetInvalidFileNameChars())>=0)throw new InvalidDataException();
+            }
+            if(fields.TryGetValue("size",out size) && !Int64.TryParse((string)size,
+                System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out request.Length))
+                throw new InvalidDataException();
             if(request.Id!=null && !Regex.IsMatch(request.Id,@"\A[A-Za-z0-9:._-]{1,96}\z"))throw new InvalidDataException();
             switch(request.Action){
                 case "ping": case "open":
@@ -93,7 +121,7 @@ internal static class BrowserBridge {
                         throw new InvalidDataException();
                     var link=Engine.Parse(request.Url);
                     if(link.Scheme!="http" && link.Scheme!="https")throw new InvalidDataException();
-                    if(request.Action=="capture" && link.Query.Length!=0)throw new InvalidDataException();
+                    if(request.Action=="capture" && !CaptureQueryAllowed(link))throw new InvalidDataException();
                     request.Url=link.AbsoluteUri;
                     break;
                 default: throw new InvalidDataException();
@@ -104,13 +132,15 @@ internal static class BrowserBridge {
             var fields=new Dictionary<string,string>{{"action",Action}};
             if(Url!=null)fields.Add("url",Url);
             if(Id!=null)fields.Add("requestId",Id);
+            if(Name!=null)fields.Add("name",Name);
+            if(Length>=0)fields.Add("size",Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
             return serializer.Serialize(fields);
         }
     }
     static JavaScriptSerializer Serializer(){
         return new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4};
     }
-    public static void Listen(string channel,Func<string,string,bool,Job> accept,Action open,Func<string,bool> completed){
+    public static void Listen(string channel,Func<string,string,bool,string,long,Job> accept,Action open,Func<string,bool> completed){
         var acl=new PipeSecurity();
         acl.SetAccessRuleProtection(true,false);
         acl.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User,PipeAccessRights.FullControl,AccessControlType.Allow));
@@ -131,7 +161,7 @@ internal static class BrowserBridge {
                                 Write(server,serializer.Serialize(new {ok=true,requestId=request.Id,completed=completed(request.Id)}));
                                 continue;
                             }
-                            var job=accept(request.Url,request.Id,request.Action=="capture");
+                            var job=accept(request.Url,request.Id,request.Action=="capture",request.Name,request.Length);
                             if(job==null){
                                 Write(server,serializer.Serialize(new {ok=false,code=request.Action=="pauseCapture"?"missing":"duplicate",requestId=request.Id}));continue;
                             }
@@ -150,7 +180,7 @@ internal static class BrowserBridge {
         }){IsBackground=true};
         worker.Start();
     }
-    public static void Start(Func<string,string,bool,Job> accept,Action open,Func<string,bool> completed) {
+    public static void Start(Func<string,string,bool,string,long,Job> accept,Action open,Func<string,bool> completed) {
         if(Enabled)Listen(Channel,accept,open,completed);
         else ListenAfterEnable=()=>Listen(Channel,accept,open,completed);
     }
@@ -171,7 +201,7 @@ internal static class BrowserBridge {
             bool ready=!launch || Enabled;
             bool running=ready && (!launch || Running());
             if(request.Action=="ping"){
-                Write(output,serializer.Serialize(new {ok=ready,running,version=Release.Label,arch=Release.Architecture}));
+                Write(output,serializer.Serialize(new {ok=ready,running,protocol=2,version=Release.Label,arch=Release.Architecture}));
                 return ready;
             }
             if(!ready)throw new InvalidOperationException();

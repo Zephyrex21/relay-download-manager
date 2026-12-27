@@ -1,6 +1,63 @@
-const native = 'com.relaydownloads.companion';
+const native = 'com.relaydownloads.companiondev';
 const $ = id => document.getElementById(id);
+const policy = RelayPolicy;
 const checkbox = $('auto');
+const overlay = $('overlay');
+let activeTab, sitePattern;
+async function permissionLabel() {
+  if (!sitePattern) { $('sitePermission').textContent = 'Open an HTTP or HTTPS page to allow an overlay.'; return; }
+  const allowed = await chrome.permissions.contains({origins: [sitePattern]});
+  $('grantSite').disabled = false;
+  $('grantSite').textContent = allowed ? 'Remove site access' : 'Allow this site';
+  $('grantSite').dataset.allowed = String(allowed);
+  $('sitePermission').textContent = allowed ? 'Site access granted.' : 'This site has no overlay access.';
+}
+async function prepareSite() {
+  [activeTab] = await chrome.tabs.query({active: true, currentWindow: true});
+  try { sitePattern = policy.sitePattern(activeTab.url); } catch {}
+  await permissionLabel();
+  if (sitePattern && overlay.checked) await scan(false);
+}
+async function enableHere() {
+  const reply = await chrome.runtime.sendMessage({type: 'relay.configure'});
+  if (!reply?.ok) throw Error('Could not register media detection');
+  if (activeTab?.id && overlay.checked && $('grantSite').dataset.allowed === 'true') {
+    await chrome.scripting.executeScript({target: {tabId: activeTab.id}, files: ['policy.js', 'media.js']});
+    await chrome.tabs.sendMessage(activeTab.id,{type:'relay.mediaEnable'}).catch(() => {});
+  }
+}
+chrome.storage.local.get('overlay').then(async prefs => {
+  overlay.checked = !!prefs.overlay;
+  overlay.disabled = false;
+  await prepareSite();
+}).catch(() => {});
+overlay.onchange = async () => {
+  await chrome.storage.local.set({overlay: overlay.checked});
+  await enableHere().catch(() => {});
+};
+$('grantSite').onclick = async () => {
+  if (!sitePattern) return;
+  try {
+    if ($('grantSite').dataset.allowed === 'true') {
+      await chrome.permissions.remove({origins: [sitePattern]});
+      // Stop existing scripts on this page even before the next navigation.
+      await chrome.tabs.sendMessage(activeTab.id, {type: 'relay.mediaDisable'}).catch(() => {});
+    } else {
+      if (!await chrome.permissions.request({origins: [sitePattern]})) return;
+      overlay.checked = true;
+      await chrome.storage.local.set({overlay: true});
+    }
+    await permissionLabel();
+    await enableHere();
+    if (overlay.checked) await scan(false);
+  } catch { $('sitePermission').textContent = 'Could not change this site’s access.'; }
+};
+$('bypass').onclick = async () => {
+  try {
+    const reply = await chrome.runtime.sendMessage({type: 'relay.bypass'});
+    if (reply?.ok) $('diagnostic').textContent = 'Next download stays in the browser for 30 seconds. Shortcut: Alt+Shift+D.';
+  } catch { $('diagnostic').textContent = 'Could not set the browser bypass.'; }
+};
 chrome.storage.local.get('auto').then(({auto}) => { checkbox.checked = !!auto; checkbox.disabled = false; });
 checkbox.onchange = async () => {
   try { await chrome.storage.local.set({auto: checkbox.checked}); }
@@ -12,7 +69,7 @@ async function checkConnection() {
   $('openDesktop').disabled = true;
   try {
     const reply = await chrome.runtime.sendNativeMessage(native, {action: 'ping'});
-    if (!reply?.ok || !reply.version) throw Error();
+    if (!reply?.ok || !reply.version || reply.protocol !== 2) throw Error();
     label.dataset.ready = String(!!reply.running);
     label.textContent = (reply.running ? 'Connected' : 'Desktop closed') + ' · ' + reply.version + ' · ' + reply.arch;
     $('openDesktop').disabled = false;
@@ -27,6 +84,7 @@ $('openDesktop').onclick = async () => {
   await checkConnection();
 };
 checkConnection();
+$('recheck').onclick=checkConnection;
 
 function recoverable(item, copy) {
   return item && !item.incognito && item.id === copy.id && item.startTime === copy.start &&
@@ -72,6 +130,8 @@ async function showFallback() {
     button.onclick = async () => {
       button.disabled = true;
       try {
+        const ready = await chrome.runtime.sendMessage({type: 'relay.handback', id: copy.id});
+        if (!ready?.ok) throw Error();
         const [before] = await chrome.downloads.search({id: copy.id});
         if (!recoverable(before, copy) || before.danger !== 'safe') throw Error();
         const reply = await chrome.runtime.sendNativeMessage(native, {action: 'pauseCapture', requestId: copy.key});
@@ -99,18 +159,20 @@ function renderReceipt(receipt) {
 function updateStatus(state) {
   $('last').textContent = state.last || 'No handoffs in this browser session.';
   renderReceipt(state.receipt);
+  if (state.captureDiagnostic) $('diagnostic').textContent = 'Capture · ' + state.captureDiagnostic.reason;
   showFallback().catch(() => { $('fallback').hidden = true; });
 }
-async function refreshStatus() { updateStatus(await chrome.storage.session.get(['last', 'receipt'])); }
+async function refreshStatus() { updateStatus(await chrome.storage.session.get(['last', 'receipt', 'captureDiagnostic'])); }
 refreshStatus();
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'session') refreshStatus();
+  if (area === 'session' && (changes.last || changes.receipt || changes.captureDiagnostic || Object.keys(changes).some(key=>key.startsWith('capture.')))) refreshStatus();
 });
 let files=[],selected=new Set(),sending=false;
 const groups=["documents","archives","media","images","software"];
-chrome.storage.local.get(["groups","minKB","ignored"]).then(prefs=>{
+chrome.storage.local.get(["groups","minKB","ignored","startDesktop"]).then(prefs=>{
   for(const name of groups)$(name).checked=name==='software' ? prefs.groups?.software===true : prefs.groups?.[name]!==false;
   $('minKB').value=prefs.minKB||0;
+  $('startDesktop').checked=!!prefs.startDesktop;
   $('ignored').value=prefs.ignored||'';
 });
 $('saveRules').onclick=async()=>{
@@ -123,22 +185,22 @@ $('saveRules').onclick=async()=>{
     $('feedback').textContent='Enter domain names without paths or URL prefixes.';return;
   }
   try{
-    await chrome.storage.local.set({minKB,ignored:[...new Set(domains)].join(', '),groups:Object.fromEntries(groups.map(x=>[x,$(x).checked]))});
-    $('feedback').textContent='Saved. Rules apply to automatic capture only.';
+    await chrome.storage.local.set({minKB,startDesktop:$('startDesktop').checked,ignored:[...new Set(domains)].join(', '),groups:Object.fromEntries(groups.map(x=>[x,$(x).checked]))});
+    $('feedback').textContent='Saved. Site exclusions apply to automatic capture and media overlays.';
   }catch{$('feedback').textContent='Could not save preferences.';}
 };
 function scanPage(){
-  const urls=new Set();
-  for(const el of document.querySelectorAll('a[href],img[src],video,audio,source[src]')){
-    if(urls.size>=300)break;
-    try{
-      const link=new URL(el.href||el.currentSrc||el.src);
-      if(!['http:','https:'].includes(link.protocol)||link.username||link.password||link.href.length>8192)continue;
-      if(el.tagName==='A' && !el.hasAttribute("download") && !/\.(?:jpe?g|webp|png|gif|svg|avif|bmp|mp[34]|mkv|mpg|mov|webm|wav|ogg|flac|m4a|zip|tar|gz|7z|rar|iso|txt|csv|xlsx?|docx?|pptx?|pdf|epub)$/i.test(link.pathname))continue;
-      link.hash='';urls.add(link.href);
-    }catch{}
+  const links=[];
+  for(const el of document.querySelectorAll('a[href],img,video,audio')){
+    if(links.length>=300)break;
+    if(el.mediaKeys)continue;
+    const sources=el.querySelectorAll('source[src]');
+    const url=el.href||el.currentSrc||el.src||sources[0]?.src;
+    if(!url)continue;
+    const type=el.getAttribute('type')||[...sources].find(source=>source.src===url)?.type;
+    links.push({url,type,tag:el.tagName,download:el.getAttribute('download')});
   }
-  return [...urls];
+  return links;
 }
 function visible(){
   return files.filter(f=>($('type').value==='All files'||f.kind===$('type').value) && f.name.toLowerCase().includes($('query').value.toLowerCase()));
@@ -156,25 +218,54 @@ function render(){
     title.textContent=f.name;label.title=f.url;
     input.type='checkbox';input.checked=selected.has(f);
     input.onchange=()=>{if(input.checked)selected.add(f);else selected.delete(f);count();};
-    const host=document.createElement('small');host.textContent=new URL(f.url).hostname;
+    const host=document.createElement('small');host.textContent=f.detail||new URL(f.url).hostname;
     label.append(input,title,host);$('list').append(label);
   }
   count();
 }
-$('scan').onclick=async()=>{
-  try{
-    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-    const [out]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:scanPage});
-    files=[...new Set(out.result)].map(url=>{
-      const u=new URL(url),name=u.pathname.split('/').pop()||u.hostname;
-      const kind=/\.(mp[34]|mkv|mpg|mov|webm|wav|ogg|flac|m4a)$/i.test(name)?'Media':
-        /\.(jpe?g|png|webp|gif|svg|bmp|avif)$/i.test(name)?'Images':
-        /\.(pdf|txt|csv|docx?|xlsx?|pptx?|epub)$/i.test(name)?'Documents':'Other';
-      return {url,name,kind};
-    });
-    selected.clear();$('panel').hidden=false;$('last').textContent=files.length+' direct links found. Keep this panel open while sending.';render();
-  }catch{$('last').textContent='Open a regular web page to find direct links.';}
-};
+const labels = {video:'Video', audio:'Audio', images:'Images', documents:'Documents'};
+async function scan(manual = true) {
+  try {
+    const tab = activeTab || (await chrome.tabs.query({active:true,currentWindow:true}))[0];
+    const media = await chrome.tabs.sendMessage(tab.id,{type:'relay.mediaList'}).catch(() => null);
+    if (policy.protectedPlayer(tab.url)) {
+      if (manual || media?.protectedPlayer) {
+        const [result] = media ? [{result:media.protectedPlayer}] :
+          await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>!!document.querySelector('video')});
+        if (result.result) $('last').textContent = 'Video player detected. Downloads are unavailable on this site.';
+      }
+      return;
+    }
+    let detected = media?.files || [];
+    if (manual && !detected.length) {
+      const prefs = await chrome.storage.local.get('ignored');
+      if (policy.excluded(prefs.ignored, tab.url)) {
+        $('last').textContent = 'This site is excluded.'; return;
+      }
+      const [out] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:scanPage});
+      const unique = new Map();
+      for (const candidate of out.result) {
+        try {
+          const u = policy.direct(candidate.url);
+          if (!policy.queryAllowed(u) || policy.protectedPlayer(u.href) || policy.excluded(prefs.ignored,u.href) ||
+              policy.streamType(candidate.type) || /\.(m3u8|mpd|ism|m4s)(?:$|\/)/i.test(u.pathname)) continue;
+          const name = policy.leaf(decodeURIComponent(candidate.download || u.pathname)) || u.hostname;
+          const kind = {IMG:'images',VIDEO:'video',AUDIO:'audio'}[candidate.tag] || policy.kind(name,candidate.type);
+          if (kind || candidate.download !== null) unique.set(u.href,{url:u.href,name,kind});
+        } catch {}
+      }
+      detected = [...unique.values()];
+    }
+    if (!manual && !detected.length) return;
+    files = detected.map(f => ({...f,kind:labels[f.kind] || 'Other'}));
+    selected.clear(); $('panel').hidden=false;
+    if (manual) $('last').textContent=files.length+' direct links found.';
+    render();
+  } catch {
+    if (manual) $('last').textContent='Open a regular web page to find direct links.';
+  }
+}
+$('scan').onclick=()=>scan();
 $('type').onchange=render;$('query').oninput=render;
 $('all').onclick=()=>{visible().forEach(f=>selected.add(f));render();};
 $('none').onclick=()=>{selected.clear();render();};

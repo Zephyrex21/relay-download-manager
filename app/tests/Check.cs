@@ -23,12 +23,14 @@ class Check {
         writer.Write(bytes.Length);writer.Write(bytes);frame.Position=0;
         return BrowserBridge.Receive(frame,new MemoryStream(),channel,false);
     }
-    static string Handoff(string url,string channel,string id,string action=null,bool rejected=false){
+    static string Handoff(string url,string channel,string id,string action=null,bool rejected=false,string name=null,string size=null){
         var json=new System.Web.Script.Serialization.JavaScriptSerializer();
         var fields=new System.Collections.Generic.Dictionary<string,string>();
         if(url!=null)fields.Add("url",url);
         if(id!=null)fields.Add("requestId",id);
         if(action!=null)fields.Add("action",action);
+        if(name!=null)fields.Add("name",name);
+        if(size!=null)fields.Add("size",size);
         var bytes=System.Text.Encoding.UTF8.GetBytes(json.Serialize(fields));
         using(var input=new MemoryStream())
         using(var output=new MemoryStream()){
@@ -183,7 +185,7 @@ class Check {
         Job sent=null;
         BrowserBridge.Export(Path.Combine(root,"extension"));
         e.Data.Folder=root;
-        BrowserBridge.Listen(channel,(link,messageId,automatic)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId,automatic),()=>{},id=>e.BrowserCaptureCompleted(id));
+        BrowserBridge.Listen(channel,(link,messageId,automatic,name,length)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId,automatic,name,length),()=>{},id=>e.BrowserCaptureCompleted(id));
         Assert(Handoff(null,channel,null,"ping").Contains(Release.Label),"native host status without queue mutation");
         Assert(!Message("file:///C:/sample",channel),"reject local path");
         Assert(Handoff(null,channel,null,"open").Contains("true"),"open routes to the desktop");
@@ -191,14 +193,15 @@ class Check {
                Handoff(url+"/item.zip?token=1",channel,"capture:1","capture")==null &&
                Handoff(url+"/item.zip",channel,"invalid","capture")==null &&
                Handoff(url+"/item.zip",channel,null,"open")==null,"native request schema rejects unsupported actions and links");
-        var captured=Handoff(url+"/auto.zip",channel,"capture:automatic","capture");
-        Assert(captured.Contains("Standard"),"HTTP browser capture uses the standard engine");
+        var captured=Handoff(url+"/attachment?id=12",channel,"capture:automatic","capture",name:"resolved.zip",
+            size:data.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert(captured.Contains("Standard") && captured.Contains("resolved.zip"),"HTTP browser capture uses resolved metadata");
         Assert(Handoff(null,channel,"capture:automatic","checkCapture").Contains("\"completed\":false"),"queued capture is not confirmed");
         var capturedJob=sent;
         Complete(e,capturedJob,data);
         Assert(Handoff(null,channel,"capture:automatic","checkCapture").Contains("\"completed\":true"),"completed browser capture is confirmed");
         int afterAutomatic=e.Data.Items.Count;
-        Assert(Handoff(url+"/auto.zip",channel,"capture:duplicate","capture",true).Contains("duplicate") &&
+        Assert(Handoff(url+"/attachment?id=12",channel,"capture:duplicate","capture",true).Contains("duplicate") &&
             e.Data.Items.Count==afterAutomatic,"duplicate automatic URL does not create a second Relay job");
         e.Archive(new[]{capturedJob});
         Assert(Handoff(null,channel,"capture:automatic","checkCapture").Contains("\"completed\":true"),"archived capture is confirmed while its output exists");
@@ -207,6 +210,18 @@ class Check {
         e.Restore(capturedJob);
         Assert(Handoff(null,channel,"capture:missing","pauseCapture",true).Contains("missing"),"missing browser capture can be handed back");
         e.Remove(e.Data.Items.Single(j=>j.BrowserRequestId=="capture:automatic"));
+        Assert(Handoff(url+"/attachment",channel,"capture:unsafe-name","capture",name:"..\\outside.zip")==null,
+            "browser filename cannot supply a destination path");
+        Assert(Handoff(url+"/wrong-size?id=1",channel,"capture:wrong-size","capture",size:"1")!=null,"capture declared size");
+        var mismatch=sent;
+        Until(e,()=>!mismatch.Busy && mismatch.State=="Failed");
+        Assert(!File.Exists(mismatch.Output) && mismatch.Error.Contains("size changed"),"changed browser response size is withheld");
+        e.Remove(mismatch);
+        Assert(Handoff(url+"/redirect",channel,"capture:re-redirect","capture")!=null,"accept the observed browser URL only");
+        var redirect=sent;
+        Until(e,()=>!redirect.Busy && redirect.State=="Failed");
+        Assert(!File.Exists(redirect.Output),"additional desktop redirect is withheld");
+        e.Remove(redirect);
         Assert(Handoff(url+"/signin",channel,"capture:signin","capture")!=null,"accept direct browser URL for verification");
         var login=sent;
         e.Resume(login);

@@ -13,8 +13,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     ext=folder/'Browser'
     shutil.copytree(root/'Browser',ext)
     for script in [ext/'worker.js',ext/'popup.js']:
-        script.write_text(script.read_text(encoding='utf8').replace('com.relaydownloads.companion',host),encoding='utf8')
-    key=json.loads((ext/'manifest.json').read_text(encoding='utf8'))['key']
+        script.write_text(script.read_text(encoding='utf8').replace('com.relaydownloads.companiondev',host),encoding='utf8')
+    manifest_file=ext/'manifest.json'
+    extension=json.loads(manifest_file.read_text(encoding='utf8'))
+    assert not extension.get('host_permissions')
+    # Grant the disposable browser only the controlled fixture origin.
+    extension['host_permissions']=['http://127.0.0.1/*']
+    manifest_file.write_text(json.dumps(extension),encoding='utf8')
+    key=extension['key']
     digest=hashlib.sha256(base64.b64decode(key)).hexdigest()[:32]
     origin='chrome-extension://'+''.join(chr(97+int(c,16)) for c in digest)+'/'
     manifest=folder/'host.json'
