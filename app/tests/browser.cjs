@@ -9,7 +9,7 @@ assert.equal(manifest.host_permissions, undefined);
 assert.equal(manifest.incognito, 'not_allowed');
 
 let created, filename, changed, erased, click, command;
-let prefs = {auto: false}, running = true, outcome = 'accept', afterPause;
+let prefs = {auto: false}, running = true, outcome = 'accept', afterPause, duringPing;
 const events = [], session = {}, downloads = new Map();
 const noListener = {addListener() {}};
 global.crypto ??= crypto.webcrypto;
@@ -19,7 +19,10 @@ global.chrome = {
     onInstalled: noListener, onMessage: noListener,
     sendNativeMessage: async (host, msg) => {
       assert.equal(host, 'com.relaydownloads.companiondev');
-      if (msg.action === 'ping') return {ok: true, protocol: 2, running};
+      if (msg.action === 'ping') {
+        duringPing?.();
+        return {ok: true, protocol: 2, running};
+      }
       if (msg.action === 'open') {events.push('open');return {ok: true};}
       if (msg.action === 'pauseCapture') {events.push('stop Relay');return {ok: true};}
       events.push(msg);
@@ -58,14 +61,15 @@ require('../Browser/worker.js');
     return created(downloads.get(1));
   };
   const expect = list => assert.deepEqual(events.splice(0).map(x=>x.action || x),list);
-  const reset = () => {erased(1);downloads.clear();afterPause=null;};
+  const reset = () => {erased(1);downloads.clear();afterPause=null;duringPing=null;};
   await create();expect([]);
   await click({menuItemId:'relay',linkUrl:url+'?manual=1'},{});expect(['send']);
   prefs = defaultPrefs;
   for (const invalid of [
     {url:'blob:test'}, {url:'https://user:pass@example.invalid/a.zip'}, {url:url+'?token=opaque'},
     {url:url+'?id=12&id=13'}, {finalUrl:'http://127.0.0.1/file.zip'},
-    {danger:'uncommon'}, {mime:'text/html'}, {url:'https://example.invalid/app.exe',filename:'app.exe'}
+    {danger:'uncommon'}, {mime:'text/html'}, {mime:'audio/x-mpegurl'},
+    {url:'https://example.invalid/app.exe',filename:'app.exe'}
   ]) {
     reset();
     await create(invalid);
@@ -96,6 +100,21 @@ require('../Browser/worker.js');
   assert(!JSON.stringify(session).includes('cdn.example.invalid'));
 
   reset();
+  await create({mime:'text/html'});expect([]);
+  Object.assign(downloads.get(1),{mime:'application/zip',filename:'resolved.zip'});
+  changed({id:1,filename:{current:'resolved.zip'}});
+  await new Promise(resolve=>setImmediate(resolve));
+  expect(['pause','capture']);
+
+  reset();
+  duringPing=()=>{if(!downloads.get(1).paused)downloads.get(1).state='complete';};
+  await create();expect(['pause','capture']);
+  reset();
+  duringPing=()=>{downloads.get(1).danger='uncommon';};
+  await create();expect(['pause']);
+  assert(downloads.get(1).paused && session['capture.1']);
+
+  reset();
   await create({danger:'asyncScanning'});expect([]);
   downloads.get(1).danger='safe';
   changed({id:1,danger:{current:'safe'}});
@@ -108,7 +127,7 @@ require('../Browser/worker.js');
   assert.match(session.captureDiagnostic.reason,/bypass/);
   running=false;
   reset();
-  await create();expect([]);
+  await create();expect(['pause','resume']);
   assert.match(session.captureDiagnostic.reason,/unavailable/);
   prefs={auto:true,startDesktop:true};
   reset();await create();expect(['pause','open','capture']);

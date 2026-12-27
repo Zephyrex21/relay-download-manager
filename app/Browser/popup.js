@@ -19,7 +19,8 @@ async function prepareSite() {
   if (sitePattern && overlay.checked) await scan(false);
 }
 async function enableHere() {
-  await chrome.runtime.sendMessage({type: 'relay.configure'});
+  const reply = await chrome.runtime.sendMessage({type: 'relay.configure'});
+  if (!reply?.ok) throw Error('Could not register media detection');
   if (activeTab?.id && overlay.checked && $('grantSite').dataset.allowed === 'true') {
     await chrome.scripting.executeScript({target: {tabId: activeTab.id}, files: ['policy.js', 'media.js']});
     await chrome.tabs.sendMessage(activeTab.id,{type:'relay.mediaEnable'}).catch(() => {});
@@ -189,17 +190,17 @@ $('saveRules').onclick=async()=>{
   }catch{$('feedback').textContent='Could not save preferences.';}
 };
 function scanPage(){
-  const urls=new Set();
-  for(const el of document.querySelectorAll('a[href],img[src],video,audio,source[src]')){
-    if(urls.size>=300)break;
-    try{
-      const link=new URL(el.href||el.currentSrc||el.src);
-      if(!['http:','https:'].includes(link.protocol)||link.username||link.password||link.href.length>8192)continue;
-      if(el.tagName==='A' && !el.hasAttribute("download") && !/\.(?:jpe?g|webp|png|gif|svg|avif|bmp|mp[34]|mkv|mpg|mov|webm|wav|ogg|flac|m4a|zip|tar|gz|7z|rar|iso|txt|csv|xlsx?|docx?|pptx?|pdf|epub)$/i.test(link.pathname))continue;
-      link.hash='';urls.add(link.href);
-    }catch{}
+  const links=[];
+  for(const el of document.querySelectorAll('a[href],img,video,audio')){
+    if(links.length>=300)break;
+    if(el.mediaKeys)continue;
+    const sources=el.querySelectorAll('source[src]');
+    const url=el.href||el.currentSrc||el.src||sources[0]?.src;
+    if(!url)continue;
+    const type=el.getAttribute('type')||[...sources].find(source=>source.src===url)?.type;
+    links.push({url,type,tag:el.tagName,download:el.getAttribute('download')});
   }
-  return [...urls];
+  return links;
 }
 function visible(){
   return files.filter(f=>($('type').value==='All files'||f.kind===$('type').value) && f.name.toLowerCase().includes($('query').value.toLowerCase()));
@@ -242,14 +243,18 @@ async function scan(manual = true) {
         $('last').textContent = 'This site is excluded.'; return;
       }
       const [out] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:scanPage});
-      detected = out.result.flatMap(raw => {
+      const unique = new Map();
+      for (const candidate of out.result) {
         try {
-          const u = policy.direct(raw);
-          if (!policy.queryAllowed(u) || policy.protectedPlayer(u.href) || policy.excluded(prefs.ignored,u.href)) return [];
-          const name = policy.leaf(u.pathname) || u.hostname;
-          return [{url:u.href,name,kind:policy.kind(name)}];
-        } catch { return []; }
-      });
+          const u = policy.direct(candidate.url);
+          if (!policy.queryAllowed(u) || policy.protectedPlayer(u.href) || policy.excluded(prefs.ignored,u.href) ||
+              policy.streamType(candidate.type) || /\.(m3u8|mpd|ism|m4s)(?:$|\/)/i.test(u.pathname)) continue;
+          const name = policy.leaf(decodeURIComponent(candidate.download || u.pathname)) || u.hostname;
+          const kind = {IMG:'images',VIDEO:'video',AUDIO:'audio'}[candidate.tag] || policy.kind(name,candidate.type);
+          if (kind || candidate.download !== null) unique.set(u.href,{url:u.href,name,kind});
+        } catch {}
+      }
+      detected = [...unique.values()];
     }
     if (!manual && !detected.length) return;
     files = detected.map(f => ({...f,kind:labels[f.kind] || 'Other'}));

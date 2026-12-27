@@ -12,9 +12,9 @@ chrome.runtime.onInstalled.addListener(() => {
     id: "relay", title: "Download with Relay", contexts: ["link"],
     targetUrlPatterns: ["http://*/*", "https://*/*"]
   }));
-  scheduleMedia();
+  scheduleMedia().catch(() => {});
 });
-async function configureMedia() {
+async function configureMedia(activateOpenTabs) {
   const {overlay} = await chrome.storage.local.get("overlay");
   const {origins = []} = await chrome.permissions.getAll();
   const matches = origins.filter(origin => /^https?:\/\//.test(origin));
@@ -22,22 +22,31 @@ async function configureMedia() {
   const existing = (await chrome.scripting.getRegisteredContentScripts({ids: [mediaScript]})).length;
   if (!overlay || !matches.length) {
     if (existing) await chrome.scripting.unregisterContentScripts({ids: [mediaScript]});
-  } else if (existing) await chrome.scripting.updateContentScripts([script]);
+    return;
+  }
+  if (existing) await chrome.scripting.updateContentScripts([script]);
   else await chrome.scripting.registerContentScripts([script]);
+  if (activateOpenTabs) {
+    const tabs = await chrome.tabs.query({url: matches});
+    await Promise.allSettled(tabs.filter(tab => tab.id && !tab.incognito).map(async tab => {
+      await chrome.scripting.executeScript({target:{tabId:tab.id},files:script.js});
+      await chrome.tabs.sendMessage(tab.id,{type:"relay.mediaEnable"});
+    }));
+  }
 }
 let mediaUpdate = Promise.resolve();
-function scheduleMedia() {
-  mediaUpdate = mediaUpdate.catch(() => {}).then(configureMedia);
-  return mediaUpdate.catch(() => {});
+function scheduleMedia(activateOpenTabs = false) {
+  mediaUpdate = mediaUpdate.catch(() => {}).then(() => configureMedia(activateOpenTabs));
+  return mediaUpdate;
 }
-chrome.permissions.onAdded.addListener(scheduleMedia);
+chrome.permissions.onAdded.addListener(() => { scheduleMedia(true).catch(() => {}); });
 chrome.permissions.onRemoved.addListener(({origins}) => {
-  scheduleMedia();
+  scheduleMedia().catch(() => {});
   if (origins?.length) chrome.tabs.query({}).then(tabs => Promise.all(tabs.map(tab =>
     chrome.tabs.sendMessage(tab.id,{type:"relay.mediaRemoved",origins}).catch(() => {})))).catch(() => {});
 });
 chrome.storage.onChanged.addListener((change, area) => {
-  if (area === "local" && change.overlay) scheduleMedia();
+  if (area === "local" && change.overlay) scheduleMedia(!!change.overlay.newValue).catch(() => {});
 });
 
 async function send(raw, requestId = crypto.randomUUID(), action = "send", metadata = {}) {
@@ -114,15 +123,11 @@ async function capture(item, retries) {
   }
   const offer = policy.classify(item, settings);
   if (!offer.url) {
-    if (!offer.wait && item.danger === "safe") remember(item);
     return diagnostic(offer.reason);
   }
-  const ready = await chrome.runtime.sendNativeMessage(native, {action: "ping"}).catch(() => null);
-  if (!ready?.ok || ready.protocol !== 2 || !ready.running && !settings.startDesktop) {
-    remember(item);
-    return diagnostic(ready?.ok && ready.protocol !== 2 ? "Compatible Relay Desktop required" : "Relay Desktop unavailable");
-  }
 
+  // Hold an eligible transfer before launching the native host. Short downloads
+  // can finish while a separate host process answers the status request.
   const current = await currentItem(item.id);
   const copy = {id: item.id, start: item.startTime, key: "capture:" + crypto.randomUUID(), at: Date.now()};
   if (!sameDownload(current, copy) || current.state !== "in_progress" || current.paused) return;
@@ -154,16 +159,21 @@ async function capture(item, retries) {
   if (paused.danger !== "safe") return diagnostic("Browser safety check");
   const final = policy.classify(paused, settings);
   if (!final.url) return resume(final.reason);
+  const ready = await chrome.runtime.sendNativeMessage(native, {action: "ping"}).catch(() => null);
+  if (!ready?.ok || ready.protocol !== 2 || !ready.running && !settings.startDesktop)
+    return resume(ready?.ok && ready.protocol !== 2 ? "Compatible Relay Desktop required" : "Relay Desktop unavailable");
   if (!ready.running) {
     const open = await chrome.runtime.sendNativeMessage(native, {action: "open"}).catch(() => null);
     if (!open?.ok) return resume("Relay Desktop could not start");
-    const held = await browserCopy(copy);
-    if (!held || held.danger !== "safe") return diagnostic("Browser download changed before handoff");
   }
+  const held = await browserCopy(copy);
+  if (!held || held.danger !== "safe") return diagnostic("Browser download changed before handoff");
+  const confirmed = policy.classify(held, settings);
+  if (!confirmed.url) return resume(confirmed.reason);
   const metadata = {};
-  if (final.name) metadata.name = final.name;
-  if (final.size !== null) metadata.size = String(final.size);
-  const receipt = await send(final.url, copy.key, "capture", metadata).catch(() => ({code: "unconfirmed"}));
+  if (confirmed.name) metadata.name = confirmed.name;
+  if (confirmed.size !== null) metadata.size = String(confirmed.size);
+  const receipt = await send(confirmed.url, copy.key, "capture", metadata).catch(() => ({code: "unconfirmed"}));
   if ((receipt.ok || receipt.code === "unconfirmed") && !await browserCopy(copy)) {
     await chrome.runtime.sendNativeMessage(native, {action: "pauseCapture", requestId: copy.key}).catch(() => {});
     await chrome.storage.session.remove(key);
@@ -232,7 +242,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.url === chrome.runtime.getURL("popup.html")) {
     if (message.type === "relay.bypass") { armBypass().then(() => reply({ok: true})); return true; }
     if (message.type === "relay.handback") { reply({ok: !active.has(message.id)}); }
-    if (message.type === "relay.configure") { scheduleMedia().then(() => reply({ok: true})); return true; }
+    if (message.type === "relay.configure") {
+      scheduleMedia().then(() => reply({ok: true}), () => reply({ok:false}));
+      return true;
+    }
     return;
   }
   if (message.type !== "relay.saveMedia" || sender.frameId !== 0 || !sender.tab || sender.tab.incognito) return;

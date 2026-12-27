@@ -5,15 +5,21 @@
   const selector = "img,video,audio,a[href],source[src]";
   const found = new Map();
   const pending = new Set();
+  const protectedMedia = new WeakSet();
   let revoked = false, enabled = false, ignored = "", scanTimer = 0, frame = 0, closeTimer = 0;
   let current, dismissed, mount, button, details;
 
+  function sourceOwner(element) {
+    const parent = element.parentElement;
+    return parent?.tagName === "PICTURE" ? parent.querySelector("img") : parent;
+  }
+
   function detect(element) {
     if (!element?.isConnected) return null;
-    if (element.tagName === "SOURCE") element = element.parentElement;
+    if (element.tagName === "SOURCE") element = sourceOwner(element);
     const tag = element?.tagName;
     const media = tag === "VIDEO" || tag === "AUDIO";
-    if (media && element.mediaKeys) return null;
+    if (media && (element.mediaKeys || protectedMedia.has(element))) return null;
     const pictureSource = tag === "IMG" && (element.currentSrc || element.src);
     const raw = pictureSource || (media && (element.currentSrc || element.src ||
       element.querySelector("source[src]")?.src)) || (tag === "A" && element.href);
@@ -22,12 +28,14 @@
     try { url = policy.direct(raw); } catch { return null; }
     if (policy.protectedPlayer(url.href) || policy.excluded(ignored, url.href) ||
         !policy.queryAllowed(url) || /\.(m3u8|mpd|ism|m4s)(?:$|\/)/i.test(url.pathname)) return null;
+    const declaredType = element.getAttribute("type") || [...element.querySelectorAll("source[type]")].find(source => source.src === url.href)?.type;
+    if (policy.streamType(declaredType)) return null;
     const sourceName = policy.leaf(url.pathname);
     let name;
     try { name = decodeURIComponent(element.getAttribute("download") || sourceName || url.hostname); }
     catch { name = sourceName; }
     name = policy.leaf(name).slice(0, 180) || url.hostname;
-    const typed = policy.kind(name, element.getAttribute("type") || element.querySelector("source[type]")?.type);
+    const typed = policy.kind(name, declaredType);
     if (tag === "A" && !typed && !element.hasAttribute("download")) return null;
     const kind = tag === "IMG" ? "images" : media ? tag.toLowerCase() : typed || "files";
     const width = tag === "VIDEO" ? element.videoWidth : tag === "IMG" ? element.naturalWidth : 0;
@@ -38,7 +46,7 @@
   }
   function index(element) {
     if (!element?.matches(selector)) return;
-    const key = element.tagName === "SOURCE" ? element.parentElement : element;
+    const key = element.tagName === "SOURCE" ? sourceOwner(element) : element;
     const item = detect(element);
     if (!item) { found.delete(key); return; }
     found.set(key, item);
@@ -57,16 +65,28 @@
       if (pending.size >= 64) break;
       if (event.type === "attributes") {
         if (event.target.matches(selector)) pending.add(event.target);
-      } else for (const node of event.addedNodes) {
-        if (node.nodeType === 1) pending.add(node);
-        if (pending.size >= 64) break;
+      } else {
+        const owner = event.target.tagName === "PICTURE" ? event.target.querySelector("img") : event.target;
+        if (owner?.matches?.("video,audio,img")) pending.add(owner);
+        for (const node of event.addedNodes) {
+          if (node.nodeType === 1) pending.add(node);
+          if (pending.size >= 64) break;
+        }
       }
     }
     if (pending.size && !scanTimer) scanTimer = setTimeout(() => {
       scanTimer = 0;
       for (const root of pending) scan(root, 32);
       pending.clear();
-      if (current && !current.element.isConnected) hide();
+      if (current) {
+        const latest = detect(current.element);
+        if (!latest) hide();
+        else {
+          current = latest;
+          details.textContent = latest.detail;
+          pingPlacement();
+        }
+      }
     }, 100);
   }
   const observer = new MutationObserver(mutations);
@@ -154,7 +174,10 @@
     const prefs = await chrome.storage.local.get(["overlay", "ignored"]);
     ignored = prefs.ignored || "";
     const on = !revoked && prefs.overlay && !policy.protectedPlayer(location.href) && !policy.excluded(ignored, location.href);
-    if (enabled === !!on) return;
+    if (enabled === !!on) {
+      if (enabled) scan(document);
+      return;
+    }
     enabled = !!on;
     if (enabled) {
       scan(document);
@@ -169,6 +192,16 @@
       hide();
       mount?.remove();
     }
+  }
+  for (const name of ["load", "loadedmetadata", "emptied", "encrypted"]) {
+    document.addEventListener(name, event => {
+      if (!enabled || !event.target.matches?.("img,video,audio")) return;
+      if (name === "encrypted") {
+        protectedMedia.add(event.target);
+        if (current?.element === event.target) hide();
+      }
+      index(event.target);
+    }, true);
   }
   document.addEventListener("pointerover", show, {passive: true});
   document.addEventListener("focusin", show);

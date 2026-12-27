@@ -45,8 +45,7 @@ const [root,origin,arch,denied]=process.argv.slice(2);
     assert.equal(await page.textContent('#filename'),'sample.pdf');
     assert(!(await page.textContent('#receipt')).includes('private'));
     await worker.evaluate(async()=>{
-      await chrome.storage.local.set({auto:true,overlay:true});
-      await scheduleMedia();
+      await chrome.storage.local.set({auto:true,overlay:false});
     });
     const server=http.createServer((req,res)=>{
       if(req.url==='/'){
@@ -83,6 +82,11 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       // Use Chromium's actual Content-Disposition filenames rather than Playwright's GUID names.
       await cdp.send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:path.join(root,'downloads'),eventsEnabled:true});
       await tab.goto('http://127.0.0.1:'+server.address().port+'/');
+      // Enable detection after navigation, as when granting access to an open site.
+      await worker.evaluate(async()=>{
+        await chrome.storage.local.set({overlay:true});
+        await scheduleMedia();
+      });
       const requestList=()=>worker.evaluate(async()=>chrome.downloads.search({orderBy:['-startTime'],limit:1}));
       const waitDownload=async name=>{
         const previous=(await requestList())[0]?.id;
@@ -149,6 +153,8 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       await page.waitForFunction(()=>document.querySelector('#filename').textContent==='picture.svg');
       await tab.evaluate(()=>{
         const img=document.createElement('img');img.src='/picture.svg?width=120';img.width=120;img.height=60;document.body.append(img);
+        const manifest=document.createElement('a');manifest.href='/stream';manifest.download='stream.mp4';
+        manifest.type='application/dash+xml'; document.body.append(manifest);
       });
       const items=await tab.evaluate(async()=>{
         // List items via the extension page in the separate messaging round trip below.
@@ -162,6 +168,7 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       });
       assert(videos.files.some(x=>x.kind==='video') && videos.files.some(x=>x.kind==='audio'));
       assert(videos.files.some(x=>x.url.endsWith('?width=120') && x.kind==='images'));
+      assert(!videos.files.some(x=>x.url.endsWith('/stream')));
     } finally {server.closeAllConnections();server.close();}
     console.log('PASS',arch,'origin authorization, filename/MIME handoff, safe redirect, worker restart, fallback, bypass, offline, dynamic media and overlay');
   } finally { await browser.close(); }

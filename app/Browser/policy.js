@@ -46,6 +46,7 @@ globalThis.RelayPolicy = (() => {
     try { return excluded("youtube.com youtu.be youtube-nocookie.com googlevideo.com", raw); }
     catch { return true; }
   }
+  const streamType = type => /^(?:application\/(?:dash\+xml|(?:vnd\.apple\.|x-)mpegurl)|audio\/(?:x-)?mpegurl)(?:\s*;|$)/i.test(type || "");
   function kind(name, mime = "") {
     mime = mime.toLowerCase().split(";")[0].trim();
     // A dangerous filename must not be reclassified by a misleading MIME type.
@@ -69,7 +70,7 @@ globalThis.RelayPolicy = (() => {
           first.protocol !== "https:" || last.protocol !== "https:")))
       return {reason: "Redirect needs the browser"};
     if (excluded(settings.ignored, first.href, last.href, item.referrer)) return {reason: "Excluded site"};
-    if (/^(?:text\/html|application\/(?:xhtml\+xml|json|dash\+xml|vnd\.apple\.mpegurl|x-mpegurl))\b/i.test(item.mime || ""))
+    if (streamType(item.mime) || /^(?:text\/html|application\/(?:xhtml\+xml|json))\b/i.test(item.mime || ""))
       return {reason: "Page response or unsupported media"};
     const filename = leaf(item.filename);
     if (!filename || filename.endsWith(".crdownload")) return {reason: "Waiting for browser filename", wait: true};
@@ -96,5 +97,5 @@ globalThis.RelayPolicy = (() => {
     return /[a-z]\.[a-z]/i.test(name) && !name.endsWith(".local") && !name.endsWith(".localhost") &&
       !name.endsWith(".internal") && !name.endsWith(".lan") && !name.endsWith(".home");
   }
-  return {direct,queryAllowed,excluded,sitePattern,protectedPlayer,kind,leaf,classify};
+  return {direct,queryAllowed,excluded,sitePattern,protectedPlayer,streamType,kind,leaf,classify};
 })();
