@@ -8,7 +8,8 @@ for browser in [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),P
         continue
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         folder=Path(tmp)
-        shutil.copyfile(root/'Browser/popup.js',folder/'popup.js')
+        for script in ('popup.js','policy.js'):
+            shutil.copyfile(root/'Browser'/script,folder/script)
         gui=(root/'Browser/popup.html').read_text(encoding='utf8')
         bridge="""<script>
         window.addEventListener("error",e=>document.body.setAttribute("data-error",e.message));
@@ -20,11 +21,12 @@ for browser in [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),P
         const session={"capture.8":fallback};
         const original={id:8,paused:true,state:"in_progress",startTime:"today",filename:"track.wav",danger:"safe"};
         chrome.downloads={search:async()=>resumed?[]:[original],resume:async(id)=>{resumed=id===8}};
-        chrome.storage={onChanged:{addListener:fn=>notify=fn},session:{get:async()=>({...session}),set:async v=>{Object.assign(session,v);notify(v,"session")},remove:async k=>{delete session[k];notify({},"session")}},local:{get:async()=>cfg,set:async v=>Object.assign(cfg,v)}};
+        chrome.storage={onChanged:{addListener:fn=>notify=fn},session:{get:async()=>({...session}),set:async v=>{Object.assign(session,v);notify(v,"session")},remove:async k=>{delete session[k];notify({[k]:{}},"session")}},local:{get:async()=>cfg,set:async v=>Object.assign(cfg,v)}};
         chrome.action={setBadgeText:async()=>{}};
-        chrome.tabs={query:async()=>[{id:91}]};
+        chrome.tabs={query:async()=>[{id:91,url:"https://example.invalid"}],sendMessage:async()=>null};
+        chrome.permissions={contains:async()=>false};
         chrome.scripting={executeScript:async()=>[{result:["https://example.invalid/one.pdf","https://example.invalid/two.jpg"]}]};
-        chrome.runtime={sendNativeMessage:async(host,job)=>{if(job.action==="ping")return {ok:true,version:"9.1.0-rc.1",arch:"x86",running:true};
+        chrome.runtime={sendMessage:async()=>({ok:true}),sendNativeMessage:async(host,job)=>{if(job.action==="ping")return {ok:true,version:"9.2.0-dev.1",arch:"x86",running:true,protocol:2};
         if(job.action==="pauseCapture")return {ok:true,state:"Paused",requestId:job.requestId};
         sent.push(job.url);return {ok:true,requestId:job.requestId,name:"one.pdf",folder:"Documents",state:"Paused"}}};
         </script>"""
@@ -59,7 +61,7 @@ for browser in [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),P
                 called.append(self.path)
                 if self.path=='/passed':
                     done.set();self.send_response(204);self.end_headers();return
-                if self.path not in ['/index.html','/popup.js']:
+                if self.path not in ['/index.html','/popup.js','/policy.js']:
                     self.send_error(404);return
                 data=(folder/self.path[1:]).read_bytes()
                 self.send_response(200)

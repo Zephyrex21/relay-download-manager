@@ -56,6 +56,12 @@ main{display:grid;gap:10px}
 .copy strong{min-width:0;overflow-wrap:anywhere}.copy button{flex:none;width:auto!important;margin:0!important}
 .copy-actions{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
 details{margin-top:0}
+ .controls{display:grid;gap:10px}
+.control-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.control-actions button{width:auto}
+#sitePermission{margin-top:6px}
+#diagnostic{padding-top:8px;margin-top:8px;border-top:1px solid var(--edge)}
+.list-label small{font-weight:400}
 </style>
 <header>
   <img src="icon.png" alt="">
@@ -63,14 +69,27 @@ details{margin-top:0}
   <button id="openDesktop" disabled>Open Relay</button>
 </header>
 <main>
-<section class="card">
+<section class="card controls">
   <label class="switch">
     <span><strong>Automatic capture</strong><small>Send eligible files while Relay is open. The browser keeps a paused copy.</small></span>
     <input id="auto" type="checkbox" role="switch" disabled>
   </label>
+  <label class="switch">
+    <span><strong>Media overlay</strong><small>Show Save with Relay on sites you allow.</small></span>
+    <input id="overlay" type="checkbox" role="switch" disabled>
+  </label>
+  <div>
+    <div class="control-actions">
+      <button id="grantSite" disabled>Allow this site</button>
+      <button id="bypass">Bypass next download</button>
+      <button id="recheck">Check connection</button>
+    </div>
+    <small id="sitePermission" role="status"></small>
+  </div>
 </section>
 <section class="card" aria-label="Recent handoff">
   <small id="last" role="status">No handoffs in this browser session.</small>
+  <small id="diagnostic" role="status">Capture diagnostics appear after a browser download.</small>
   <div id="receipt" hidden><small id="received"></small><strong id="filename"></strong><small id="destination"></small></div>
 </section>
 <section id="fallback" hidden class="card" aria-label="Recoverable browser copies">
@@ -79,6 +98,7 @@ details{margin-top:0}
   <div id="fallbackList"></div>
 </section>
 <details><summary>Capture preferences</summary>
+<label><input type="checkbox" id="startDesktop"> Open Relay for eligible downloads if it is closed</label>
 <div class="grid"><label><input type="checkbox" id="documents" checked>Documents</label><label><input type="checkbox" id="archives" checked>Archives</label><label><input type="checkbox" id="media" checked>Audio &amp; video</label><label><input type="checkbox" id="images" checked>Images</label><label><input type="checkbox" id="software">Software &amp; installers</label></div>
 <small>Software capture is opt-in and requires an eligible HTTPS link.</small>
 <label>Minimum size in KB<input id="minKB" type="number" min="0" max="100000000" value="0"></label>
@@ -90,9 +110,9 @@ details{margin-top:0}
 </details>
 <div class="card"><button id="scan" class="primary">Find files on this page</button>
 <section hidden id="panel">
-<div class="row"><input id="query" aria-label="Filter by name" type="search" placeholder="Filter by name"><select id="type" aria-label="File type"><option>All files</option><option>Media</option><option>Images</option><option>Documents</option><option>Other</option></select></div>
+<div class="row"><input id="query" aria-label="Filter by name" type="search" placeholder="Filter by name"><select id="type" aria-label="File type"><option>All files</option><option>Video</option><option>Audio</option><option>Images</option><option>Documents</option><option>Other</option></select></div>
 <div class="row"><button id="all">Select visible</button><button id="none">Clear</button></div>
 <small id="summary" role="status"></small><div id="list"></div><button id="send" class="primary">Send to Relay</button>
 </section>
 </div>
-</main><script src="popup.js"></script></html>
+</main><script src="policy.js"></script><script src="popup.js"></script></html>

@@ -312,11 +312,11 @@ public partial class Desktop:Window {
         actions.Children.Add(enable);actions.Children.Add(disable);actions.Margin=M();actions.HorizontalAlignment=HorizontalAlignment.Right;
         refresh();Present(w,p,actions,"browser","Connect the Relay extension to your desktop.");
     }
-    Job AcceptBrowser(string url,string requestId,bool automatic){
+    Job AcceptBrowser(string url,string requestId,bool automatic,string name,long length){
         return Dispatcher.Invoke(new Func<Job>(()=>{
             if(closing || !BrowserBridge.Enabled)throw new InvalidOperationException();
             if(url==null)return engine.PauseBrowserCapture(requestId);
-            var accepted=engine.AcceptBrowserLink(url,requestId,automatic);
+            var accepted=engine.AcceptBrowserLink(url,requestId,automatic,name,length);
             if(accepted==null)return null;
             lastBrowser=DateTime.Now;
             RefreshGroup("All queues");

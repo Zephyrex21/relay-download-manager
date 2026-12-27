@@ -3,12 +3,12 @@ using System.Reflection;
 [assembly: AssemblyInformationalVersion(Release.Label)]
 
 internal static class Release {
-    public const string Version="9.1.0";
-    public const string Label=Version;
-    public const string Profile="RelayHyperion91";
-    public const string Product="Relay 9.1";
-    public const string Host="com.relaydownloads.companion";
-    public const string MutexName=@"Local\Relay.Hyperion.91";
+    public const string Version="9.2.0";
+    public const string Label=Version+"-dev.1";
+    public const string Profile="RelayCompanion2Dev";
+    public const string Product="Relay Companion 2 Dev";
+    public const string Host="com.relaydownloads.companiondev";
+    public const string MutexName=@"Local\Relay.Companion2.Dev";
     public const string PreviewProfile="RelayHyperion91Dev";
     public const string PreviewMutex=@"Local\Relay.Hyperion.91.Dev";
     public const string Stable90Profile="RelayHyperionDev";

@@ -1,26 +1,60 @@
-const native = "com.relaydownloads.companion";
+importScripts("policy.js");
+const policy = RelayPolicy;
+const native = "com.relaydownloads.companiondev";
+const mediaScript = "relay-media-2";
+const settingsKeys = ["auto", "groups", "minKB", "ignored", "startDesktop"];
+const active = new Map();
+const recent = new Map();
+let bypassLock = Promise.resolve();
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => chrome.contextMenus.create({
     id: "relay", title: "Download with Relay", contexts: ["link"],
     targetUrlPatterns: ["http://*/*", "https://*/*"]
   }));
+  scheduleMedia();
 });
-function direct(raw) {
-  const u = new URL(raw);
-  if (!["http:", "https:"].includes(u.protocol) || u.username || u.password || raw.length > 8192)
-    throw Error("Unsupported link");
-  u.hash = "";
-  return u.href;
+async function configureMedia() {
+  const {overlay} = await chrome.storage.local.get("overlay");
+  const {origins = []} = await chrome.permissions.getAll();
+  const matches = origins.filter(origin => /^https?:\/\//.test(origin));
+  const script = {id: mediaScript, matches, js: ["policy.js", "media.js"], runAt: "document_idle"};
+  const existing = (await chrome.scripting.getRegisteredContentScripts({ids: [mediaScript]})).length;
+  if (!overlay || !matches.length) {
+    if (existing) await chrome.scripting.unregisterContentScripts({ids: [mediaScript]});
+  } else if (existing) await chrome.scripting.updateContentScripts([script]);
+  else await chrome.scripting.registerContentScripts([script]);
 }
-async function send(raw, requestId = crypto.randomUUID(), action = "send") {
-  const reply = await chrome.runtime.sendNativeMessage(native, {action, url: direct(raw), requestId});
-  if (reply?.requestId === requestId && (reply.ok === true || reply.code === "duplicate")) return reply;
-  return {ok: false, code: reply?.code === "unavailable" ? "unavailable" : "unconfirmed"};
+let mediaUpdate = Promise.resolve();
+function scheduleMedia() {
+  mediaUpdate = mediaUpdate.catch(() => {}).then(configureMedia);
+  return mediaUpdate.catch(() => {});
+}
+chrome.permissions.onAdded.addListener(scheduleMedia);
+chrome.permissions.onRemoved.addListener(({origins}) => {
+  scheduleMedia();
+  if (origins?.length) chrome.tabs.query({}).then(tabs => Promise.all(tabs.map(tab =>
+    chrome.tabs.sendMessage(tab.id,{type:"relay.mediaRemoved",origins}).catch(() => {})))).catch(() => {});
+});
+chrome.storage.onChanged.addListener((change, area) => {
+  if (area === "local" && change.overlay) scheduleMedia();
+});
+
+async function send(raw, requestId = crypto.randomUUID(), action = "send", metadata = {}) {
+  const result = await chrome.runtime.sendNativeMessage(native, {
+    action, url: policy.direct(raw).href, requestId, ...metadata
+  });
+  if (result?.requestId === requestId && (result.ok === true || result.code === "duplicate")) return result;
+  const code = ["unavailable", "invalid"].includes(result?.code) ? result.code : "unconfirmed";
+  return {ok: false, code};
 }
 function status(message, receipt) {
   return chrome.storage.session.set({last: message, receipt: receipt?.name ? {
     name: receipt.name, folder: receipt.folder, state: receipt.state, engine: receipt.engine, at: Date.now()
   } : null});
+}
+function diagnostic(reason) {
+  return chrome.storage.session.set({captureDiagnostic: {reason, at: Date.now()}});
 }
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "relay" || tab?.incognito) return;
@@ -31,99 +65,188 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   } catch {}
   return status("Could not confirm the handoff. Check Relay before retrying.");
 });
-function shouldCapture(item, settings, link) {
-  const u = new URL(link);
-  // Browser sessions, expiring links, and redirected responses stay with the browser.
-  if (u.search || (item.finalUrl && direct(item.finalUrl) !== link)) return false;
-  if (/^(?:text\/html|application\/(?:xhtml\+xml|json))\b/i.test(item.mime || "")) return false;
-  const kind = /\.(pdf|csv|epub|txt|rtf|docx?|xlsx?|pptx?|odt|ods|odp)$/i.test(u.pathname) ? "documents" :
-    /\.(zip|7z|rar|tar|gz|tgz|bz2|xz|iso)$/i.test(u.pathname) ? "archives" :
-    /\.(mp4|mkv|mov|webm|avi|m4v|mp3|flac|wav|m4a|aac|ogg|opus)$/i.test(u.pathname) ? "media" :
-    /\.(png|jpe?g|webp|gif|avif|bmp|tiff?|heic)$/i.test(u.pathname) ? "images" :
-    /\.(exe|msi|msp|msix(?:bundle)?|appx(?:bundle)?|dmg|pkg|deb|rpm)$/i.test(u.pathname) ? "software" : null;
-  if (!kind || settings.groups?.[kind] === false) return false;
-  if (kind === "software" && (u.protocol !== "https:" || settings.groups?.software !== true ||
-      !/^application\/(?:octet-stream|vnd\.microsoft\.portable-executable|x-(?:msdownload|msi|msdos-program|apple-diskimage|newton-compatible-pkg|debian-package|rpm)|vnd\.(?:ms-appx(?:\.bundle)?|debian\.binary-package|rpm))(?:\s*;|$)/i.test(item.mime || ""))) return false;
-  const floor = Number(settings.minKB) || 0;
-  if (floor > 0 && !(item.totalBytes >= floor * 1024)) return false;
-  const ignored = String(settings.ignored || "").split(/[\s,]+/).filter(Boolean);
-  for (const address of [link, item.referrer]) {
-    if (!address) continue;
-    let host;
-    try { host = new URL(address).hostname.toLowerCase().replace(/\.$/, ""); } catch { continue; }
-    if (ignored.some(site => host === site || host.endsWith("." + site))) return false;
-  }
-  return true;
+function armBypass() {
+  return chrome.storage.session.set({bypassUntil: Date.now() + 30000});
 }
-const processing = new Set();
+chrome.commands.onCommand.addListener(command => { if (command === "bypass-next") armBypass(); });
+function consumeBypass() {
+  const attempt = bypassLock.catch(() => {}).then(async () => {
+    const {bypassUntil} = await chrome.storage.session.get("bypassUntil");
+    if (!(bypassUntil > Date.now())) return false;
+    await chrome.storage.session.remove("bypassUntil");
+    return true;
+  });
+  bypassLock = attempt;
+  return attempt;
+}
+
 const slot = id => "capture." + id;
+function remember(item) {
+  recent.set(item.id, item.startTime);
+  if (recent.size > 160) recent.delete(recent.keys().next().value);
+}
+function currentItem(id) {
+  return chrome.downloads.search({id}).then(([item]) => item);
+}
+function sameDownload(item, copy) {
+  return item && item.startTime === copy.start && !item.incognito;
+}
 async function browserCopy(copy) {
-  const [item] = await chrome.downloads.search({id: copy.id});
-  return item && item.startTime === copy.start && !item.incognito &&
-    ((item.state === "in_progress" && item.paused) || (item.state === "interrupted" && item.canResume)) ? item : null;
+  const item = await currentItem(copy.id);
+  return sameDownload(item, copy) && (
+    item.state === "in_progress" && item.paused || item.state === "interrupted" && item.canResume
+  ) ? item : null;
 }
-async function capture(item) {
-  if (item.incognito || item.byExtensionId || item.paused || item.state !== "in_progress" ||
-      item.danger !== "safe" || !item.startTime || processing.has(item.id)) return;
-  processing.add(item.id);
-  const storageKey = slot(item.id);
+async function capture(item, retries) {
+  if (!item?.startTime || item.incognito || item.byExtensionId || item.paused ||
+      item.state !== "in_progress" || recent.get(item.id) === item.startTime) return;
+  const settings = await chrome.storage.local.get(settingsKeys);
+  if (!settings.auto) return;
+  const key = slot(item.id);
+  const prior = (await chrome.storage.session.get(key))[key];
+  if (prior?.start === item.startTime) return;
+  if (!retries.bypassChecked) {
+    retries.bypassChecked = true;
+    if (await consumeBypass()) {
+      remember(item);
+      return diagnostic("Browser bypass used");
+    }
+  }
+  const offer = policy.classify(item, settings);
+  if (!offer.url) {
+    if (!offer.wait && item.danger === "safe") remember(item);
+    return diagnostic(offer.reason);
+  }
+  const ready = await chrome.runtime.sendNativeMessage(native, {action: "ping"}).catch(() => null);
+  if (!ready?.ok || ready.protocol !== 2 || !ready.running && !settings.startDesktop) {
+    remember(item);
+    return diagnostic(ready?.ok && ready.protocol !== 2 ? "Compatible Relay Desktop required" : "Relay Desktop unavailable");
+  }
+
+  const current = await currentItem(item.id);
+  const copy = {id: item.id, start: item.startTime, key: "capture:" + crypto.randomUUID(), at: Date.now()};
+  if (!sameDownload(current, copy) || current.state !== "in_progress" || current.paused) return;
+  const checked = policy.classify(current, settings);
+  if (!checked.url) return diagnostic(checked.reason);
+  await chrome.storage.session.set({[key]: copy});
   try {
-    const settings = await chrome.storage.local.get(["auto", "groups", "minKB", "ignored"]);
-    if (!settings.auto) return;
-    const url = direct(item.url);
-    if (!shouldCapture(item, settings, url)) return;
-    const prior = (await chrome.storage.session.get(storageKey))[storageKey];
-    if (prior?.start === item.startTime) return;
-    const ready = await chrome.runtime.sendNativeMessage(native, {action: "ping"}).catch(() => null);
-    if (!ready?.ok || !ready.running) return status("Relay Desktop is unavailable. The download stayed in your browser.");
+    await chrome.downloads.pause(item.id);
+  } catch {
+    await chrome.storage.session.remove(key);
+    return diagnostic("Browser download completed or could not pause");
+  }
+  remember(item);
+  const resume = async reason => {
+    try {
+      if ((await browserCopy(copy))?.danger === "safe") {
+        await chrome.downloads.resume(copy.id);
+        await chrome.storage.session.remove(key);
+      }
+    } catch {}
+    return diagnostic(reason);
+  };
 
-    const [current] = await chrome.downloads.search({id: item.id});
-    if (!current || current.startTime !== item.startTime || current.state !== "in_progress" ||
-        current.paused || current.danger !== "safe" || direct(current.url) !== url || !shouldCapture(current, settings, url)) return;
-    const copy = {id: item.id, start: item.startTime, key: "capture:" + crypto.randomUUID(), at: Date.now()};
-    await chrome.storage.session.set({[storageKey]: copy});
-    try { await chrome.downloads.pause(item.id); } catch {
-      await chrome.storage.session.remove(storageKey);
-      return;
-    }
-    const paused = await browserCopy(copy);
-    if (!paused || paused.state !== "in_progress" || paused.danger !== "safe") {
-      await chrome.storage.session.remove(storageKey);
-      return;
-    }
-    let stillEligible = false;
-    try { stillEligible = shouldCapture(paused, settings, url); } catch {}
-    if (!stillEligible) {
-      await chrome.downloads.resume(copy.id);
-      await chrome.storage.session.remove(storageKey);
-      return;
-    }
-
-    const receipt = await send(url, copy.key, "capture").catch(() => ({code: "unconfirmed"}));
-    if ((receipt.ok || receipt.code === "unconfirmed") && !await browserCopy(copy)) {
-      // Also request a pause after a lost receipt. Relay may have accepted the job.
-      await chrome.runtime.sendNativeMessage(native, {action: "pauseCapture", requestId: copy.key}).catch(() => {});
-      await chrome.storage.session.remove(storageKey);
-      return status("The browser download changed during handoff. Check both download lists.", receipt);
-    }
-    if (receipt.ok) return status("Accepted by Relay. The browser copy is available below.", receipt);
-    if (receipt.code === "duplicate" || receipt.code === "unavailable") {
-      try {
-        if ((await browserCopy(copy))?.danger === "safe") await chrome.downloads.resume(copy.id);
-        await chrome.storage.session.remove(storageKey);
-        return status(receipt.code === "duplicate" ?
-          "Already in Relay. The browser download was kept." :
-          "Relay Desktop was unavailable. The browser download was kept.");
-      } catch {}
-    }
-    return status("Handoff could not be confirmed. Your recoverable browser copy is still available.");
-  } finally { processing.delete(item.id); }
+  const paused = await browserCopy(copy);
+  if (!paused || paused.state !== "in_progress") {
+    if (!paused) await chrome.storage.session.remove(key);
+    return diagnostic("Browser download changed before handoff");
+  }
+  if (paused.danger !== "safe") return diagnostic("Browser safety check");
+  const final = policy.classify(paused, settings);
+  if (!final.url) return resume(final.reason);
+  if (!ready.running) {
+    const open = await chrome.runtime.sendNativeMessage(native, {action: "open"}).catch(() => null);
+    if (!open?.ok) return resume("Relay Desktop could not start");
+    const held = await browserCopy(copy);
+    if (!held || held.danger !== "safe") return diagnostic("Browser download changed before handoff");
+  }
+  const metadata = {};
+  if (final.name) metadata.name = final.name;
+  if (final.size !== null) metadata.size = String(final.size);
+  const receipt = await send(final.url, copy.key, "capture", metadata).catch(() => ({code: "unconfirmed"}));
+  if ((receipt.ok || receipt.code === "unconfirmed") && !await browserCopy(copy)) {
+    await chrome.runtime.sendNativeMessage(native, {action: "pauseCapture", requestId: copy.key}).catch(() => {});
+    await chrome.storage.session.remove(key);
+    return diagnostic("Browser download changed during handoff");
+  }
+  if (receipt.ok) {
+    await diagnostic("Accepted by Relay");
+    return status("Accepted by Relay. The browser copy is available below.", receipt);
+  }
+  if (["duplicate", "unavailable", "invalid"].includes(receipt.code))
+    return resume(receipt.code === "duplicate" ? "Already in Relay" :
+      receipt.code === "invalid" ? "Desktop rejected download metadata" : "Relay Desktop unavailable");
+  await diagnostic("Unconfirmed handoff; browser copy retained");
+  return status("Handoff could not be confirmed. Your recoverable browser copy is still available.");
 }
-chrome.downloads.onCreated.addListener(item => capture(item).catch(() => {}));
+
+function evaluate(id, offered) {
+  const running = active.get(id);
+  if (running) {
+    running.again = true;
+    return running.task;
+  }
+  const state = {again: false, bypassChecked: false};
+  active.set(id, state);
+  state.task = (async () => {
+    let item = offered;
+    do {
+      state.again = false;
+      await capture(item || await currentItem(id), state);
+      item = null;
+    } while (state.again);
+  })().catch(() => diagnostic("Could not check the browser download").catch(() => {}))
+    .finally(() => active.delete(id));
+  return state.task;
+}
+chrome.downloads.onCreated.addListener(item => evaluate(item.id, item));
+chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
+  // Observe the browser's choice without replacing it.
+  suggest();
+  evaluate(item.id, item);
+});
 function discard(id) {
-  if (!processing.has(id)) chrome.storage.session.remove(slot(id)).catch(() => {});
+  recent.delete(id);
+  if (!active.has(id)) chrome.storage.session.remove(slot(id)).catch(() => {});
 }
 chrome.downloads.onErased.addListener(discard);
-chrome.downloads.onChanged.addListener(change => {
-  if (change.state?.current === "complete") discard(change.id);
+chrome.downloads.onChanged.addListener(delta => {
+  if (delta.state?.current === "complete") discard(delta.id);
+  else if (delta.danger?.current && delta.danger.current !== "safe") {
+    const settle = active.get(delta.id)?.task;
+    Promise.resolve(settle).then(async () => {
+      const key = slot(delta.id), copy = (await chrome.storage.session.get(key))[key];
+      if (!copy || !await browserCopy(copy)) return;
+      await chrome.runtime.sendNativeMessage(native, {action:"pauseCapture",requestId:copy.key}).catch(() => {});
+      await diagnostic("Browser safety check; review the original download");
+    }).catch(() => {});
+  } else if (delta.filename || delta.finalUrl || delta.danger || delta.totalBytes) {
+    currentItem(delta.id).then(item => {
+      if (item && Date.now() - Date.parse(item.startTime) < 30000) return evaluate(delta.id, item);
+    }).catch(() => {});
+  }
+});
+
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (sender.id !== chrome.runtime.id) return;
+  if (sender.url === chrome.runtime.getURL("popup.html")) {
+    if (message.type === "relay.bypass") { armBypass().then(() => reply({ok: true})); return true; }
+    if (message.type === "relay.handback") { reply({ok: !active.has(message.id)}); }
+    if (message.type === "relay.configure") { scheduleMedia().then(() => reply({ok: true})); return true; }
+    return;
+  }
+  if (message.type !== "relay.saveMedia" || sender.frameId !== 0 || !sender.tab || sender.tab.incognito) return;
+  (async () => {
+    const page = sender.url;
+    const {overlay, ignored} = await chrome.storage.local.get(["overlay", "ignored"]);
+    const url = policy.direct(message.url);
+    if (!overlay || policy.protectedPlayer(page) || policy.protectedPlayer(url.href) ||
+        policy.excluded(ignored, page, url.href) || !policy.queryAllowed(url) ||
+        !await chrome.permissions.contains({origins: [policy.sitePattern(page)]}))
+      return {ok: false, message: "This page or link is excluded."};
+    const result = await send(url.href);
+    if (result.ok) await status("Media link accepted by Relay.", result);
+    return {ok: result.ok, message: result.ok ? "Sent to Relay" : "Check the Relay Desktop connection."};
+  })().then(reply, () => reply({ok: false, message: "Could not send this link."}));
+  return true;
 });
