@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay Companion Privacy Disclosure</title>
+<meta name="description" content="How Relay Companion handles browser downloads, page links, and local preferences.">
+<link rel="canonical" href="https://relay-download-manager.vercel.app/companion-privacy.html">
+<link rel="icon" href="assets/relay.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main class="section wrap companion-policy">
+  <a class="brand" href="./#companion"><img src="assets/relay.svg" width="38" height="38" alt="">Relay Companion</a>
+  <div class="section-head">
+    <h1>Privacy disclosure</h1>
+    <p>Applies to Relay Companion 9.1.0-rc.1.</p>
+  </div>
+  <section aria-labelledby="uses">
+    <h2 id="uses">Data used for downloads</h2>
+    <p>Companion reads browser download information when checking whether an item can be handed off. When you choose Find files on this page, it reads links to files and media on the active page. For a manual send or eligible automatic capture, Companion sends the download URL and a request ID to Relay Desktop on the same computer.</p>
+    <p>Relay Desktop contacts the destination server to retrieve the file. Companion shares no browser cookies, authorization headers, or page contents with Relay Desktop.</p>
+  </section>
+  <section aria-labelledby="storage">
+    <h2 id="storage">Storage and controls</h2>
+    <p>Capture preferences are saved in your browser profile. Recent handoff records and identifiers for recoverable browser copies are kept for the browser session. The popup can show the file name, destination folder name, and transfer status. Relay Desktop keeps its own local download library.</p>
+    <p>Automatic capture is off by default. You can disable it, remove the extension to clear its saved settings, or manage the download history from Relay Desktop. Removing the extension does not delete files or desktop history.</p>
+  </section>
+  <section aria-labelledby="sharing">
+    <h2 id="sharing">External sharing and support</h2>
+    <p>Companion does not require a Relay account, use analytics, or send your browsing or download information to a Relay service. For privacy questions, contact the maintainer through <a href="https://github.com/Zephyrex21/relay-download-manager/issues">GitHub issues</a>. Keep private download URLs out of public support posts.</p>
+  </section>
+</main>
+</body>
+</html>

@@ -377,3 +377,8 @@ dialog .btn{width:fit-content}
 .hyp-compare div:last-of-type i{width:calc(100% * 17 / 65);opacity:1;background:linear-gradient(90deg,#7164ff,#dc65b2,#ff9059)}
 @media(prefers-reduced-motion:no-preference){.hyp-compare i{transform-origin:left;animation:range-grow .85s ease-out both}.hyp-compare div:last-of-type i{animation-delay:.15s}}
 @keyframes range-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+.companion-actions {display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-block:20px}
+.companion-policy {max-width:760px}
+.companion-policy section {margin-block:28px}
+.companion-policy p {max-width:65ch}

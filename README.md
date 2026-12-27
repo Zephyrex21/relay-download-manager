@@ -21,7 +21,7 @@
 | Version | Use it for |
 | --- | --- |
 | **Relay 9.0.0 Hyperion Stable** | Daily downloads on Windows. Hyperion handles new single HTTPS links by default. See the [upgrade and rollback guide](docs/9.0.0.md). |
-| **Relay 9.1.0-rc.1 with Companion** | Testing browser capture in Chrome, Edge, or Brave. The candidate installs separately with its own download library. See the [installation guide](docs/9.1.0-dev.1.md) and [candidate PR](https://github.com/Zephyrex21/relay-download-manager/pull/15). |
+| **Relay 9.1.0-rc.1 with Companion** | Testing browser capture in Chrome, Edge, or Brave. The candidate installs separately with its own download library. See the [installation guide](docs/9.1.0-dev.1.md), [preview downloads](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1), and [candidate PR](https://github.com/Zephyrex21/relay-download-manager/pull/16). |
 
 Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, scheduling and a local download library.
 
@@ -31,7 +31,7 @@ Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, sc
 
 The Windows desktop and Chromium extension communicate through a local native messaging host. Automatic capture is off until you enable it. You can choose file groups, opt in to supported HTTPS installers, set a size threshold and exclude domains. Companion keeps recoverable browser copies during handoff and lets you check whether Relay has finished or switch back to the browser.
 
-Browser stores and signed installers are pending. The candidate installation guide uses a local unpacked extension.
+Browser stores and signed installers are pending. The candidate installation guide uses a local unpacked extension. Read the [Companion privacy disclosure](https://relay-download-manager.vercel.app/companion-privacy.html).
 
 ## Features
 

@@ -24,14 +24,18 @@
 
 Companion uses browser download metadata and, on request, links from the active page. Selected URLs go to Relay Desktop on the same computer. Relay Desktop stores jobs in its local download library. Companion can display file names, a destination folder name and transfer status during the browser session. It sends neither cookies nor authorization headers, and requires no Relay account or remote Relay service. Removing the extension clears its settings and session data. Desktop download history is managed in Relay Desktop.
 
-## Before approving the candidate
+## Submission instructions
 
-- [x] Provide Win64 and Win32 setups, an unpacked extension ZIP, and a checksum manifest.
-- [x] Prepare a separate Manifest V3 upload ZIP with store icon sizes and the unpacked development key omitted.
-- [x] Document the local desktop dependency, permission use, fallback, and Windows installation.
-- [ ] Confirm the candidate's Windows CI is green and review the PR before merging.
-- [ ] Approve release signing and distribution. The candidate Windows setups are unsigned.
-- [ ] Confirm the store-assigned IDs per target store, add only those exact origins to the desktop manifest, and smoke-test each store-built extension with the matching installer. The current desktop host trusts the fixed unpacked ID.
-- [ ] Publish the privacy disclosure at a public URL, confirm support details and marketplace disclosures, and capture current listing screenshots before store submission.
+1. Use the CI-built **Relay-Companion-9.1.0-rc.1-Store.zip** from the validated main [workflow artifact](https://github.com/Zephyrex21/relay-download-manager/actions/runs/51986768742). The upload ZIP omits the development key. The public preview ZIP has a fixed ID for local testing.
+2. In the relevant publisher dashboard, create an extension listing or restricted draft. Add the copy and permission justifications above, current screenshots, and the [public privacy disclosure](https://relay-download-manager.vercel.app/companion-privacy.html). Describe the required Windows installation and supply reviewer setup instructions and a signed installer when available.
+3. Record the exact ID assigned by each store and authorize only those origins in the desktop native messaging registration. The preview host currently trusts the fixed unpacked ID. Test capture, duplicate handling and browser fallback with each store-built extension and its matching desktop setup before submission.
 
-The store ZIP is for upload preparation. For local handoff tests, use the ZIP with the fixed unpacked ID.
+## Release gates
+
+- [x] Validated main CI, separate x64/x86 preview setups, unpacked extension, and SHA-256 manifest.
+- [x] A separate Manifest V3 upload package with the development key omitted.
+- [ ] Store-assigned IDs, corresponding native messaging authorization, store-built smoke tests, and marketplace review.
+- [ ] Windows signing, timestamp verification, and approval for stable distribution.
+- [ ] Stable upgrade and rollback checks. Validate library, settings, queues, and partial downloads from Relay 9.0.0 and from the isolated RC profile on both architectures. Define how preview data is carried forward before enabling any migration.
+
+No extension has been submitted to a browser store.
