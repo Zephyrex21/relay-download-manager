@@ -48,7 +48,7 @@ page.feed((root/'website/index.html').read_text(encoding='utf8'))
 assert page.channels == {'stable':'true','experimental':'false'}
 assert set(page.channels) == set(page.panels)
 for channel,label,arches,kinds in [
-    ('stable','9.0.0',['x64','x86'],['Setup']),
+    ('stable','9.1.0',['x64','x86'],['Setup']),
     ('experimental',version,['x64','x86'],['Setup'])
 ]:
     expected = [f'{base}v{label}/Relay-{label}-{arch}-{kind}.exe' for arch in arches for kind in kinds]
@@ -84,7 +84,7 @@ class History(HTMLParser):
 
 history=History()
 history.feed((root/"website/index.html").read_text(encoding="utf8"))
-assert list(history.entries)==[*(f"9.0.0-dev.{i}" for i in range(7,0,-1)),"8.2.0","8.2.0-beta.1","8.1.0-beta.1","8.0.0"]
+assert list(history.entries)==["9.1.0-rc.1","9.0.0",*(f"9.0.0-dev.{i}" for i in range(7,0,-1)),"8.2.0","8.2.0-beta.1","8.1.0-beta.1","8.0.0"]
 for label,links in history.entries.items():
     if label in {"9.0.0-dev.3","9.0.0-dev.4","9.0.0-dev.5"}:
         assert len(links)==1 and links[0].startswith("https://github.com/Zephyrex21/relay-download-manager/tree/")
@@ -95,16 +95,24 @@ for label,links in history.entries.items():
     files=[f"Relay-{label}-{arch}-{kind}.exe" for arch in arches for kind in kinds]
     if label=="8.1.0-beta.1":
         files=["Relay-Setup.exe","Relay.exe"]
+    if label=="9.1.0-rc.1":
+        files.append(f"Relay-Companion-{label}.zip")
     files.append("SHA256SUMS.txt")
     wanted=[f"{base}v{label}/{name}" for name in files]
     wanted.append(base.replace("/download/","/tag/")+"v"+label)
     assert sorted(wanted)==sorted(links),label
 assert len(set(history.sources))==3
-print("PASS eight published versions and three development snapshots")
+print("PASS previous releases and three development snapshots")
 
 page = (root/'website/index.html').read_text(encoding='utf8')
 preview = page.split('id="hyperion"', 1)[1].split('</section>', 1)[0]
-assert '9.0.0' in preview and 'data-version="stable"' in preview
+assert '9.1.0' in preview and 'data-version="stable"' in preview
 assert 'blob/main/BENCHMARKS.md#dev-7-medium-file-ranges' in preview
 assert '## Dev 7 medium-file ranges' in (root/'BENCHMARKS.md').read_text(encoding='utf8')
 print("PASS Hyperion preview and benchmark reference")
+
+companion = page.split('id="companion"',1)[1].split('</section>',1)[0]
+for name in ('Relay-9.1.0-x64-Setup.exe','Relay-9.1.0-x86-Setup.exe','Relay-Companion-9.1.0.zip','SHA256SUMS.txt'):
+    assert f'{base}v9.1.0/{name}' in companion
+assert 'companion-privacy.html' in companion and 'docs/9.1.0.md' in companion
+print("PASS Companion stable download links and setup guide")

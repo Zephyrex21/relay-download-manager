@@ -6,12 +6,11 @@
 <p align="center">
   <a href="https://relay-download-manager.vercel.app"><strong>Official website</strong></a>
   · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/latest"><strong>Download Relay</strong></a>
-  · <a href="docs/9.1.0-dev.1.md"><strong>Companion installation guide</strong></a>
+  · <a href="docs/9.1.0.md#install-and-pair-companion"><strong>Companion installation guide</strong></a>
 </p>
 <p align="center">
   <img alt="Platform: Windows x64 and x86" src="https://img.shields.io/badge/platform-Windows%20x64%20%2B%20x86-1473EF">
-  <img alt="Companion 9.1.0-rc.1" src="https://img.shields.io/badge/Companion-9.1.0--rc.1-8b5cf6">
-  <img alt="Stable 9.0" src="https://img.shields.io/badge/stable-9.0-1473EF">
+  <img alt="Stable 9.1.0 with Companion" src="https://img.shields.io/badge/stable-9.1.0-1473EF">
   <img alt="Runtime: .NET Framework 4.8" src="https://img.shields.io/badge/runtime-.NET%20Framework%204.8-512BD4">
   <a href="https://github.com/Zephyrex21/relay-download-manager/actions"><img alt="Build checks" src="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/ci.yml/badge.svg"></a>
 </p>
@@ -20,8 +19,8 @@
 
 | Version | Use it for |
 | --- | --- |
-| **Relay 9.0.0 Hyperion Stable** | Daily downloads on Windows. Hyperion handles new single HTTPS links by default. See the [upgrade and rollback guide](docs/9.0.0.md). |
-| **Relay 9.1.0-rc.1 with Companion** | Testing browser capture in Chrome, Edge, or Brave. The candidate installs separately with its own download library. See the [installation guide](docs/9.1.0-dev.1.md), [preview downloads](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1), and [candidate PR](https://github.com/Zephyrex21/relay-download-manager/pull/16). |
+| **Relay 9.1.0 Hyperion Stable with Companion** | Daily downloads on Windows with optional Companion capture in Chrome, Edge, or Brave. See the [installation, migration and rollback guide](docs/9.1.0.md). |
+| **Relay 9.0.0 and 9.1 RC 1** | Previous versions available for rollback. [9.0.0 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0) · [9.1 RC 1 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1) |
 
 Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, scheduling and a local download library.
 
@@ -31,9 +30,9 @@ Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, sc
 
 The Windows desktop and Chromium extension communicate through a local native messaging host. Automatic capture is off until you enable it. You can choose file groups, opt in to supported HTTPS installers, set a size threshold and exclude domains. Companion keeps recoverable browser copies during handoff and lets you check whether Relay has finished or switch back to the browser.
 
-Get Companion directly from the [Relay website](https://relay-download-manager.vercel.app/#companion), [GitHub Releases](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1), or the matching Relay Desktop setup. In **Browser integration**, choose **Enable & open folder**. Use **Developer mode → Load unpacked** in Chrome, Edge, or Brave. To update, export the new bundle or replace the files in the existing unpacked folder with the matching release ZIP, then select **Reload** in your browser.
+Get Companion directly from the [Relay website](https://relay-download-manager.vercel.app/#companion), [GitHub Releases](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0), or the matching Relay Desktop setup. In **Browser integration**, choose **Enable & open folder**. Use **Developer mode → Load unpacked** in Chrome, Edge, or Brave. To update, export the new bundle or replace the files in the existing unpacked folder with the matching release ZIP, then select **Reload** in your browser.
 
-[Get the unpacked ZIP](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0-rc.1/Relay-Companion-9.1.0-rc.1.zip) · [Privacy disclosure](https://relay-download-manager.vercel.app/companion-privacy.html)
+[Get the unpacked ZIP](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0/Relay-Companion-9.1.0.zip) · [Privacy disclosure](https://relay-download-manager.vercel.app/companion-privacy.html)
 
 ## Features
 
@@ -53,14 +52,14 @@ Get Companion directly from the [Relay website](https://relay-download-manager.v
 
 Relay requires .NET Framework 4.8. Current builds are unsigned. Verify your download and back up your library before updating. Quit Relay before running setup.
 
-**9.0.0 · Hyperion Stable**
+**9.1.0 · Hyperion Stable with Companion**
 
-Hyperion is the default for new single HTTPS links added in the desktop. Browser handoff, batches and other supported protocols use the standard engine.
+Hyperion is the default for new single HTTPS links added in the desktop and handles eligible HTTPS captures from Companion. Standard-engine fallback remains available.
 
-- [64-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0/Relay-9.0.0-x64-Setup.exe)
-- [32-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0/Relay-9.0.0-x86-Setup.exe)
-- [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0/SHA256SUMS.txt)
-- [Upgrade and rollback guide](docs/9.0.0.md)
+- [64-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0/Relay-9.1.0-x64-Setup.exe)
+- [32-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0/Relay-9.1.0-x86-Setup.exe)
+- [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0/SHA256SUMS.txt)
+- [Upgrade and rollback guide](docs/9.1.0.md)
 
 ### Previous builds
 
@@ -100,7 +99,7 @@ python app/tests/run.py --release
 node app/tests/browser.cjs
 ```
 
-The interactive desktop suite runs with `python app/tests/run.py --ui` on an available Windows desktop. The legacy upgrade suite requires separately retained historical executable fixtures. See the [stable verification notes](docs/9.0.0.md) and [Companion release checklist](docs/companion-release.md).
+The interactive desktop suite runs with `python app/tests/run.py --ui` on an available Windows desktop. The legacy upgrade suite requires separately retained historical executable fixtures. See the [9.1 validation run](https://github.com/Zephyrex21/relay-download-manager/actions/runs/52065451225) and [Companion release checklist](docs/companion-release.md).
 
 ## Repository structure
 

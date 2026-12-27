@@ -1,5 +1,12 @@
 # Changes
 
+## 9.1.0 · Hyperion Stable with Companion
+
+- Add directly distributed Companion integration for Chrome, Edge, and Brave. Eligible HTTPS captures use Hyperion and retain a recoverable browser copy.
+- Copy one existing Relay 9.0 or RC library on first launch, with separate staging and verified checkpoint recovery. The original libraries and installations remain available for rollback.
+- Preserve the RC extension identity and its browser preferences. Carry over the local pairing when importing the RC library.
+- Publish unsigned x64 and x86 installers, the unpacked Companion ZIP, and SHA-256 checksums.
+
 ## 9.0.0 · Hyperion Stable
 
 - Default to Hyperion when adding a single HTTPS link in the desktop. Fresh redirects can retry through the standard engine.
