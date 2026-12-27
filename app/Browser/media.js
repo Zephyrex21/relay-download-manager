@@ -24,12 +24,9 @@
     const raw = pictureSource || (media && (element.currentSrc || element.src ||
       element.querySelector("source[src]")?.src)) || (tag === "A" && element.href);
     if (!raw) return null;
-    let url;
-    try { url = policy.direct(raw); } catch { return null; }
-    if (policy.protectedPlayer(url.href) || policy.excluded(ignored, url.href) ||
-        !policy.queryAllowed(url) || /\.(m3u8|mpd|ism|m4s)(?:$|\/)/i.test(url.pathname)) return null;
-    const declaredType = element.getAttribute("type") || [...element.querySelectorAll("source[type]")].find(source => source.src === url.href)?.type;
-    if (policy.streamType(declaredType)) return null;
+    const declaredType = element.getAttribute("type") || [...element.querySelectorAll("source[type]")].find(source => source.src === raw)?.type;
+    const url = policy.directResource(raw, declaredType, ignored);
+    if (!url) return null;
     const sourceName = policy.leaf(url.pathname);
     let name;
     try { name = decodeURIComponent(element.getAttribute("download") || sourceName || url.hostname); }

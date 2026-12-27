@@ -56,6 +56,12 @@ require('../Browser/worker.js');
   const url = 'https://example.invalid/archive.zip';
   const offer = {id: 1, state: 'in_progress', filename:'archive.zip', url, danger: 'safe', startTime: new Date().toISOString()};
   const defaultPrefs = {auto:true};
+  const binary = {...offer,url:'https://example.invalid/get?id=42',filename:'weights.gguf',mime:'application/octet-stream'};
+  assert.match(RelayPolicy.classify(binary,defaultPrefs).reason,/opt-in/);
+  const opted={auto:true,groups:{binary:true}};
+  assert.equal(RelayPolicy.classify(binary,opted).name,'weights.gguf');
+  assert.equal(RelayPolicy.classify({...binary,filename:'payload.ps1'},opted).url,undefined);
+  assert.equal(RelayPolicy.directResource('https://example.invalid/file','application/dash+xml',''),null);
   const create = async overrides => {
     downloads.set(1,{...offer,...overrides});
     return created(downloads.get(1));

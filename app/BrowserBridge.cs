@@ -90,8 +90,10 @@ internal static class BrowserBridge {
             var fields=serializer.DeserializeObject(frame) as Dictionary<string,object>;
             if(fields==null)throw new InvalidDataException();
             foreach(var field in fields)
-                if(!(field.Value is string) || (field.Key!="action" && field.Key!="url" && field.Key!="requestId" && field.Key!="name" && field.Key!="size"))
+                if(!(field.Value is string) || (field.Key!="action" && field.Key!="url" && field.Key!="requestId" && field.Key!="name" && field.Key!="size" && field.Key!="protocol"))
                     throw new InvalidDataException();
+            object protocol;
+            if(fields.TryGetValue("protocol",out protocol) && (string)protocol!="2")throw new InvalidDataException();
             object action,url,id;
             fields.TryGetValue("action",out action);
             fields.TryGetValue("url",out url);
@@ -129,7 +131,7 @@ internal static class BrowserBridge {
             return request;
         }
         public string Frame(JavaScriptSerializer serializer){
-            var fields=new Dictionary<string,string>{{"action",Action}};
+            var fields=new Dictionary<string,string>{{"action",Action},{"protocol","2"}};
             if(Url!=null)fields.Add("url",Url);
             if(Id!=null)fields.Add("requestId",Id);
             if(Name!=null)fields.Add("name",Name);

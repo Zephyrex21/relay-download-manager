@@ -51,7 +51,7 @@ chrome.storage.onChanged.addListener((change, area) => {
 
 async function send(raw, requestId = crypto.randomUUID(), action = "send", metadata = {}) {
   const result = await chrome.runtime.sendNativeMessage(native, {
-    action, url: policy.direct(raw).href, requestId, ...metadata
+    action, protocol:"2", url: policy.direct(raw).href, requestId, ...metadata
   });
   if (result?.requestId === requestId && (result.ok === true || result.code === "duplicate")) return result;
   const code = ["unavailable", "invalid"].includes(result?.code) ? result.code : "unconfirmed";
@@ -252,9 +252,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   (async () => {
     const page = sender.url;
     const {overlay, ignored} = await chrome.storage.local.get(["overlay", "ignored"]);
-    const url = policy.direct(message.url);
-    if (!overlay || policy.protectedPlayer(page) || policy.protectedPlayer(url.href) ||
-        policy.excluded(ignored, page, url.href) || !policy.queryAllowed(url) ||
+    const url = policy.directResource(message.url, "", ignored);
+    if (!url || !overlay || policy.protectedPlayer(page) || policy.excluded(ignored, page) ||
         !await chrome.permissions.contains({origins: [policy.sitePattern(page)]}))
       return {ok: false, message: "This page or link is excluded."};
     const result = await send(url.href);

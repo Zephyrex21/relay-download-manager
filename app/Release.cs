@@ -4,7 +4,7 @@ using System.Reflection;
 
 internal static class Release {
     public const string Version="9.2.0";
-    public const string Label=Version+"-dev.2";
+    public const string Label=Version+"-dev.3";
     public const string Profile="RelayCompanion2Dev";
     public const string Product="Relay Companion 2 Dev";
     public const string Host="com.relaydownloads.companiondev";

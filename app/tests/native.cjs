@@ -26,6 +26,8 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       const automatic=await send('https://example.invalid/get?id=2','capture:78:test','capture',{name:'public.zip',size:'10'});
       const duplicate=await send('https://example.invalid/get?id=2','capture:79:test','capture',{name:'public.zip'});
       const malformed=await chrome.runtime.sendNativeMessage(native,{action:'capture',url:'https://example.invalid/test.zip',requestId:3});
+      const incompatible=await chrome.runtime.sendNativeMessage(native,{action:'send',protocol:'3',url:'https://example.invalid/test.zip'});
+      if(incompatible.code!=='invalid')throw Error('Unknown protocol accepted');
       const secret=await send('https://example.invalid/get?token=2','capture:80:test','capture');
       await status('Accepted by Relay.',first);
       const repeated=await send(url,id);

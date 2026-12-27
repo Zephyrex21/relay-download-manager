@@ -168,9 +168,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session' && (changes.last || changes.receipt || changes.captureDiagnostic || Object.keys(changes).some(key=>key.startsWith('capture.')))) refreshStatus();
 });
 let files=[],selected=new Set(),sending=false;
-const groups=["documents","archives","media","images","software"];
+const groups=["documents","archives","media","images","software","binary"];
 chrome.storage.local.get(["groups","minKB","ignored","startDesktop"]).then(prefs=>{
-  for(const name of groups)$(name).checked=name==='software' ? prefs.groups?.software===true : prefs.groups?.[name]!==false;
+  for(const name of groups)$(name).checked=(name==='software'||name==='binary') ? prefs.groups?.software===true : prefs.groups?.[name]!==false;
   $('minKB').value=prefs.minKB||0;
   $('startDesktop').checked=!!prefs.startDesktop;
   $('ignored').value=prefs.ignored||'';
@@ -246,9 +246,8 @@ async function scan(manual = true) {
       const unique = new Map();
       for (const candidate of out.result) {
         try {
-          const u = policy.direct(candidate.url);
-          if (!policy.queryAllowed(u) || policy.protectedPlayer(u.href) || policy.excluded(prefs.ignored,u.href) ||
-              policy.streamType(candidate.type) || /\.(m3u8|mpd|ism|m4s)(?:$|\/)/i.test(u.pathname)) continue;
+          const u = policy.directResource(candidate.url,candidate.type,prefs.ignored);
+          if (!u) continue;
           const name = policy.leaf(decodeURIComponent(candidate.download || u.pathname)) || u.hostname;
           const kind = {IMG:'images',VIDEO:'video',AUDIO:'audio'}[candidate.tag] || policy.kind(name,candidate.type);
           if (kind || candidate.download !== null) unique.set(u.href,{url:u.href,name,kind});
@@ -279,7 +278,7 @@ $('send').onclick=async()=>{
     for(const [i,file] of queue.entries()){
       $('last').textContent='Sending '+(i+1)+' of '+queue.length;
       file.requestId??=crypto.randomUUID();
-      const response=await chrome.runtime.sendNativeMessage(native,{action:'send',url:file.url,requestId:file.requestId});
+      const response=await chrome.runtime.sendNativeMessage(native,{action:'send',protocol:'2',url:file.url,requestId:file.requestId});
       if(response?.requestId!==file.requestId || (!response.ok && response.code!=="duplicate"))throw Error();
       if(response.code==="duplicate")already++;
       selected.delete(file);

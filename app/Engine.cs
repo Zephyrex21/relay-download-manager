@@ -391,7 +391,7 @@ public partial class Engine {
             // For browser capture, the URL is already the final URL seen by Chromium.
             added.AutomaticHyperion=false;
 #endif
-            try{Save();return added;}
+            try{Save(true);return added;}
             catch{Data.Items.Remove(added);throw;}
         }
     }

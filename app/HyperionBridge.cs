@@ -131,6 +131,8 @@ public partial class Engine {
                 throw new InvalidDataException("Invalid progress message.");
             switch(msg[0]){
                 case "plan":
+                    if(j.BrowserLength>=0 && value!=j.BrowserLength)
+                        throw new InvalidDataException("The response size changed. Resume the browser copy.");
                     if(j.HyperionSaved>0 && value!=j.Total)
                         throw new InvalidDataException("File size changed. Start a separate copy to keep the original checkpoint.");
                     j.Total=value;

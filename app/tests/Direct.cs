@@ -126,6 +126,7 @@ class Direct {
             if(mode=="collision")File.WriteAllText(added.Single().Output,"keep");
         }
         var job=engine.Data.Items.Single();
+        if(mode=="browser-size")job.BrowserLength=1;
         if(mode=="retry")engine.Data.Retries=1;
         if(mode=="suffix" || mode=="reject"){
             engine.Data.Retries=1;
@@ -209,13 +210,14 @@ class Direct {
         if(mode=="pause"||mode=="cancel"){
             Require(job.State=="Paused" && !File.Exists(job.Output),"Paused transfer published");
             if(mode=="pause")Require(job.HyperionSaved>0,"No checkpoint");
-        }else if(mode=="bad-digest"||mode=="invalid"||mode=="reject"||mode=="reserve"||mode=="corrupt"||mode=="resized"||mode=="missing-part"||mode=="worker-mismatch"){
+        }else if(mode=="browser-size"||mode=="bad-digest"||mode=="invalid"||mode=="reject"||mode=="reserve"||mode=="corrupt"||mode=="resized"||mode=="missing-part"||mode=="worker-mismatch"){
             Require(job.State=="Failed" && !File.Exists(job.Output),"Unexpected success");
             if(mode=="missing-part"){
                 Require(job.Error.StartsWith("Missing partial file."),"Missing recovery guidance");
                 Require(job.HyperionSaved==1048576 && File.ReadAllText(Path.Combine(job.Temp,"hyperion.bin.partial.json"))=="{}",
                     "Missing partial file changed saved state");
             }
+            if(mode=="browser-size")Require(job.Error.Contains("response size changed") && job.Done==0,"Changed browser size was not rejected before transfer");
             if(mode=="worker-mismatch")
                 Require(job.Error.StartsWith("The Hyperion worker does not match this build."),"Wrong worker was accepted");
         }else{
