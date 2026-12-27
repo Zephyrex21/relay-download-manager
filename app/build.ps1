@@ -51,18 +51,7 @@ try {
     }
     }
     $extension="Relay-Companion-$version.zip"
-    $storeArchive="Relay-Companion-$version-Store.zip"
     Compress-Archive -Path Browser/* -DestinationPath "$release/$extension" -Force
-    # The store assigns the production extension ID. Keep the fixed unpacked key out of its upload.
-    $store="bin/store-stage/$version"
-    New-Item -ItemType Directory -Force -Path $store | Out-Null
-    Copy-Item -Path Browser/* -Destination $store -Force
-    $manifest=Get-Content -Raw "$store/manifest.json" | ConvertFrom-Json
-    $manifest.PSObject.Properties.Remove('key')
-    [IO.File]::WriteAllText((Resolve-Path "$store/manifest.json"),($manifest | ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
-    Compress-Archive -Path "$store/*" -DestinationPath "$release/$storeArchive" -Force
-    foreach($name in $extension,$storeArchive){
-        "$((Get-FileHash "$release/$name").Hash)  $name" | Out-File -FilePath "$release/SHA256SUMS.txt" -Append -Encoding ascii
-    }
+    "$((Get-FileHash "$release/$extension").Hash)  $extension" | Out-File -FilePath "$release/SHA256SUMS.txt" -Append -Encoding ascii
     Write-Host "Packaged Relay $version for x86 and x64 in $release"
 } finally { Pop-Location }

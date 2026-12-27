@@ -52,12 +52,18 @@ internal sealed class DirectDownload : IProgress<ProgressSnapshot>
             if (line==null || line.Length>131072) return 2;
             var fields=JsonSerializer.Deserialize<string[]>(Convert.FromBase64String(line));
             if (fields is not [var url,var folder,var hash,var connections,var retries,
-                               var agent,var proxy,var timeout,var idle]) return 2;
+                               var agent,var proxy,var timeout,var idle,.. var extra] || extra.Length>1) return 2;
             var source=new Uri(url);
             if (!source.IsAbsoluteUri || !Path.IsPathFullyQualified(folder)) return 2;
             var output=Path.Combine(folder,"hyperion.bin");
+            string? origin=null;
+            if(extra is [var id]){
+                if(id.Length!=32 || id.Any(c=>!(c is >= '0' and <= '9' or >= 'a' and <= 'f')))return 2;
+                // A migrated ID changes checkpoint matching only. The worker still opens the new staging directory.
+                origin=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(folder))!,".relay-"+id,"hyperion.bin");
+            }
             var request=new TransferRequest(source,output,string.IsNullOrEmpty(hash)?null:hash,
-                int.Parse(connections),Resume:true,Retries:int.Parse(retries));
+                int.Parse(connections),Resume:true,Retries:int.Parse(retries),CheckpointOrigin:origin);
             var policy=new DesktopTransfer(
                 (size,workers,date)=>session.Send($"plan {size} {workers} {date}"),
                 n=>session.Send($"bytes {n}"),(n,left)=>session.Send($"reuse {n} {left}"),

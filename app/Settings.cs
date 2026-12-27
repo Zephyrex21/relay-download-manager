@@ -361,7 +361,7 @@ public partial class Desktop {
                 await System.Threading.Tasks.Task.Run(()=>RunHyperion(progress));
                 sampleText.Text="Verified   ·   8 MiB transferred   ·   Sample removed";
             }catch(Exception){
-                sampleText.Text="Sample unavailable. Use the experimental setup and check free disk space.";
+                sampleText.Text="Sample unavailable. Use the Relay setup and check free disk space.";
             }finally{runSample.IsEnabled=true;}
         };
 #endif

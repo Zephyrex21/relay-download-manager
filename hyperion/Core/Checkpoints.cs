@@ -58,8 +58,9 @@ public sealed partial class HttpTransfer
     {
         var handle=file.SafeFileHandle;
         string path=file.Name+".json";
-        var identity=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            JsonSerializer.Serialize(new[]{job.Source.AbsoluteUri,tag.Tag,Path.GetFullPath(job.Destination),job.ExpectedSha256}))));
+        string Identity(string destination) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            JsonSerializer.Serialize(new[]{job.Source.AbsoluteUri,tag.Tag,Path.GetFullPath(destination),job.ExpectedSha256}))));
+        var identity=Identity(job.Destination);
         const long MiB=1048576;
         long legacy=Math.Max(MiB,1+(total-1)/4096);
         // Keep at least two rounds of work for eight connections at each transition.
@@ -79,15 +80,17 @@ public sealed partial class HttpTransfer
         // Losing a journal must never convert an existing file into fresh staging.
         if (reopening)
         {
-            using var journal=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
-            StorageGuard.CheckExclusive(journal.SafeFileHandle);
-            if (journal.Length > 1048576) throw new InvalidDataException("Oversized checkpoint.");
-            try
+            using (var journal=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))
             {
-                map=await JsonSerializer.DeserializeAsync<Map>(journal,cancellationToken:token)
-                    ?? throw new InvalidDataException("Empty checkpoint.");
+                StorageGuard.CheckExclusive(journal.SafeFileHandle);
+                if (journal.Length > 1048576) throw new InvalidDataException("Oversized checkpoint.");
+                try
+                {
+                    map=await JsonSerializer.DeserializeAsync<Map>(journal,cancellationToken:token)
+                        ?? throw new InvalidDataException("Empty checkpoint.");
+                }
+                catch (JsonException e) { throw new InvalidDataException("Unreadable checkpoint.",e); }
             }
-            catch (JsonException e) { throw new InvalidDataException("Unreadable checkpoint.",e); }
             // Old journals keep their exact byte boundaries, even across a tier change.
             bool dev6Block = desktop != null && total >= 128 * MiB && total < 512 * MiB
                 && map.PieceSize == 2 * MiB;
@@ -96,7 +99,8 @@ public sealed partial class HttpTransfer
                 block = map.PieceSize;
                 count=checked((int)(1+(total-1)/block));
             }
-            if (map.Version!=1 || map.Identity!=identity || map.Length!=total || map.PieceSize!=block ||
+            bool migrated = map.Identity!=identity && job.CheckpointOrigin is { } origin && map.Identity==Identity(origin);
+            if (map.Version!=1 || (map.Identity!=identity && !migrated) || map.Length!=total || map.PieceSize!=block ||
                 file.Length!=total || map.Generation<0 || map.Pieces==null || map.Pieces.Count>count ||
                 map.Pieces.Keys.Any(i=>i<0 || i>=count))
                 throw new InvalidDataException("Checkpoint does not describe this file.");
@@ -106,6 +110,12 @@ public sealed partial class HttpTransfer
                 if (await HashRange(handle,index*block,Length(index),token)==value)
                     completed+=Length(index);
                 else map.Pieces.Remove(index);
+            }
+            // Commit the new identity only after checking the copied bytes.
+            if (migrated)
+            {
+                map=map with { Identity=identity, Generation=checked(map.Generation+1) };
+                PublishMap(path,map,true);
             }
         }
         else

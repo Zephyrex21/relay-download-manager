@@ -1,5 +1,5 @@
 """Drive the installed .NET Framework queue and the packaged Hyperion worker."""
-import argparse, hashlib, os, shutil, subprocess, sys, tempfile, threading
+import argparse, hashlib, os, shutil, subprocess, sys, tempfile, threading, urllib.request
 from pathlib import Path
 app=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(app.parent/'lab'))
@@ -7,6 +7,7 @@ from fixture import serve, block
 parser=argparse.ArgumentParser()
 parser.add_argument('--public',action='store_true')
 parser.add_argument('--x86',action='store_true')
+parser.add_argument('--migration',action='store_true',help='Resume copies made from both published Relay 9 profiles.')
 parser.add_argument('--worker-checks',action='store_true',
                     help='Run worker launch and missing-part recovery checks only.')
 args=parser.parse_args()
@@ -25,7 +26,72 @@ with tempfile.TemporaryDirectory() as tmp:
         flags=subprocess.CREATE_NO_WINDOW if mode=='utf8' else 0
         subprocess.run([root/'direct.exe',folder,url,mode],cwd=root,check=True,timeout=90,creationflags=flags)
 
-    if args.public:
+    if args.migration:
+        # Extract the original desktop and its matching worker from the actual
+        # release setups. Fixtures use disposable paths and never run setup.
+        source=(root/'Extract.cs')
+        source.write_text("""
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection;
+class Extract {
+    static void Main(string[] args){
+        var setup=Assembly.LoadFile(args[0]);
+        using(var input=setup.GetManifestResourceStream("Relay.payload"))
+        using(var output=File.Create("Relay.exe"))input.CopyTo(output);
+        using(var input=setup.GetManifestResourceStream("Relay.sample.gz"))
+        using(var gzip=new GZipStream(input,CompressionMode.Decompress))
+        using(var output=File.Create("Relay.Hyperion.exe"))gzip.CopyTo(output);
+    }
+}
+""",encoding='ascii')
+        subprocess.run([compiler,'/nologo','/platform:'+arch,'/out:extract.exe',source],cwd=root,check=True)
+        versions={
+            '9.0.0':{'x64':'1C3191D7F48FEC78BFA372DA13A82D0E85787299BEA25FAFEFD84E67C5B78246',
+                     'x86':'2DAD51E200F69A0B31957FDDCF877779FD615AD5CFA35F6EE81AC77A4313F1C0'},
+            '9.1.0-rc.1':{'x64':'6C43620FC1D95ACCBBC4E9C72F16364C2711FA977CA15EE322097D45BDBC5C96',
+                          'x86':'14620C2AECD23086FBFB335AB0D131ED8EFE35F80B00DBE006A8B4C422F375CF'}
+        }
+        with serve(4) as (base,digest,_):
+            for version,checksums in versions.items():
+                fixture=root/version
+                fixture.mkdir()
+                name=f'Relay-{version}-{arch}-Setup.exe'
+                published=app/'bin'/('published' if version=='9.0.0' else 'distribution')/version/name
+                if published.is_file():
+                    setup=published
+                else:
+                    setup=fixture/name
+                    url=f'https://github.com/Zephyrex21/relay-download-manager/releases/download/v{version}/{name}'
+                    with urllib.request.urlopen(url,timeout=90) as response, setup.open('wb') as output:
+                        shutil.copyfileobj(response,output)
+                assert hashlib.sha256(setup.read_bytes()).hexdigest().upper()==checksums[arch]
+                subprocess.run([root/'extract.exe',setup],cwd=fixture,check=True)
+                subprocess.run([compiler,'/nologo','/platform:'+arch,'/r:Relay.exe','/out:direct.exe',
+                                app/'tests/Direct.cs'],cwd=fixture,check=True)
+                old=fixture/'old-profile'
+                new=fixture/'new-profile'
+                url=base+'/range'
+                subprocess.run([fixture/'direct.exe',old,url,'seed-library'],cwd=fixture,check=True,timeout=60)
+                checkpoint=next(old.glob('.relay-*/hyperion.bin.partial.json'))
+                originals={file:file.read_bytes() for file in [old/'library.xml',checkpoint,
+                           checkpoint.with_suffix(''),next(old.glob('.relay-*/0.part'))]}
+                checkpoint.rename(checkpoint.with_suffix('.backup'))
+                try:
+                    subprocess.run([root/'direct.exe',new,url,'reject-library',old],cwd=root,check=True,timeout=35)
+                    assert not (new/'library.xml').exists()
+                finally:
+                    checkpoint.with_suffix('.backup').rename(checkpoint)
+                subprocess.run([root/'direct.exe',new,url,'migrate-library',old],cwd=root,check=True,timeout=60)
+                result=old/'test.bin'
+                assert hashlib.sha256(result.read_bytes()).hexdigest()==digest
+                assert all(file.read_bytes()==data for file,data in originals.items())
+                result.rename(fixture/'migrated-output.bin')
+                subprocess.run([fixture/'direct.exe',old,url,'rollback-library'],cwd=fixture,check=True,timeout=60)
+                assert hashlib.sha256(result.read_bytes()).hexdigest()==digest
+                print('PASS',arch,version,'published library migration, checksum and rollback',flush=True)
+    elif args.public:
         url='https://raw.githubusercontent.com/Zephyrex21/relay-download-manager/41158244ba93f63b6f51298d155776964937a0ba/README.md'
         expected=root/'reference.md'
         subprocess.run(['curl.exe','--fail','--silent','--show-error','--max-time','30',url,'-o',expected],check=True)

@@ -37,7 +37,7 @@ class Upgrade {
         oldPiece=engine.Data.Items.Single(i=>i.Group=="Study").Piece(0);
         engine=new Engine(args[1]);
         typeof(Engine).GetMethod("ImportStableLibrary",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)
-            .Invoke(engine,new object[]{args[0]});
+            .Invoke(engine,new object[]{args[0],false});
         if(!File.ReadAllBytes(oldLibrary).SequenceEqual(original))throw new Exception("Source library changed");
 #endif
         var job=engine.Data.Items.Single(i=>i.Group=="Study");

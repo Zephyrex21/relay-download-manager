@@ -23,8 +23,71 @@ class Direct {
             Run(args);
         }finally{Console.InputEncoding=previous;}
     }
+    static void Library(string[] args){
+        var engine=new Engine(args[0]);
+        string mode=args[2],url=args[1];
+        if(mode=="seed-library"){
+            engine.Data.Dark=true;
+            engine.Data.HoldBrowser=true;
+            engine.Data.Connections=1;
+            engine.Data.LimitKB=1024;
+            engine.Data.Queues.Add(new QueueRule{Name="Study",Held=true,Slots=1});
+            var standard=engine.Add(url,args[0],"standard.bin",null,"Study",true);
+            standard.Total=4096;standard.Parts=1;
+            Directory.CreateDirectory(standard.Temp);
+            File.WriteAllBytes(standard.Piece(0),new byte[]{1,2,3,4});
+            var history=engine.Add(url,args[0],"finished.txt",null,"Study",true);
+            File.WriteAllText(history.Output,"retained");
+            history.State="Completed";
+            engine.Archive(new[]{history});
+            var job=engine.AddHyperion(new[]{Engine.Parse(url)},args[0],"test.bin",null,"Main",false,false).Single();
+            job.BrowserRequestId="capture:migration-test";
+            engine.Pump();
+            var timer=Stopwatch.StartNew();
+            while(job.Busy && timer.Elapsed.TotalSeconds<15 && Interlocked.Read(ref job.HyperionSaved)==0)Thread.Sleep(20);
+            Require(job.Busy,"Worker stopped before migration fixture pause: "+job.Error);
+            engine.Pause(job);Wait(job);
+            Require(job.State=="Paused" && job.HyperionSaved>0 && job.HyperionSaved<job.Total,"Invalid migration fixture");
+            engine.Shutdown();
+            return;
+        }
+        if(mode=="migrate-library" || mode=="reject-library"){
+            string source=args[3];
+            var import=typeof(Engine).GetMethod("ImportStableLibrary",
+                System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+            if(mode=="reject-library"){
+                bool rejected=false;
+                try{import.Invoke(engine,new object[]{source,true});}
+                catch(System.Reflection.TargetInvocationException ex){rejected=ex.InnerException is IOException;}
+                Require(rejected && !File.Exists(Path.Combine(args[0],"library.xml")) &&
+                    engine.Data.Items.Count==0,"Missing checkpoint must leave the new library empty");
+                return;
+            }
+            import.Invoke(engine,new object[]{source,true});
+            engine=new Engine(args[0]);
+            var prior=new Engine(source);
+            var old=prior.Data.Items.Single(j=>j.Hyperion);
+            var copy=engine.Data.Items.Single(j=>j.Hyperion);
+            Require(copy.Id!=old.Id && copy.HyperionSaved==old.HyperionSaved && copy.BrowserRequestId==old.BrowserRequestId,
+                "Checkpoint metadata or request ID was lost");
+            var standard=engine.Data.Items.Single(j=>!j.Hyperion);
+            Require(standard.Id!=prior.Data.Items.Single(j=>!j.Hyperion).Id && standard.Group=="Study" &&
+                File.ReadAllBytes(standard.Piece(0)).SequenceEqual(new byte[]{1,2,3,4}),"Standard partial lost");
+            Require(engine.Data.Dark && engine.Data.HoldBrowser && engine.Data.Queues.Single(q=>q.Name=="Study").Held &&
+                engine.Data.History.Single().Name=="finished.txt","Settings, queue or history lost");
+        }
+        var pending=engine.Data.Items.Single(j=>j.Hyperion);
+        engine.Data.LimitKB=0;
+        engine.Resume(pending);engine.Pump();Wait(pending);
+        Require(pending.State=="Completed" && pending.Reused>0,pending.Error??"No recovered blocks");
+        engine.Shutdown();
+        Console.WriteLine("PASS "+mode+" reused "+pending.Reused+" bytes");
+    }
     static void Run(string[] args) {
         string path=args[0],url=args[1],mode=args[2];
+        if(mode=="seed-library" || mode=="migrate-library" || mode=="reject-library" || mode=="rollback-library"){
+            Library(args);return;
+        }
         var engine=new Engine(path);
         engine.Data.Connections=4;
         engine.Data.Retries=0;

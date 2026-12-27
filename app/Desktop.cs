@@ -1073,6 +1073,37 @@ public partial class Desktop:Window {
         }
     }
 #endif
+    static bool CopyPreviousLibrary(Engine engine,string local){
+        var profiles=new[]{Release.PreviewProfile,Release.Stable90Profile,"RelayDownloads"};
+        var labels=new[]{"the Relay 9.1 preview","Relay 9.0 Stable","Relay 8"};
+        var mutexes=new[]{Release.PreviewMutex,Release.Stable90Mutex,@"Local\Relay.Downloads.839650"};
+        for(int i=0;i<profiles.Length;i++){
+            string source=Path.Combine(local,profiles[i]);
+            if(!File.Exists(Path.Combine(source,"library.xml")))continue;
+            var choice=MessageBox.Show("Copy settings, history, queues and saved parts from "+labels[i]+
+                "? The original library stays in place. Choose No to see other available profiles.",
+                "Copy a Relay library",MessageBoxButton.YesNoCancel);
+            if(choice==MessageBoxResult.Cancel)return false;
+            if(choice==MessageBoxResult.No)continue;
+            using(var previous=new Mutex(false,mutexes[i])){
+                bool locked;
+                try{locked=previous.WaitOne(0);}catch(AbandonedMutexException){locked=true;}
+                if(!locked){
+                    MessageBox.Show("Quit "+labels[i]+" from its tray icon, then open Relay 9.1 again.",
+                        "Copy a Relay library",MessageBoxButton.OK,MessageBoxImage.Warning);
+                    return false;
+                }
+                try{engine.ImportStableLibrary(source,i<2);}finally{previous.ReleaseMutex();}
+            }
+            break;
+        }
+        try{BrowserBridge.CarryPreviewRegistration();}
+        catch(Exception){
+            MessageBox.Show("Open Browser integration and choose Enable & open folder to reconnect Companion.",
+                "Reconnect Relay Companion",MessageBoxButton.OK,MessageBoxImage.Warning);
+        }
+        return true;
+    }
     [STAThread]
     public static int Main(string[] args){
         if(args.Length>0 && args[0]==BrowserBridge.Origin)return BrowserBridge.RunHost();
@@ -1084,25 +1115,13 @@ public partial class Desktop:Window {
         using(var single=new Mutex(true,test?Guid.NewGuid().ToString():Release.MutexName,out owner)){
             try {
                 if(!owner){if(!args.Contains("--from-browser"))MessageBox.Show("Relay is already running.");return 0;}
-                string path=test?Path.Combine(args[1],"ui"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Release.Profile);
+                string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string path=test?Path.Combine(args[1],"ui"):Path.Combine(local,Release.Profile);
                 var app=new Application();
                 if(!SystemParameters.HighContrast)app.Resources[typeof(ScrollBar)]=scrollSkin;
                 var engine=new Engine(path);
-                if(!test && !args.Contains("--from-browser") && !File.Exists(Path.Combine(path,"library.xml"))){
-                    var legacy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RelayDownloads");
-                    if(File.Exists(Path.Combine(legacy,"library.xml")) &&
-                        MessageBox.Show("Copy your Relay 8 library into Relay 9? This also copies saved parts. Your Relay 8 library stays on disk.",
-                        "Import Relay 8 library",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
-                        bool first;
-                        using(var old=new Mutex(true,"Local\\Relay.Downloads.839650",out first)){
-                            if(!first){
-                                MessageBox.Show("Quit Relay 8 from its tray icon, then open Relay 9 again to copy the library.","Import Relay 8 library");
-                                return 0;
-                            }
-                            try{engine.ImportStableLibrary(legacy);}finally{old.ReleaseMutex();}
-                        }
-                    }
-                }
+                if(!test && !args.Contains("--from-browser") && !File.Exists(Path.Combine(path,"library.xml")) &&
+                    !CopyPreviousLibrary(engine,local))return 0;
                 var view=new Desktop(engine,test);
                 ((Window)view).Icon=RenderLogo(64);
 #if TEST_UI

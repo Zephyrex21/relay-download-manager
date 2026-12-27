@@ -24,7 +24,7 @@ Relay Companion is distributed through the [Relay website](https://relay-downloa
 - [x] Preview CI, x64 and x86 packages, public direct downloads, and verified SHA-256 manifest.
 - [x] Installation, update, fallback, and privacy documentation for Chrome, Edge, and Brave.
 - [ ] Sign and timestamp both stable Windows installers and verify the signatures.
-- [ ] Validate stable migration and rollback from Relay 9.0.0 and the isolated 9.1 preview on both architectures. Cover settings, queues, partial files and library recovery.
+- [ ] Validate [stable migration and rollback](9.1.0.md) from Relay 9.0.0 and the isolated 9.1 preview on both architectures. Cover settings, queues, partial files and library recovery.
 - [ ] Obtain stable approval before changing the default release or production download buttons.
 
 [Relay 9.0.0](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0) remains the latest stable release.
