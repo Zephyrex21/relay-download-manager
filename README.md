@@ -31,7 +31,9 @@ Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, sc
 
 The Windows desktop and Chromium extension communicate through a local native messaging host. Automatic capture is off until you enable it. You can choose file groups, opt in to supported HTTPS installers, set a size threshold and exclude domains. Companion keeps recoverable browser copies during handoff and lets you check whether Relay has finished or switch back to the browser.
 
-Browser stores and signed installers are pending. The candidate installation guide uses a local unpacked extension. Read the [Companion privacy disclosure](https://relay-download-manager.vercel.app/companion-privacy.html).
+Get Companion directly from the [Relay website](https://relay-download-manager.vercel.app/#companion), [GitHub Releases](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1), or the matching Relay Desktop setup. In **Browser integration**, choose **Enable & open folder**. Use **Developer mode → Load unpacked** in Chrome, Edge, or Brave. To update, export the new bundle or replace the files in the existing unpacked folder with the matching release ZIP, then select **Reload** in your browser.
+
+[Get the unpacked ZIP](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0-rc.1/Relay-Companion-9.1.0-rc.1.zip) · [Privacy disclosure](https://relay-download-manager.vercel.app/companion-privacy.html)
 
 ## Features
 
@@ -76,7 +78,7 @@ To build both Hyperion setups on 64-bit Windows, install the .NET 10 SDK and run
 python app/tests/preview.py
 ```
 
-The desktop-only command `./app/build.ps1` omits the Hyperion worker and its local sample. Both builds use the x64 .NET Framework C# compiler and WPF libraries included with Windows. Build on 64-bit Windows. Find both installers, the Companion archives and SHA-256 checksums in `app/bin/releases/<version>/`. Run `python app/tests/packages.py` to verify them.
+The desktop-only command `./app/build.ps1` omits the Hyperion worker and its local sample. Both builds use the x64 .NET Framework C# compiler and WPF libraries included with Windows. Build on 64-bit Windows. Find both installers, the unpacked Companion ZIP and SHA-256 checksums in `app/bin/releases/<version>/`. Run `python app/tests/packages.py` to verify them.
 
 ## Website
 
@@ -98,7 +100,7 @@ python app/tests/run.py --release
 node app/tests/browser.cjs
 ```
 
-The interactive desktop suite runs with `python app/tests/run.py --ui` on an available Windows desktop. The legacy upgrade suite requires separately retained historical executable fixtures. See the [stable verification notes](docs/9.0.0.md) and [Companion release checklist](docs/companion-store.md).
+The interactive desktop suite runs with `python app/tests/run.py --ui` on an available Windows desktop. The legacy upgrade suite requires separately retained historical executable fixtures. See the [stable verification notes](docs/9.0.0.md) and [Companion release checklist](docs/companion-release.md).
 
 ## Repository structure
 

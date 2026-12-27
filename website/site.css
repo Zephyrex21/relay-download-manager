@@ -378,7 +378,21 @@ dialog .btn{width:fit-content}
 @media(prefers-reduced-motion:no-preference){.hyp-compare i{transform-origin:left;animation:range-grow .85s ease-out both}.hyp-compare div:last-of-type i{animation-delay:.15s}}
 @keyframes range-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 
-.companion-actions {display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-block:20px}
+.companion-grid {align-items:start}
+.companion-downloads {display:grid;gap:14px;padding:18px;border:1px solid var(--border);border-radius:18px;background:var(--panel);margin-block:22px}
+.companion-downloads .btn {justify-self:start}
+.companion-downloads .hyp-links {margin:0}
+.companion-panel-title {padding-bottom:18px}
+.companion-browsers {display:grid;gap:8px;margin-block:12px}
+.companion-browsers div {display:grid;grid-template-columns:54px 1fr;gap:8px;align-items:baseline}
+.companion-browsers dd {margin:0;overflow-wrap:anywhere}
+.companion-browsers code {color:var(--sub)}
+.companion-help {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:14px;margin-top:24px}
+.companion-help details {padding:16px 18px;border:1px solid var(--border);border-radius:16px;background:var(--panel)}
+.companion-help summary {cursor:pointer;font-weight:620}
+.companion-help p {margin:8px 0 0;color:var(--sub);line-height:1.6}
+.companion-help p a {text-decoration:underline}
+@media(max-width:880px){.companion-help {grid-template-columns:1fr}}
 .companion-policy {max-width:760px}
 .companion-policy section {margin-block:28px}
 .companion-policy p {max-width:65ch}

@@ -249,27 +249,40 @@
   </div>
 </section>
 
-<section class="section wrap hyperion" id="companion" aria-labelledby="companion-title">
-  <div class="hyp-copy">
-    <div class="eyebrow">Preview · 9.1.0-rc.1</div>
-    <h2 id="companion-title">Relay <span>Companion</span></h2>
-    <p>Send eligible downloads from Chrome, Edge, or Brave to Relay Desktop. Optional automatic capture keeps a recoverable browser copy while Relay handles the transfer.</p>
-    <div class="companion-actions" aria-label="Companion preview downloads">
-      <a class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0-rc.1/Relay-9.1.0-rc.1-x64-Setup.exe">Windows x64 setup</a>
-      <a class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0-rc.1/Relay-9.1.0-rc.1-x86-Setup.exe">Windows x86 setup</a>
-      <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0-rc.1/Relay-Companion-9.1.0-rc.1.zip">Extension ZIP</a>
-      <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0-rc.1/SHA256SUMS.txt">SHA-256 checksums</a>
+<section class="section wrap" id="companion" aria-labelledby="companion-title">
+  <div class="hyperion companion-grid">
+    <div class="hyp-copy">
+      <div class="eyebrow">Companion preview · 9.1.0-rc.1</div>
+      <h2 id="companion-title">Relay <span>Companion</span></h2>
+      <p>Send eligible downloads from Chrome, Edge, or Brave to Relay Desktop. Install Companion directly from Relay or load the unpacked ZIP.</p>
+      <div class="companion-downloads" aria-label="Companion preview downloads">
+        <a class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0-rc.1/Relay-Companion-9.1.0-rc.1.zip"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Download extension ZIP</a>
+        <div class="hyp-links">
+          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0-rc.1/Relay-9.1.0-rc.1-x64-Setup.exe">Windows x64 setup</a>
+          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0-rc.1/Relay-9.1.0-rc.1-x86-Setup.exe">Windows x86 setup</a>
+          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0-rc.1/SHA256SUMS.txt">SHA-256 checksums</a>
+        </div>
+      </div>
+      <p class="hyp-note">The unsigned RC installs alongside <strong>Relay 9.0 Stable</strong> with its own download library. Use the matching RC setup to pair this extension.</p>
+      <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1">Prerelease notes</a><a href="companion-privacy.html">Privacy disclosure</a></div>
     </div>
-    <p class="hyp-note">The unsigned preview installs alongside Relay 9.0.0 with its own download library.</p>
-    <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1">Prerelease notes</a><a href="companion-privacy.html">Privacy disclosure</a></div>
+    <div class="hyp-panel">
+      <h3 class="companion-panel-title">Install and pair</h3>
+      <ol aria-label="Install Relay Companion">
+        <li><h3>Open Relay 9.1 Dev</h3><p>In <strong>Browser integration</strong>, choose <strong>Enable &amp; open folder</strong>. This pairs the extension with the Windows app for your user account.</p></li>
+        <li><h3>Open your browser’s Extensions page</h3>
+          <dl class="companion-browsers"><div><dt>Chrome</dt><dd><code>chrome://extensions</code></dd></div><div><dt>Edge</dt><dd><code>edge://extensions</code></dd></div><div><dt>Brave</dt><dd><code>brave://extensions</code></dd></div></dl>
+          <p>Paste the address into your browser. Turn on <strong>Developer mode</strong>, choose <strong>Load unpacked</strong>, and select the folder Relay opened or the extracted ZIP folder containing <code>manifest.json</code>.</p>
+        </li>
+        <li><h3>Check the connection</h3><p>Open Companion from the toolbar. Once Relay shows as connected, you can enable <strong>Automatic capture</strong>. It starts off, and installer capture has its own switch.</p></li>
+      </ol>
+      <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.1.0-dev.1.md">Full installation and update guide</a>
+    </div>
   </div>
-  <div class="hyp-panel">
-    <ol aria-label="Install Relay Companion">
-      <li><h3>Install Relay 9.1 Dev</h3><p>Run the setup for your Windows architecture and open Relay 9.1 Dev from Start.</p></li>
-      <li><h3>Enable browser integration</h3><p>In Relay, select Browser integration, then Enable &amp; open folder.</p></li>
-      <li><h3>Load Companion</h3><p>Open your browser’s extensions page, turn on Developer mode, and choose Load unpacked. Select the folder Relay opened. Enable automatic capture in the popup if you want it.</p></li>
-    </ol>
-    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.1.0-dev.1.md">Full installation guide</a>
+  <div class="companion-help" aria-label="Companion help">
+    <details><summary>Capture, fallback and privacy</summary><p>While Relay is open, Companion can hand off supported direct downloads and keep a recoverable browser copy. Use <strong>Check Relay</strong> to confirm the desktop output, or <strong>Resume in browser</strong> to switch back. Some sign-in links need to finish in the browser. Companion shares no browser cookies or authorization headers. <a href="companion-privacy.html">Read the privacy disclosure</a>.</p></details>
+    <details><summary>Update Companion</summary><p>Install the matching new Relay preview, export the bundled extension again or extract its matching ZIP over the existing unpacked folder, then choose <strong>Reload</strong> on your browser’s Extensions page. Keep one Companion copy loaded per browser profile.</p></details>
+    <details><summary>Fix a connection problem</summary><p>Open Relay 9.1 Dev and select <strong>Enable &amp; open folder</strong> again. Confirm you loaded the folder containing <code>manifest.json</code>, then reload Companion. If both Relay extensions are installed, enable automatic capture in only one. If a handoff is uncertain, check both download lists before resuming manually.</p></details>
   </div>
 </section>
 
