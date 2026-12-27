@@ -23,7 +23,7 @@ public sealed partial class HttpTransfer
         ValidateEncoding(message);
     }
 
-    private async Task<long> Ranged(TransferRequest job, FileStream file, bool reopening,
+    private async Task<long> Ranged(TransferRequest job, FileStream file, string staging, bool reopening,
         IProgress<ProgressSnapshot>? progress, RateBudget.Flow budgets, CancellationToken token)
     {
         long total;
@@ -59,7 +59,7 @@ public sealed partial class HttpTransfer
                 throw new InvalidDataException("Malformed probe.");
         }
         if (job.Resume)
-            return await RecoverRanges(job,file,tag,total,reopening,progress,budgets,token);
+            return await RecoverRanges(job,file,staging+".json",tag,total,reopening,progress,budgets,token);
         // Length reservation is not a durable checkpoint or proof of free space.
         file.SetLength(total);
         long written = 0;

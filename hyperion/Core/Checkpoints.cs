@@ -38,7 +38,7 @@ public sealed partial class HttpTransfer
         bool created=false;
         try
         {
-            using (var stream = new FileStream(pending,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            using (var stream = StorageGuard.Open(pending,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {
                 created=true;
                 JsonSerializer.Serialize(stream,map);
@@ -53,11 +53,10 @@ public sealed partial class HttpTransfer
         }
     }
 
-    private async Task<long> RecoverRanges(TransferRequest job, FileStream file, EntityTagHeaderValue tag,
+    private async Task<long> RecoverRanges(TransferRequest job, FileStream file, string path, EntityTagHeaderValue tag,
         long total, bool reopening, IProgress<ProgressSnapshot>? progress, RateBudget.Flow budgets, CancellationToken token)
     {
         var handle=file.SafeFileHandle;
-        string path=file.Name+".json";
         string Identity(string destination) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             JsonSerializer.Serialize(new[]{job.Source.AbsoluteUri,tag.Tag,Path.GetFullPath(destination),job.ExpectedSha256}))));
         var identity=Identity(job.Destination);
@@ -80,7 +79,7 @@ public sealed partial class HttpTransfer
         // Losing a journal must never convert an existing file into fresh staging.
         if (reopening)
         {
-            using (var journal=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using (var journal=StorageGuard.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read))
             {
                 StorageGuard.CheckExclusive(journal.SafeFileHandle);
                 if (journal.Length > 1048576) throw new InvalidDataException("Oversized checkpoint.");

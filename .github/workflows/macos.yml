@@ -1,0 +1,43 @@
+name: Relay macOS Dev
+on:
+  push:
+    branches: ['hyperion/macos-*']
+    paths: ['desktop/**', 'hyperion/Core/**', 'lab/fixture.py', '.github/workflows/macos.yml']
+  pull_request:
+    paths: ['desktop/**', 'hyperion/Core/**', 'lab/fixture.py', '.github/workflows/macos.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-macos-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and exercise the macOS bundle
+        run: bash desktop/build-macos.sh ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-macos-dev1-${{ matrix.arch }}
+          path: desktop/bin/artifacts/${{ matrix.arch }}/
+          if-no-files-found: error

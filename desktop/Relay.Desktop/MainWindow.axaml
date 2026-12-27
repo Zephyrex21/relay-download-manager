@@ -1,0 +1,78 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Relay.Desktop.MainWindow"
+        Title="Relay" Width="960" Height="670" MinWidth="720" MinHeight="520"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Canvas}">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14" Margin="22">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <Border Width="42" Height="42" Background="{DynamicResource RelayBlue}" CornerRadius="11">
+          <PathIcon Width="19" Height="19" Foreground="{DynamicResource BrandInk}" HorizontalAlignment="Center"
+                    VerticalAlignment="Center" Data="M10,1 L14,1 14,13 19,8 22,11 12,21 2,11 5,8 10,13 Z"/>
+        </Border>
+        <StackPanel Spacing="1">
+          <TextBlock FontSize="23" FontWeight="Bold" Text="Relay"/>
+          <TextBlock Classes="muted" Text="Downloads"/>
+        </StackPanel>
+      </StackPanel>
+      <ComboBox Grid.Column="1" x:Name="ThemePicker" SelectedIndex="0" Width="132"
+                VerticalAlignment="Center" AutomationProperties.Name="Appearance">
+        <ComboBoxItem>System theme</ComboBoxItem>
+        <ComboBoxItem>Light</ComboBoxItem>
+        <ComboBoxItem>Dark</ComboBoxItem>
+      </ComboBox>
+    </Grid>
+    <Border Grid.Row="1" Classes="card">
+      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="9" ColumnSpacing="10">
+        <TextBox x:Name="Address" Watermark="Paste an HTTP or HTTPS download link"
+                 AutomationProperties.Name="Download link"/>
+        <Button Grid.Column="1" x:Name="AddButton" Classes="primary" Content="Add download" HorizontalAlignment="Stretch"/>
+        <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="10">
+          <TextBox x:Name="Filename" Watermark="Filename (optional)" AutomationProperties.Name="Filename"/>
+          <TextBox Grid.Column="1" x:Name="Checksum" Watermark="SHA-256 (optional)" AutomationProperties.Name="Expected SHA-256"/>
+        </Grid>
+        <TextBlock Grid.Row="2" x:Name="FolderName" Classes="muted" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center"/>
+        <Button Grid.Row="2" Grid.Column="1" x:Name="PickFolder" Content="Choose folder…"/>
+      </Grid>
+    </Border>
+    <Border Grid.Row="2" Classes="card" Padding="12">
+      <Grid RowDefinitions="Auto,*" RowSpacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Download queue" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7">
+            <Button x:Name="PauseButton" Content="Pause" IsEnabled="False"/>
+            <Button x:Name="ResumeButton" Content="Resume" IsEnabled="False"/>
+            <Button x:Name="RetryButton" Content="Retry" IsEnabled="False"/>
+            <Button x:Name="CancelButton" Content="Cancel" IsEnabled="False"/>
+          </StackPanel>
+        </Grid>
+        <Grid Grid.Row="1">
+          <TextBlock x:Name="Empty" Text="Add a download link to get started." Classes="muted"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <ListBox x:Name="QueueList" Background="Transparent" AutomationProperties.Name="Download queue">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem">
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="Margin" Value="0,3"/>
+                <Setter Property="Padding" Value="10"/>
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="*,165" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="4">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Grid.Column="1" Text="{Binding State}" HorizontalAlignment="Right" Classes="muted"/>
+                  <TextBlock Grid.Row="1" Text="{Binding Detail}" Grid.ColumnSpan="2" Classes="muted" TextTrimming="CharacterEllipsis"/>
+                  <ProgressBar Grid.Row="2" Grid.ColumnSpan="2" Value="{Binding Percent}" Maximum="100"
+                               IsIndeterminate="{Binding Indeterminate}" Height="4" AutomationProperties.Name="Transfer progress"/>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Grid>
+    </Border>
+    <TextBlock Grid.Row="3" x:Name="Message" Classes="muted" TextWrapping="Wrap" Text="Ready"/>
+  </Grid>
+</Window>
