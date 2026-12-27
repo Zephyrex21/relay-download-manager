@@ -28,6 +28,8 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       const malformed=await chrome.runtime.sendNativeMessage(native,{action:'capture',url:'https://example.invalid/test.zip',requestId:3});
       const incompatible=await chrome.runtime.sendNativeMessage(native,{action:'send',protocol:'3',url:'https://example.invalid/test.zip'});
       if(incompatible.code!=='invalid')throw Error('Unknown protocol accepted');
+      const media=await send('https://example.invalid/clip.webm','capture:media-test','media',{name:'clip.webm'});
+      if(!media.ok || media.engine!=='Hyperion')throw Error('Direct media did not enter the Hyperion queue');
       const secret=await send('https://example.invalid/get?token=2','capture:80:test','capture');
       await status('Accepted by Relay.',first);
       const repeated=await send(url,id);
@@ -168,6 +170,19 @@ const [root,origin,arch,denied]=process.argv.slice(2);
         const tests=tabs.find(tab=>tab.url?.startsWith('http://127.0.0.1:'));
         return chrome.tabs.sendMessage(tests.id,{type:'relay.mediaList'});
       });
+      await tab.evaluate(()=>{
+        const video=document.querySelector('video');
+        video.removeAttribute('src');
+        for (const [file,type] of [['clip.webm','video/webm'],['clip.mp4','video/mp4']]) {
+          const source=document.createElement('source');source.src='/'+file;source.type=type;video.append(source);
+        }
+        video.load();
+      });
+      const variants=await worker.evaluate(async()=>{
+        const tab=(await chrome.tabs.query({})).find(t=>t.url?.startsWith('http://127.0.0.1:'));
+        return (await chrome.tabs.sendMessage(tab.id,{type:'relay.mediaList'})).files;
+      });
+      assert(variants.some(f=>f.name==='clip.webm' && f.media) && variants.some(f=>f.name==='clip.mp4' && f.media));
       assert(videos.files.some(x=>x.kind==='video') && videos.files.some(x=>x.kind==='audio'));
       assert(videos.files.some(x=>x.url.endsWith('?width=120') && x.kind==='images'));
       assert(!videos.files.some(x=>x.url.endsWith('/stream')));

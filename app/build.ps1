@@ -5,7 +5,7 @@ try {
     $framework=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
     if (!(Test-Path "$framework\csc.exe")) { $framework=Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319' }
     $refs=@('PresentationCore','PresentationFramework','WindowsBase') | ForEach-Object {"/r:$framework\WPF\$_.dll"}
-    $assets=@('manifest.json','worker.js','popup.html','popup.js','policy.js','media.js','icon.png','icon-16.png','icon-32.png','icon-128.png') | ForEach-Object {"/resource:Browser\$_,Browser.$_"}
+    $assets=@('manifest.json','worker.js','popup.html','popup.js','policy.js','resolver.js','media.js','icon.png','icon-16.png','icon-32.png','icon-128.png') | ForEach-Object {"/resource:Browser\$_,Browser.$_"}
     $topics=[regex]::Matches((Get-Content -Raw -LiteralPath Guide.cs),'(?m)(?:^|@")([a-z]+[0-9]*)\|[a-z-]+\|')
     if($topics.Count -ne 33){throw 'Missing guide topics'}
     foreach($topic in $topics){

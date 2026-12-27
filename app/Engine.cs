@@ -826,6 +826,16 @@ public partial class Engine {
             if(candidate==null)j.Validator=null;
             throw new InvalidDataException("SHA-256 mismatch. File withheld. Check the source and expected checksum.");
         }
+        if(j.BrowserRequestId!=null && j.BrowserRequestId.StartsWith("capture:wave:",StringComparison.Ordinal)
+            && String.Equals(Path.GetExtension(j.Name),".wav",StringComparison.OrdinalIgnoreCase)){
+            j.Check();
+            string summary=WaveSummary(staging);
+            j.Record(summary);
+            string decoder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                Release.Profile,"Tools","ffmpeg-9.1","ffmpeg.exe");
+            if(summary.StartsWith("PCM WAV",StringComparison.Ordinal) && Environment.Is64BitOperatingSystem && File.Exists(decoder))
+                j.Record(VerifyWave(j,staging,decoder));
+        }
         if(Data.Scan && ShouldScan(j.Name,Data.ScanTypes)){
             j.State="Scanning";
             Scan(j,staging);
@@ -845,6 +855,76 @@ public partial class Engine {
             j.State="Completed";
         }
         try { j.ClearPieces(); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    // Read chunk headers only. Unsupported or incomplete metadata never changes the original file.
+    static string WaveSummary(string path){
+        const string unknown="WAV metadata unavailable";
+        using(var r=new BinaryReader(File.OpenRead(path))){
+            var s=r.BaseStream;
+            if(s.Length<12 || r.ReadUInt32()!=0x46464952)return unknown;
+            long end=8L+r.ReadUInt32();
+            if(end>s.Length || r.ReadUInt32()!=0x45564157)return unknown;
+            int channels=0, bits=0, align=0; uint rate=0;
+            for(int chunk=0;chunk<128 && s.Position+8<=end;chunk++){
+                uint id=r.ReadUInt32(), length=r.ReadUInt32();
+                long next=s.Position+length+(length%2);
+                if(next>end)return unknown;
+                if(id==0x20746D66){
+                    if(length<16 || r.ReadUInt16()!=1)return unknown;
+                    channels=r.ReadUInt16(); rate=r.ReadUInt32(); uint bytesPerSecond=r.ReadUInt32();
+                    align=r.ReadUInt16(); bits=r.ReadUInt16();
+                    if(channels==0 || rate==0 || bits==0 || bits>32 || align!=channels*((bits+7)/8) ||
+                        bytesPerSecond!=(long)rate*align)return unknown;
+                }else if(id==0x61746164 && align>0 && length%align==0){
+                    return String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "PCM WAV · {0} Hz · {1} channels · {2} bit · {3:0.###} s",rate,channels,bits,length/(double)align/rate);
+                }
+                s.Position=next;
+            }
+            return unknown;
+        }
+    }
+    static string VerifyWave(Job job,string source,string decoder){
+        const string pinned="ED8F66CB877087A96F5BBB40A2944F0E764F2AD8870D5CB647360D912E62BC07";
+        using(var locked=File.Open(decoder,FileMode.Open,FileAccess.Read,FileShare.Read))
+        using(var sha=System.Security.Cryptography.SHA256.Create()){
+            if(BitConverter.ToString(sha.ComputeHash(locked)).Replace("-","")!=pinned)
+                throw new InvalidDataException("Optional FFmpeg checksum mismatch. Restore the documented build and retry.");
+            job.Check();
+            var start=new ProcessStartInfo(decoder,"-nostdin -v quiet -xerror -threads 1 -protocol_whitelist pipe -f wav -i pipe:0 -map 0:a:0 -f hash -hash sha256 pipe:1"){
+                UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,
+                WorkingDirectory=Environment.SystemDirectory
+            };
+            start.EnvironmentVariables.Remove("FFREPORT");
+            start.EnvironmentVariables["PATH"]=Environment.SystemDirectory;
+            using(var input=File.OpenRead(source))
+            using(var child=Process.Start(start)){
+                var timer=Stopwatch.StartNew();
+                var output=child.StandardOutput.ReadToEndAsync();
+                var copy=input.CopyToAsync(child.StandardInput.BaseStream);
+                try{
+                    bool closed=false;
+                    while(!child.WaitForExit(100)){
+                        job.Check();
+                        if(timer.Elapsed.TotalMinutes>10)throw new IOException("Optional audio verification timed out.");
+                        if(!closed && copy.IsCompleted){
+                            copy.GetAwaiter().GetResult();
+                            child.StandardInput.BaseStream.Close();
+                            closed=true;
+                        }
+                    }
+                    job.Check();
+                    string hash=output.GetAwaiter().GetResult().Trim();
+                    if(child.ExitCode!=0 || !Regex.IsMatch(hash,@"\ASHA256=[0-9a-fA-F]{64}\z"))
+                        throw new InvalidDataException("Optional audio verification failed.");
+                    return "Decoded audio "+hash;
+                }finally{
+                    if(!child.HasExited)child.Kill();
+                    child.WaitForExit();
+                    try{copy.GetAwaiter().GetResult();}catch(IOException){}
+                }
+            }
+        }
     }
     void Run(Job j) {
         try { Transfer(j); }

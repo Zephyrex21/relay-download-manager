@@ -18,7 +18,7 @@ async function configureMedia(activateOpenTabs) {
   const {overlay} = await chrome.storage.local.get("overlay");
   const {origins = []} = await chrome.permissions.getAll();
   const matches = origins.filter(origin => /^https?:\/\//.test(origin));
-  const script = {id: mediaScript, matches, js: ["policy.js", "media.js"], runAt: "document_idle"};
+  const script = {id: mediaScript, matches, js: ["policy.js","resolver.js","media.js"], runAt: "document_idle"};
   const existing = (await chrome.scripting.getRegisteredContentScripts({ids: [mediaScript]})).length;
   if (!overlay || !matches.length) {
     if (existing) await chrome.scripting.unregisterContentScripts({ids: [mediaScript]});
@@ -251,14 +251,18 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message.type !== "relay.saveMedia" || sender.frameId !== 0 || !sender.tab || sender.tab.incognito) return;
   (async () => {
     const page = sender.url;
-    const {overlay, ignored} = await chrome.storage.local.get(["overlay", "ignored"]);
+    const {overlay, ignored, inspectWave} = await chrome.storage.local.get(["overlay", "ignored", "inspectWave"]);
     const url = policy.directResource(message.url, "", ignored);
     if (!url || !overlay || policy.protectedPlayer(page) || policy.excluded(ignored, page) ||
         !await chrome.permissions.contains({origins: [policy.sitePattern(page)]}))
       return {ok: false, message: "This page or link is excluded."};
-    const result = await send(url.href);
+    if (!/^capture:[a-f0-9-]{36}$/i.test(message.requestId)) return {ok:false,message:"Invalid media request."};
+    const key = inspectWave && /\.wav$/i.test(message.name) ? message.requestId.replace("capture:","capture:wave:") : message.requestId;
+    const descriptor={name:policy.leaf(message.name) || "download"};
+    if(Number.isSafeInteger(message.size) && message.size>0)descriptor.size=String(message.size);
+    const result = await send(url.href,key,"media",descriptor);
     if (result.ok) await status("Media link accepted by Relay.", result);
-    return {ok: result.ok, message: result.ok ? "Sent to Relay" : "Check the Relay Desktop connection."};
+    return {ok: result.ok, message: result.ok ? "Sent to Relay" : result.code==="duplicate" ? "Already in Relay" : "Check the Relay Desktop connection."};
   })().then(reply, () => reply({ok: false, message: "Could not send this link."}));
   return true;
 });

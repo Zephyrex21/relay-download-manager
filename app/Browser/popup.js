@@ -22,7 +22,7 @@ async function enableHere() {
   const reply = await chrome.runtime.sendMessage({type: 'relay.configure'});
   if (!reply?.ok) throw Error('Could not register media detection');
   if (activeTab?.id && overlay.checked && $('grantSite').dataset.allowed === 'true') {
-    await chrome.scripting.executeScript({target: {tabId: activeTab.id}, files: ['policy.js', 'media.js']});
+    await chrome.scripting.executeScript({target: {tabId: activeTab.id}, files: ['policy.js','resolver.js','media.js']});
     await chrome.tabs.sendMessage(activeTab.id,{type:'relay.mediaEnable'}).catch(() => {});
   }
 }
@@ -169,10 +169,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 let files=[],selected=new Set(),sending=false;
 const groups=["documents","archives","media","images","software","binary"];
-chrome.storage.local.get(["groups","minKB","ignored","startDesktop"]).then(prefs=>{
+chrome.storage.local.get(["groups","minKB","ignored","startDesktop","inspectWave"]).then(prefs=>{
   for(const name of groups)$(name).checked=(name==='software'||name==='binary') ? prefs.groups?.software===true : prefs.groups?.[name]!==false;
   $('minKB').value=prefs.minKB||0;
-  $('startDesktop').checked=!!prefs.startDesktop;
+  $('inspectWave').checked=!!prefs.inspectWave; $('startDesktop').checked=!!prefs.startDesktop;
   $('ignored').value=prefs.ignored||'';
 });
 $('saveRules').onclick=async()=>{
@@ -185,7 +185,7 @@ $('saveRules').onclick=async()=>{
     $('feedback').textContent='Enter domain names without paths or URL prefixes.';return;
   }
   try{
-    await chrome.storage.local.set({minKB,startDesktop:$('startDesktop').checked,ignored:[...new Set(domains)].join(', '),groups:Object.fromEntries(groups.map(x=>[x,$(x).checked]))});
+    await chrome.storage.local.set({minKB,inspectWave:$('inspectWave').checked,startDesktop:$('startDesktop').checked,ignored:[...new Set(domains)].join(', '),groups:Object.fromEntries(groups.map(x=>[x,$(x).checked]))});
     $('feedback').textContent='Saved. Site exclusions apply to automatic capture and media overlays.';
   }catch{$('feedback').textContent='Could not save preferences.';}
 };
@@ -193,7 +193,7 @@ function scanPage(){
   const links=[];
   for(const el of document.querySelectorAll('a[href],img,video,audio')){
     if(links.length>=300)break;
-    if(el.mediaKeys)continue;
+    if(el.mediaKeys || el.controlsList?.contains('nodownload'))continue;
     const sources=el.querySelectorAll('source[src]');
     const url=el.href||el.currentSrc||el.src||sources[0]?.src;
     if(!url)continue;
@@ -232,12 +232,12 @@ async function scan(manual = true) {
       if (manual || media?.protectedPlayer) {
         const [result] = media ? [{result:media.protectedPlayer}] :
           await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>!!document.querySelector('video')});
-        if (result.result) $('last').textContent = 'Video player detected. Downloads are unavailable on this site.';
+        if (result.result) { $('last').textContent = 'Player detected. Use the publisher’s download options.'; $('studio').hidden = !/(^|\.)youtube\.com$/.test(new URL(tab.url).hostname); }
       }
       return;
     }
     let detected = media?.files || [];
-    if (manual && !detected.length) {
+    if (manual && !media?.enabled && !detected.length) {
       const prefs = await chrome.storage.local.get('ignored');
       if (policy.excluded(prefs.ignored, tab.url)) {
         $('last').textContent = 'This site is excluded.'; return;
@@ -250,7 +250,7 @@ async function scan(manual = true) {
           if (!u) continue;
           const name = policy.leaf(decodeURIComponent(candidate.download || u.pathname)) || u.hostname;
           const kind = {IMG:'images',VIDEO:'video',AUDIO:'audio'}[candidate.tag] || policy.kind(name,candidate.type);
-          if (kind || candidate.download !== null) unique.set(u.href,{url:u.href,name,kind});
+          if (kind || candidate.download !== null) unique.set(u.href,{url:u.href,name,kind,media:kind==="audio" || kind==="video"});
         } catch {}
       }
       detected = [...unique.values()];
@@ -277,8 +277,8 @@ $('send').onclick=async()=>{
   try{
     for(const [i,file] of queue.entries()){
       $('last').textContent='Sending '+(i+1)+' of '+queue.length;
-      file.requestId??=crypto.randomUUID();
-      const response=await chrome.runtime.sendNativeMessage(native,{action:'send',protocol:'2',url:file.url,requestId:file.requestId});
+      file.requestId??=(file.media ? ($("inspectWave").checked && /\.wav$/i.test(file.name) ? "capture:wave:" : "capture:") : "")+crypto.randomUUID();
+      const response=await chrome.runtime.sendNativeMessage(native,{action:file.media?'media':'send',protocol:'2',url:file.url,requestId:file.requestId,...(file.media?{name:file.name}:{}),...(file.media && file.size>0?{size:String(file.size)}:{})});
       if(response?.requestId!==file.requestId || (!response.ok && response.code!=="duplicate"))throw Error();
       if(response.code==="duplicate")already++;
       selected.delete(file);
