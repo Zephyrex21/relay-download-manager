@@ -36,6 +36,12 @@ jobs:
         run: python app/tests/direct.py --x86
       - name: Check experimental links and release channels
         run: python app/tests/website.py
+      - name: Verify Relay 9 profile migration and rollback
+        shell: pwsh
+        run: |
+          python app/tests/direct.py --migration
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python app/tests/direct.py --migration --x86
       - name: Verify read-only WPF compatibility and rollback
         shell: pwsh
         run: |

@@ -44,7 +44,7 @@ public partial class Engine {
                 throw new InvalidDataException("Missing partial file. Reconnect the original drive or start a separate copy.");
         }
         if(!File.Exists(WorkerPath))
-            throw new IOException("The Hyperion worker is missing. Run the matching Relay experimental installer, then retry.");
+            throw new IOException("The Hyperion worker is missing. Run the matching Relay installer, then retry.");
         Directory.CreateDirectory(j.Temp);
         WaitForServer(j);
         int slots=ClaimWorkers(j);
@@ -56,7 +56,7 @@ public partial class Engine {
                 128*1024,FileOptions.SequentialScan))
             using(var sha=System.Security.Cryptography.SHA256.Create()){
                 if(BitConverter.ToString(sha.ComputeHash(file)).Replace("-","")!=SampleBuild.Hash)
-                    throw new InvalidDataException("The Hyperion worker does not match this build. Run the matching Relay experimental installer, then retry.");
+                    throw new InvalidDataException("The Hyperion worker does not match this build. Run the matching Relay installer, then retry.");
                 var info=new ProcessStartInfo(WorkerPath,"--direct"){
                     UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true
                 };
@@ -107,6 +107,11 @@ public partial class Engine {
         var fields=new[]{j.Url,j.Temp,j.Expected??"",slots.ToString(),Math.Min(4,Math.Max(0,Data.Retries)).ToString(),
             String.IsNullOrWhiteSpace(Data.Agent)?"Relay/"+Release.Version:Data.Agent,Data.Proxy??"",
             Math.Max(1,Data.TimeoutSeconds).ToString(),Math.Max(1,Data.ReadSeconds).ToString()};
+        if(j.CheckpointOriginId!=null){
+            int count=fields.Length;
+            Array.Resize(ref fields,count+1);
+            fields[count]=j.CheckpointOriginId;
+        }
         string input=Convert.ToBase64String(Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(fields)));
         if(input.Length>131072)throw new ArgumentException("The link is too long.");
         j.Check();

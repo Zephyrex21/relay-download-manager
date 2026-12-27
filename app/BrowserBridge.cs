@@ -21,9 +21,14 @@ internal static class BrowserBridge {
     public static readonly string Extension=Path.Combine(Root,"Browser");
     static readonly string Manifest=Path.Combine(Root,"native-host.json");
     static readonly string[] Keys={@"Software\Google\Chrome\NativeMessagingHosts\"+Host,@"Software\Microsoft\Edge\NativeMessagingHosts\"+Host,@"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\"+Host};
-    public static bool Enabled {
-        get { return File.Exists(Manifest) && Array.TrueForAll(Keys,k=>
-            (string)Registry.GetValue(@"HKEY_CURRENT_USER\"+k,"",null)==Manifest); }
+    static bool Registered(string manifest){
+        return File.Exists(manifest) && Array.TrueForAll(Keys,k=>
+            (string)Registry.GetValue(@"HKEY_CURRENT_USER\"+k,"",null)==manifest);
+    }
+    public static bool Enabled { get {return Registered(Manifest);} }
+    public static void CarryPreviewRegistration(){
+        var prior=Path.Combine(Path.GetDirectoryName(Root),Release.PreviewProfile,"native-host.json");
+        if(Registered(prior))Enable();
     }
     public static void Export(string folder) {
         Directory.CreateDirectory(folder);

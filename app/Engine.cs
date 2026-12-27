@@ -17,6 +17,7 @@ public partial class Job {
     [System.ComponentModel.DefaultValue(0L)] public long HyperionSaved;
     [System.ComponentModel.DefaultValue(false)] public bool AutomaticHyperion;
     public string HyperionDigest;
+    public string CheckpointOriginId;
     [XmlIgnore] internal Action StopWorker;
     internal readonly object DebitGate=new object();
     internal int PendingDebit;
@@ -188,7 +189,8 @@ public partial class Engine {
             j.Priority=Math.Max(0,Math.Min(2,j.Priority));
             if(j.State!="Completed" && j.State!="Failed" && j.State!="Scheduled" && j.State!="Paused") j.State=Data.ResumeOnOpen?"Queued":"Paused";
             if(j.Hyperion && j.State!="Completed"){
-                if(j.Parts!=0 || j.HyperionSaved<0 || j.HyperionSaved>Math.Max(0,j.Total))
+                if(j.Parts!=0 || j.HyperionSaved<0 || j.HyperionSaved>Math.Max(0,j.Total) ||
+                    j.CheckpointOriginId!=null && !Regex.IsMatch(j.CheckpointOriginId,@"\A[a-f0-9]{32}\z"))
                     throw new InvalidDataException("Inconsistent Hyperion job.");
                 j.Done=j.Written[0]=j.HyperionSaved;
             }
@@ -209,44 +211,67 @@ public partial class Engine {
 #endif
     // Import only into a new library. Give pending jobs new staging paths
     // so neither version can change the other version's saved bytes.
-    internal void ImportStableLibrary(string sourceRoot) {
+    internal void ImportStableLibrary(string sourceRoot, bool allowHyperion=false) {
         lock(gate){
             if(File.Exists(file) || Data.Items.Count!=0 || Data.History.Count!=0)
                 throw new InvalidOperationException("Relay 9 already has a library.");
+            if((File.GetAttributes(sourceRoot)&FileAttributes.ReparsePoint)!=0 ||
+                (File.GetAttributes(Path.GetDirectoryName(file))&FileAttributes.ReparsePoint)!=0)
+                throw new InvalidDataException("A library directory is a link.");
             var sourceFile=Path.Combine(sourceRoot,"library.xml");
             if(!File.Exists(sourceFile) || (File.GetAttributes(sourceFile)&FileAttributes.ReparsePoint)!=0)
-                throw new InvalidDataException("The Relay 8 library file could not be read safely.");
+                throw new InvalidDataException("The source library file could not be read safely.");
             var incoming=new Engine(sourceRoot).Data;
             var prior=Data;
             var created=new List<string>();
             try{
                 foreach(var j in incoming.Items.Where(j=>j.State!="Completed")){
                     string oldTemp=j.Temp;
-                    if(j.Hyperion)throw new InvalidDataException("Select a Relay 8 library.");
+                    if(j.Hyperion && !allowHyperion)throw new InvalidDataException("Select a Relay 8 library.");
+                    string oldId=j.Id;
                     j.Id=Guid.NewGuid().ToString("N");
                     if(j.State=="Queued")j.State="Paused";
-                    if(j.Parts==0 || !Directory.Exists(oldTemp))continue;
+                    if(!Directory.Exists(oldTemp)){
+                        if(allowHyperion && j.Done>0)
+                            throw new IOException("Saved parts are unavailable for "+j.Name+". Reconnect the download drive before copying.");
+                        continue;
+                    }
                     if((File.GetAttributes(oldTemp)&FileAttributes.ReparsePoint)!=0)
-                        throw new InvalidDataException("An 8.2 staging directory is a link.");
-                    for(int i=0;i<j.Parts;i++){
-                        string part=Path.Combine(oldTemp,i.ToString()+".part");
+                        throw new InvalidDataException("A source staging directory is a link.");
+                    string[] leaves;
+                    if(j.Hyperion){
+                        string staged=Path.Combine(oldTemp,"hyperion.bin");
+                        bool part=File.Exists(staged+".partial"), map=File.Exists(staged+".partial.json"), complete=File.Exists(staged);
+                        if(!complete && (part!=map || j.HyperionSaved>0 && !map))
+                            throw new IOException("An incomplete Hyperion checkpoint for "+j.Name+" must be recovered in the original library.");
+                        if(complete && String.IsNullOrEmpty(j.HyperionDigest))
+                            throw new InvalidDataException("The staged output for "+j.Name+" cannot be verified.");
+                        if(map)j.CheckpointOriginId=j.CheckpointOriginId??oldId;
+                        leaves=new[]{"hyperion.bin.partial","hyperion.bin.partial.json","hyperion.bin"};
+                    }else leaves=Enumerable.Range(0,j.Parts).Select(i=>i.ToString()+".part").ToArray();
+                    foreach(string leaf in leaves){
+                        string part=Path.Combine(oldTemp,leaf);
                         if(!File.Exists(part))continue;
                         if((File.GetAttributes(part)&FileAttributes.ReparsePoint)!=0)
-                            throw new InvalidDataException("An 8.2 partial file is a link.");
+                            throw new InvalidDataException("A source partial file is a link.");
                         if(!Directory.Exists(j.Temp)){
                             Directory.CreateDirectory(j.Temp);
                             created.Add(j.Temp);
                         }
-                        File.Copy(part,j.Piece(i),false);
+                        using(var input=new FileStream(part,FileMode.Open,FileAccess.Read,FileShare.Read))
+                        using(var output=new FileStream(Path.Combine(j.Temp,leaf),FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                            input.CopyTo(output);
+                            output.Flush(true);
+                        }
                     }
                 }
                 Data=incoming;
-                Save();
+                Save(true);
             }catch{
                 Data=prior;
                 foreach(var path in created){
                     try {
-                        foreach(var part in Directory.EnumerateFiles(path,"*.part"))File.Delete(part);
+                        foreach(var part in Directory.EnumerateFiles(path))File.Delete(part);
                         Directory.Delete(path);
                     }catch(IOException){}catch(UnauthorizedAccessException){}
                 }
@@ -255,9 +280,13 @@ public partial class Engine {
         }
     }
 
-    public void Save() {
+    public void Save() { Save(false); }
+    void Save(bool flush) {
         lock(gate) {
-            using(var s=File.Create(file+".new")) serializer.Serialize(s,Data);
+            using(var s=File.Create(file+".new")){
+                serializer.Serialize(s,Data);
+                if(flush)s.Flush(true);
+            }
             if(File.Exists(file)) File.Replace(file+".new",file,null);
             else File.Move(file+".new",file);
         }
@@ -374,7 +403,7 @@ public partial class Engine {
         if(!File.Exists(WorkerPath))throw new IOException("Install the Hyperion setup to use Hyperion.");
         return AddBatch(urls,folder,name,startUtc,group,held,skip,repeat,routes,true,autoFallback);
 #else
-        throw new InvalidOperationException("Hyperion requires the experimental setup.");
+        throw new InvalidOperationException("Hyperion requires the Relay setup with its worker.");
 #endif
     }
     internal Job FindDownload(Uri link) {
