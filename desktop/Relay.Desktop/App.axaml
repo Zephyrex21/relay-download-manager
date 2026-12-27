@@ -1,0 +1,45 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Relay.Desktop.App"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Canvas" Color="#F2F5FA"/>
+          <SolidColorBrush x:Key="Panel" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="Line" Color="#DBE3EF"/>
+          <SolidColorBrush x:Key="Muted" Color="#526480"/>
+          <SolidColorBrush x:Key="RelayBlue" Color="#235AC3"/>
+          <SolidColorBrush x:Key="BrandInk" Color="#FFFFFF"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Canvas" Color="#101624"/>
+          <SolidColorBrush x:Key="Panel" Color="#192236"/>
+          <SolidColorBrush x:Key="Line" Color="#35425C"/>
+          <SolidColorBrush x:Key="Muted" Color="#B0BFDA"/>
+          <SolidColorBrush x:Key="RelayBlue" Color="#82A9FF"/>
+          <SolidColorBrush x:Key="BrandInk" Color="#111B30"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme/>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{DynamicResource RelayBlue}"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrandInk}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Panel}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="16"/>
+    </Style>
+  </Application.Styles>
+</Application>

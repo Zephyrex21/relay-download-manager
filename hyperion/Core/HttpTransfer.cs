@@ -10,9 +10,11 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
     private readonly HttpClient client;
     private readonly TimeSpan idleTimeout;
     private readonly RateBudget? global;
-    public HttpTransfer(TimeSpan? idleTimeout = null, RateBudget? global = null, DesktopTransfer? desktop = null)
+    private readonly bool macDirectHttp;
+    public HttpTransfer(TimeSpan? idleTimeout = null, RateBudget? global = null, DesktopTransfer? desktop = null, bool allowMacDirectHttp = false)
     {
         this.desktop = desktop;
+        macDirectHttp = allowMacDirectHttp && OperatingSystem.IsMacOS() && desktop != null;
         this.global = global;
         this.idleTimeout = idleTimeout ?? TimeSpan.FromSeconds(15);
         client = new HttpClient(new SocketsHttpHandler {
@@ -35,7 +37,7 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
         IProgress<ProgressSnapshot>? progress, CancellationToken cancellation)
     {
         if (!job.Source.IsAbsoluteUri || job.Source.Scheme is not ("http" or "https") ||
-            job.Source.UserInfo.Length != 0 || (!job.Source.IsLoopback && (desktop==null || job.Source.Scheme!="https")))
+            job.Source.UserInfo.Length != 0 || (!job.Source.IsLoopback && (desktop==null || job.Source.Scheme!="https" && !macDirectHttp)))
             throw new ArgumentException("Expected a loopback fixture or an opted-in direct HTTPS link.");
         if (job.Connections is < 1 or > 8) throw new ArgumentOutOfRangeException(nameof(job));
         if (job.Split && (job.Resume || job.Connections<2))
@@ -49,13 +51,17 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             throw new ArgumentException("Supply a complete SHA-256 value.");
         cancellation.ThrowIfCancellationRequested();
         string target = Path.GetFullPath(job.Destination);
+        if (OperatingSystem.IsMacOS())
+        {
+            target = Path.Combine(MacStorage.CanonicalDirectory(Path.GetDirectoryName(target)!), Path.GetFileName(target));
+            job = job with { Destination = target };
+        }
         if (Path.Exists(target)) throw new IOException("Destination exists.");
         if (job.Resume && expected==null && desktop==null)
             throw new ArgumentException("The recovery prototype requires a trusted hash.");
         string staging = job.Resume ? target + ".partial"
             : Path.Combine(Path.GetDirectoryName(target)!, ".relay-" + Guid.NewGuid().ToString("N"));
-        using var lease = job.Resume ? new FileStream(staging+".lock",FileMode.CreateNew,
-            FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose) : null;
+        using var lease = job.Resume ? StorageGuard.Lease(staging+".lock") : null;
         var mode = job.Resume && File.Exists(staging+".json") ? FileMode.Open : FileMode.CreateNew;
         if (job.Resume && mode==FileMode.Open && (!File.Exists(staging) ||
             File.GetAttributes(staging).HasFlag(FileAttributes.ReparsePoint) ||
@@ -67,14 +73,14 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             progress?.Report(new(TransferStage.Inspecting, 0, null));
             byte[] digest;
             long total;
-            await using (var output = new FileStream(staging, mode, FileAccess.ReadWrite,
+            await using (var output = StorageGuard.Open(staging, mode, FileAccess.ReadWrite,
                 FileShare.None, 65536, FileOptions.Asynchronous))
             {
                 owned = true;
                 if (mode==FileMode.Open) StorageGuard.CheckExclusive(output.SafeFileHandle);
                 total = job.Connections == 1 && !job.Resume
                     ? await Single(job,output,progress,budgets,cancellation)
-                    : await Ranged(job,output,mode==FileMode.Open,progress,budgets,cancellation);
+                    : await Ranged(job,output,staging,mode==FileMode.Open,progress,budgets,cancellation);
                 if (output.Length != total) throw new InvalidDataException("Incomplete staged file.");
                 progress?.Report(new(TransferStage.Verifying, total, total));
                 output.Flush(true);
@@ -88,7 +94,7 @@ public sealed partial class HttpTransfer : ITransferEngine, IDisposable
             string verified = Convert.ToHexString(digest);
             desktop?.Verified(total,verified);
             cancellation.ThrowIfCancellationRequested();
-            File.Move(staging, target, false);
+            StorageGuard.MoveNew(staging, target);
             owned = false;
             if (job.Resume)
             {
