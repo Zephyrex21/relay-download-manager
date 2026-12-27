@@ -7,7 +7,8 @@
   const pending = new Set();
   const protectedMedia = new WeakSet();
   let revoked = false, enabled = false, ignored = "", scanTimer = 0, frame = 0, closeTimer = 0;
-  let current, dismissed, mount, button, details;
+  const mediaRequests = new WeakMap();
+  let current, dismissed, mount, button, details, choices;
 
   function sourceOwner(element) {
     const parent = element.parentElement;
@@ -19,17 +20,14 @@
     if (element.tagName === "SOURCE") element = sourceOwner(element);
     const tag = element?.tagName;
     const media = tag === "VIDEO" || tag === "AUDIO";
-    if (media && (element.mediaKeys || protectedMedia.has(element))) return null;
+    if (media && (element.mediaKeys || element.controlsList?.contains('nodownload') || protectedMedia.has(element))) return null;
     const pictureSource = tag === "IMG" && (element.currentSrc || element.src);
     const raw = pictureSource || (media && (element.currentSrc || element.src ||
       element.querySelector("source[src]")?.src)) || (tag === "A" && element.href);
     if (!raw) return null;
-    let url;
-    try { url = policy.direct(raw); } catch { return null; }
-    if (policy.protectedPlayer(url.href) || policy.excluded(ignored, url.href) ||
-        !policy.queryAllowed(url) || /\.(m3u8|mpd|ism|m4s)(?:$|\/)/i.test(url.pathname)) return null;
-    const declaredType = element.getAttribute("type") || [...element.querySelectorAll("source[type]")].find(source => source.src === url.href)?.type;
-    if (policy.streamType(declaredType)) return null;
+    const declaredType = element.getAttribute("type") || [...element.querySelectorAll("source[type]")].find(source => source.src === raw)?.type;
+    const url = policy.directResource(raw, declaredType, ignored);
+    if (!url) return null;
     const sourceName = policy.leaf(url.pathname);
     let name;
     try { name = decodeURIComponent(element.getAttribute("download") || sourceName || url.hostname); }
@@ -41,8 +39,9 @@
     const width = tag === "VIDEO" ? element.videoWidth : tag === "IMG" ? element.naturalWidth : 0;
     const height = tag === "VIDEO" ? element.videoHeight : tag === "IMG" ? element.naturalHeight : 0;
     const format = typed && /\.[a-z0-9]{2,7}$/i.test(sourceName) ? sourceName.split(".").pop().toUpperCase() : "";
+    const formats = media ? RelayMedia.formats(element, url, ignored) : [];
     const quality = width && height ? width + " × " + height : "";
-    return {element, url: url.href, kind, name, detail: [format, quality].filter(Boolean).join(" · ")};
+    return {element, formats, url: url.href, kind, name, detail: [format, quality].filter(Boolean).join(" · ")};
   }
   function index(element) {
     if (!element?.matches(selector)) return;
@@ -83,6 +82,7 @@
         if (!latest) hide();
         else {
           current = latest;
+          refreshChoices(latest);
           details.textContent = latest.detail;
           pingPlacement();
         }
@@ -100,6 +100,7 @@
       ".wrap{display:flex;align-items:center;max-width:calc(100vw - 16px);gap:5px;padding:5px;border-radius:12px;" +
       "background:#101b2e;color:#f6f7ff;border:1px solid #526585;box-shadow:0 6px 24px #0005;font:13px system-ui,sans-serif}" +
       "button{font:inherit;border:0;border-radius:8px;padding:6px 9px;color:inherit;cursor:pointer}button:focus-visible{outline:2px solid #a5c9ff}" +
+      "select{max-width:min(40vw,210px);border:1px solid #63788f;border-radius:6px;background:#172439;color:#e4edfd;padding:4px;font:12px system-ui}" +
       ".save{background:#245eda;font-weight:650}.close{background:transparent}.save:disabled{opacity:.65}small{padding:0 3px;color:#c7d6ee}";
     const bar = document.createElement("div");
     bar.className = "wrap";
@@ -109,6 +110,7 @@
     button.className = "save"; button.type = "button"; button.textContent = "↓ Save with Relay";
     details = document.createElement("small");
     details.role = "status";
+    choices = document.createElement("select"); choices.setAttribute("aria-label","Media format");
     const close = document.createElement("button");
     close.className = "close"; close.type = "button"; close.textContent = "×";
     close.setAttribute("aria-label", "Dismiss Relay");
@@ -117,15 +119,23 @@
       if (!event.isTrusted || !current) return;
       const item = detect(current.element);
       if (!item) return hide();
+      const variant = item.formats.find(f => f.url === choices.value);
+      if (item.formats.length && !variant) return hide();
+      const selected = variant || item;
+      let request = mediaRequests.get(current.element);
+      if (request?.url !== selected.url) {
+        request = {url:selected.url,id:"capture:"+crypto.randomUUID()};
+        mediaRequests.set(current.element,request);
+      }
       button.disabled = true;
       try {
-        const result = await chrome.runtime.sendMessage({type: "relay.saveMedia", url: item.url});
+        const result = await chrome.runtime.sendMessage({type: "relay.saveMedia", url:selected.url,name:selected.name,size:selected.size,requestId:request.id});
         if (current?.url === item.url) details.textContent = result?.message || "No response from Relay.";
       } catch {
         if (current?.url === item.url) details.textContent = "Could not contact Relay.";
       } finally { button.disabled = false; }
     };
-    bar.append(button, details, close);
+    bar.append(button, choices, details, close);
     root.append(css, bar);
     document.documentElement.append(mount);
   }
@@ -155,6 +165,12 @@
     dismissed = current?.element;
     hide();
   }
+  function refreshChoices(item) {
+    const previous = choices.value;
+    choices.replaceChildren(...item.formats.map(f => new Option(f.detail || f.name,f.url)));
+    if (item.formats.some(f => f.url === previous)) choices.value = previous;
+    choices.hidden = item.formats.length < 2;
+  }
   function show(event) {
     if (!enabled || document.fullscreenElement || !event.isTrusted) return;
     const element = event.target instanceof Element && event.target.closest(selector);
@@ -165,6 +181,7 @@
     clearTimeout(closeTimer);
     dismissed = null;
     current = item;
+    refreshChoices(item);
     details.textContent = item.detail;
     button.disabled = false;
     mount.style.display = "block";
@@ -241,9 +258,12 @@
     const unique = new Map();
     for (const [element, item] of found) {
       if (!element.isConnected) found.delete(element);
-      else if (!unique.has(item.url)) unique.set(item.url, {url: item.url, kind: item.kind, name: item.name, detail: item.detail});
+      else for (const option of item.formats.length ? item.formats : [item]) {
+        if (!unique.has(option.url)) unique.set(option.url, {url:option.url,kind:item.kind,name:option.name,detail:option.detail,
+          format:option.format,width:option.width,height:option.height,size:option.size,media:item.formats.length>0});
+      }
     }
-    reply({files: [...unique.values()]});
+    reply({enabled:true, files: [...unique.values()]});
   });
   refresh().catch(() => {});
 })();

@@ -24,6 +24,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(302);self.send_header('Location','/final-location');self.end_headers();return
         data=payload[::-1] if changed or self.path=='/impostor' else payload
         if self.path.startswith('/trial-'): data=payload[:262144]
+        if self.path=='/tone.wav':
+            import struct
+            data=struct.pack('<4sI4s4sIHHIIHH4sI',b'RIFF',1636,b'WAVE',b'fmt ',16,1,1,8000,16000,2,16,b'data',1600)+bytes(1600)
         if self.path=='/empty': data=b''
         if self.path.startswith('/bench'): data=big
         if self.path=='/large': data=big+big

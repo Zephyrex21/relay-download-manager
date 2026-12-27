@@ -32,7 +32,7 @@ internal static class BrowserBridge {
     }
     public static void Export(string folder) {
         Directory.CreateDirectory(folder);
-        foreach(var name in new[]{"manifest.json","worker.js","popup.html","popup.js","policy.js","media.js","icon.png","icon-16.png","icon-32.png","icon-128.png"}) {
+        foreach(var name in new[]{"manifest.json","worker.js","popup.html","popup.js","policy.js","resolver.js","media.js","icon.png","icon-16.png","icon-32.png","icon-128.png"}) {
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Browser."+name))
             using(var f=File.Create(Path.Combine(folder,name)))stream.CopyTo(f);
         }
@@ -90,14 +90,16 @@ internal static class BrowserBridge {
             var fields=serializer.DeserializeObject(frame) as Dictionary<string,object>;
             if(fields==null)throw new InvalidDataException();
             foreach(var field in fields)
-                if(!(field.Value is string) || (field.Key!="action" && field.Key!="url" && field.Key!="requestId" && field.Key!="name" && field.Key!="size"))
+                if(!(field.Value is string) || (field.Key!="action" && field.Key!="url" && field.Key!="requestId" && field.Key!="name" && field.Key!="size" && field.Key!="protocol"))
                     throw new InvalidDataException();
+            object protocol;
+            if(fields.TryGetValue("protocol",out protocol) && (string)protocol!="2")throw new InvalidDataException();
             object action,url,id;
             fields.TryGetValue("action",out action);
             fields.TryGetValue("url",out url);
             fields.TryGetValue("requestId",out id);
             var request=new Request{Action=(string)action??"send",Url=(string)url,Id=(string)id};
-            if(request.Action!="capture" && (fields.ContainsKey("name") || fields.ContainsKey("size")))throw new InvalidDataException();
+            if(request.Action!="capture" && request.Action!="media" && (fields.ContainsKey("name") || fields.ContainsKey("size")))throw new InvalidDataException();
             object name,size;
             if(fields.TryGetValue("name",out name)){
                 request.Name=(string)name;
@@ -115,13 +117,13 @@ internal static class BrowserBridge {
                 case "pauseCapture": case "checkCapture":
                     if(url!=null || !request.CaptureId)throw new InvalidDataException();
                     break;
-                case "capture": case "send":
-                    if(request.Action=="capture" && !request.CaptureId)throw new InvalidDataException();
+                case "media": case "capture": case "send":
+                    if(request.Action!="send" && !request.CaptureId)throw new InvalidDataException();
                     if(request.Url==null || request.Url.Length>8192 || request.Url.IndexOfAny(new[]{'\r','\n','\0'})>=0)
                         throw new InvalidDataException();
                     var link=Engine.Parse(request.Url);
                     if(link.Scheme!="http" && link.Scheme!="https")throw new InvalidDataException();
-                    if(request.Action=="capture" && !CaptureQueryAllowed(link))throw new InvalidDataException();
+                    if(request.Action!="send" && !CaptureQueryAllowed(link))throw new InvalidDataException();
                     request.Url=link.AbsoluteUri;
                     break;
                 default: throw new InvalidDataException();
@@ -129,7 +131,7 @@ internal static class BrowserBridge {
             return request;
         }
         public string Frame(JavaScriptSerializer serializer){
-            var fields=new Dictionary<string,string>{{"action",Action}};
+            var fields=new Dictionary<string,string>{{"action",Action},{"protocol","2"}};
             if(Url!=null)fields.Add("url",Url);
             if(Id!=null)fields.Add("requestId",Id);
             if(Name!=null)fields.Add("name",Name);
@@ -161,7 +163,7 @@ internal static class BrowserBridge {
                                 Write(server,serializer.Serialize(new {ok=true,requestId=request.Id,completed=completed(request.Id)}));
                                 continue;
                             }
-                            var job=accept(request.Url,request.Id,request.Action=="capture",request.Name,request.Length);
+                            var job=accept(request.Url,request.Id,request.Action=="capture" || request.Action=="media",request.Name,request.Length);
                             if(job==null){
                                 Write(server,serializer.Serialize(new {ok=false,code=request.Action=="pauseCapture"?"missing":"duplicate",requestId=request.Id}));continue;
                             }
@@ -206,7 +208,7 @@ internal static class BrowserBridge {
             }
             if(!ready)throw new InvalidOperationException();
             if(!running){
-                if(request.Action!="send" && request.Action!="open")throw new InvalidOperationException();
+                if(request.Action!="send" && request.Action!="media" && request.Action!="open")throw new InvalidOperationException();
                 Process.Start(new ProcessStartInfo(Exe,"--from-browser"){UseShellExecute=false});
             }
             using(var client=new NamedPipeClientStream(".",channel,PipeDirection.InOut,PipeOptions.Asynchronous,TokenImpersonationLevel.Identification)){

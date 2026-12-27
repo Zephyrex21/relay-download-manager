@@ -98,8 +98,8 @@ details{margin-top:0}
   <div id="fallbackList"></div>
 </section>
 <details><summary>Capture preferences</summary>
-<label><input type="checkbox" id="startDesktop"> Open Relay for eligible downloads if it is closed</label>
-<div class="grid"><label><input type="checkbox" id="documents" checked>Documents</label><label><input type="checkbox" id="archives" checked>Archives</label><label><input type="checkbox" id="media" checked>Audio &amp; video</label><label><input type="checkbox" id="images" checked>Images</label><label><input type="checkbox" id="software">Software &amp; installers</label></div>
+<label><input type="checkbox" id="inspectWave"> Read PCM WAV details after download</label><label><input type="checkbox" id="startDesktop"> Open Relay for eligible downloads if it is closed</label>
+<div class="grid"><label><input type="checkbox" id="documents" checked>Documents</label><label><input type="checkbox" id="archives" checked>Archives</label><label><input type="checkbox" id="media" checked>Audio &amp; video</label><label><input type="checkbox" id="images" checked>Images</label><label><input type="checkbox" id="binary">Binary data</label><label><input type="checkbox" id="software">Software &amp; installers</label></div>
 <small>Software capture is opt-in and requires an eligible HTTPS link.</small>
 <label>Minimum size in KB<input id="minKB" type="number" min="0" max="100000000" value="0"></label>
 <small>Use 0 to include unknown sizes. Larger minimums skip them.</small>
@@ -115,4 +115,4 @@ details{margin-top:0}
 <small id="summary" role="status"></small><div id="list"></div><button id="send" class="primary">Send to Relay</button>
 </section>
 </div>
-</main><script src="policy.js"></script><script src="popup.js"></script></html>
+</main><a id="studio" hidden href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">Download your own uploads in YouTube Studio</a><script src="policy.js"></script><script src="popup.js"></script></html>

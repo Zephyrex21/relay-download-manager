@@ -120,8 +120,8 @@ class Extract {
                 ('broken-once','suffix'),('broken-changed','reject'),
                 ('broken-twice','reject'),('broken-budget','reject'),('range','tail'),
                 ('range','global-share'),('range','queue-share'),
-                ('range','missing-part'),('range','worker-mismatch')]):
-                if args.worker_checks and mode not in ('normal','missing-part','worker-mismatch','redirect-fallback'):
+                ('range','browser-size'),('range','missing-part'),('range','worker-mismatch')]):
+                if args.worker_checks and mode not in ('browser-size','normal','missing-part','worker-mismatch','redirect-fallback'):
                     continue
                 folder=root/str(i)
                 url=base+'/'+case
@@ -162,7 +162,7 @@ class Extract {
                     start=len(requests)
                     run(folder,url,'resume')
                     assert len(requests)-start<5
-                if mode in ('bad-digest','invalid','reserve','cancel','corrupt','resized','reject','missing-part','worker-mismatch'):
+                if mode in ('browser-size','bad-digest','invalid','reserve','cancel','corrupt','resized','reject','missing-part','worker-mismatch'):
                     assert not (folder/'test.bin').exists()
                 else:
                     file=folder/('test (2).bin' if mode=='collision' else 'test.bin')

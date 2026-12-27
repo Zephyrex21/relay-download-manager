@@ -193,6 +193,17 @@ class Check {
                Handoff(url+"/item.zip?token=1",channel,"capture:1","capture")==null &&
                Handoff(url+"/item.zip",channel,"invalid","capture")==null &&
                Handoff(url+"/item.zip",channel,null,"open")==null,"native request schema rejects unsupported actions and links");
+        Assert(Handoff(url+"/tone.wav",channel,"capture:wave:fixture","media",name:"tone.wav")!=null,"PCM media accepted");
+        var wave=sent;
+        Until(e,()=>!wave.Busy && wave.State=="Completed");
+        Assert(wave.Events.Contains("8000 Hz") && wave.Events.Contains("0.1 s") && new FileInfo(wave.Output).Length==1644,"PCM analysis and original output");
+        string decoder=Environment.GetEnvironmentVariable("RELAY_TEST_WAVE_DECODER");
+        if(!String.IsNullOrEmpty(decoder)){
+            var verify=typeof(Engine).GetMethod("VerifyWave",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static);
+            string decoded=(string)verify.Invoke(null,new object[]{wave,wave.Output,decoder});
+            using(var sha=System.Security.Cryptography.SHA256.Create())
+                Assert(decoded=="Decoded audio SHA256="+BitConverter.ToString(sha.ComputeHash(new byte[1600])).Replace("-","").ToLowerInvariant(),"verified optional PCM decoder output");
+        }
         var captured=Handoff(url+"/attachment?id=12",channel,"capture:automatic","capture",name:"resolved.zip",
             size:data.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert(captured.Contains("Standard") && captured.Contains("resolved.zip"),"HTTP browser capture uses resolved metadata");

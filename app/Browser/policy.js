@@ -1,10 +1,10 @@
 globalThis.RelayPolicy = (() => {
   const formats = {
-    documents: /\.(pdf|csv|epub|txt|rtf|docx?|xlsx?|pptx?|odt|ods|odp)$/i,
-    archives: /\.(zip|7z|rar|tar|gz|tgz|bz2|xz|iso)$/i,
-    video: /\.(mp4|mkv|mov|webm|avi|m4v)$/i,
-    audio: /\.(mp3|flac|wav|m4a|aac|ogg|opus)$/i,
-    images: /\.(png|jpe?g|webp|gif|avif|bmp|tiff?|heic|svg)$/i,
+    documents: /\.(pdf|csv|epub|txt|rtf|docx?|xlsx?|pptx?|odt|ods|odp|odg|md|tsv|azw3|mobi)$/i,
+    archives: /\.(zip|7z|rar|tar|gz|tgz|bz2|xz|iso|zst|lz4|cab|tbz2|txz)$/i,
+    video: /\.(mp4|mkv|mov|webm|avi|m4v|ogv|mpeg|mpg)$/i,
+    audio: /\.(mp3|flac|wav|m4a|aac|ogg|opus|oga|aiff?|alac)$/i,
+    images: /\.(png|jpe?g|webp|gif|avif|bmp|tiff?|heic|heif|ico|jxl|svg)$/i,
     software: /\.(exe|msi|msp|msix(?:bundle)?|appx(?:bundle)?|dmg|pkg|deb|rpm)$/i
   };
   const queryRules = {
@@ -53,12 +53,20 @@ globalThis.RelayPolicy = (() => {
     for (const [group, pattern] of Object.entries(formats)) if (pattern.test(name)) return group;
     if (/^image\/(?:avif|bmp|gif|heic|jpeg|png|svg\+xml|tiff|webp)$/.test(mime)) return "images";
     if (/^video\/(?:mp4|webm|quicktime|x-matroska|x-msvideo)$/.test(mime)) return "video";
-    if (/^audio\/(?:mpeg|mp4|aac|flac|ogg|opus|wav|x-wav|webm)$/.test(mime)) return "audio";
+    if (/^audio\/(?:mpeg|mp4|aac|flac|ogg|opus|oga|aiff?|alac|wav|x-wav|webm)$/.test(mime)) return "audio";
     if (/^(?:application\/(?:pdf|epub\+zip)|text\/(?:plain|csv|rtf))$/.test(mime)) return "documents";
     if (/^application\/(?:zip|gzip|x-7z-compressed|x-rar-compressed|vnd\.rar|x-tar)$/.test(mime)) return "archives";
     return null;
   }
   const leaf = name => String(name || "").split(/[\\/]/).pop();
+  // Only an observed, direct resource can become a format choice.
+  function directResource(raw, type, ignored) {
+    let url;
+    try { url = direct(raw); } catch { return null; }
+    if (protectedPlayer(url.href) || excluded(ignored, url.href) || !queryAllowed(url) ||
+        streamType(type) || /\.(m3u8|mpd|ism|m4s)(?:$|\/)/i.test(url.pathname)) return null;
+    return url;
+  }
   function classify(item, settings) {
     if (item.danger !== "safe") return {reason: "Browser safety check"};
     let first, last;
@@ -77,7 +85,12 @@ globalThis.RelayPolicy = (() => {
     if (/\.(?:js|jse|cmd|bat|com|scr|vbs|vbe|wsf|ps1|hta|lnk|url|reg|html?)$/i.test(filename))
       return {reason: "Unsupported download type"};
     const urlLeaf = leaf(last.pathname);
-    const actualKind = kind(filename, item.mime) || kind(urlLeaf);
+    const binaryMime = /^application\/octet-stream(?:\s*;|$)/i.test(item.mime || "");
+    const binaryName = name => !name.includes(".") || /\.(?:bin|dat|safetensors|gguf|onnx|parquet|arrow|sqlite3?)$/i.test(name);
+    const actualKind = kind(filename, item.mime) || kind(urlLeaf) ||
+      (binaryMime && binaryName(filename) && binaryName(urlLeaf) ? "binary" : null);
+    if (actualKind === "binary" && settings.groups?.binary !== true)
+      return {reason: "Binary data capture requires opt-in"};
     const group = actualKind === "audio" || actualKind === "video" ? "media" : actualKind;
     // Chromium may expose MIME or basename only during filename resolution.
     if (!group) return {reason: "Unknown download type", wait: true};
@@ -97,5 +110,5 @@ globalThis.RelayPolicy = (() => {
     return /[a-z]\.[a-z]/i.test(name) && !name.endsWith(".local") && !name.endsWith(".localhost") &&
       !name.endsWith(".internal") && !name.endsWith(".lan") && !name.endsWith(".home");
   }
-  return {direct,queryAllowed,excluded,sitePattern,protectedPlayer,streamType,kind,leaf,classify};
+  return {direct,directResource,queryAllowed,excluded,sitePattern,protectedPlayer,streamType,kind,leaf,classify};
 })();
