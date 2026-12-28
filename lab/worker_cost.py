@@ -17,7 +17,7 @@ class Memory(c.Structure):
                 ("peak", c.c_size_t), ("rest", c.c_size_t * 7)]
 
 
-def measure(worker, base, digest):
+def measure(worker, base, digest, include_startup=False):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder).resolve()
         fields = [base + "/range", str(root), digest, "4", "0", "Relay/Lab", "", "15", "30"]
@@ -29,7 +29,10 @@ def measure(worker, base, digest):
             handle = c.c_void_p(int(child._handle))
             mem = Memory()
             mem.size = c.sizeof(mem)
+            startup = None
             for msg in child.stdout:
+                if startup is None:
+                    startup = time.perf_counter() - start
                 if msg.startswith(b"done "):
                     if not c.windll.psapi.GetProcessMemoryInfo(handle, c.byref(mem), mem.size):
                         raise c.WinError()
@@ -45,7 +48,8 @@ def measure(worker, base, digest):
         with (root/"hyperion.bin").open("rb") as result:
             if hashlib.file_digest(result, "sha256").hexdigest() != digest:
                 raise ValueError("download digest mismatch")
-        return elapsed, (times[2].value + times[3].value)/1e7, mem.peak/1048576
+        results = elapsed, (times[2].value + times[3].value)/1e7, mem.peak/1048576
+        return (*results, startup) if include_startup else results
 
 
 if __name__ == "__main__":
@@ -57,9 +61,9 @@ if __name__ == "__main__":
         samples = [[], []]
         for i in range(6):
             for j in (i % 2, 1 - i % 2):
-                row = measure(args.workers[j].resolve(), base, digest)
+                row = measure(args.workers[j].resolve(), base, digest, include_startup=True)
                 if i:
                     samples[j].append(row)
                     print(j, *row, flush=True)
         for worker, data in zip(args.workers, samples):
-            print(worker, "median elapsed s, CPU s, peak MiB", *map(statistics.median, zip(*data)))
+            print(worker, "median elapsed s, CPU s, peak MiB, time to first worker message s", *map(statistics.median, zip(*data)))

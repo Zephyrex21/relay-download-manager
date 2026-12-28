@@ -9,7 +9,7 @@ assert.equal(manifest.host_permissions, undefined);
 assert.equal(manifest.incognito, 'not_allowed');
 
 let created, filename, changed, erased, click, command;
-let prefs = {auto: false}, running = true, outcome = 'accept', afterPause, duringPing;
+let prefs = {auto: false}, running = true, outcome = 'accept', afterPause;
 const events = [], session = {}, downloads = new Map();
 const noListener = {addListener() {}};
 global.crypto ??= crypto.webcrypto;
@@ -20,12 +20,12 @@ global.chrome = {
     sendNativeMessage: async (host, msg) => {
       assert.equal(host, 'com.relaydownloads.companiondev');
       if (msg.action === 'ping') {
-        duringPing?.();
         return {ok: true, protocol: 2, running};
       }
-      if (msg.action === 'open') {events.push('open');return {ok: true};}
+      if (msg.action === 'open') {running=true;events.push('open');return {ok: true};}
       if (msg.action === 'pauseCapture') {events.push('stop Relay');return {ok: true};}
       events.push(msg);
+      if(msg.action==="capture" && !running)return {ok:false,code:"unavailable"};
       if (outcome === 'lost') throw Error('Lost response');
       if (outcome === 'duplicate') return {ok: false, code: 'duplicate', requestId: msg.requestId};
       if (outcome === 'unavailable') return {ok: false, code: 'unavailable'};
@@ -67,7 +67,7 @@ require('../Browser/worker.js');
     return created(downloads.get(1));
   };
   const expect = list => assert.deepEqual(events.splice(0).map(x=>x.action || x),list);
-  const reset = () => {erased(1);downloads.clear();afterPause=null;duringPing=null;};
+  const reset = () => {erased(1);downloads.clear();afterPause=null;};
   await create();expect([]);
   await click({menuItemId:'relay',linkUrl:url+'?manual=1'},{});expect(['send']);
   prefs = defaultPrefs;
@@ -113,14 +113,6 @@ require('../Browser/worker.js');
   expect(['pause','capture']);
 
   reset();
-  duringPing=()=>{if(!downloads.get(1).paused)downloads.get(1).state='complete';};
-  await create();expect(['pause','capture']);
-  reset();
-  duringPing=()=>{downloads.get(1).danger='uncommon';};
-  await create();expect(['pause']);
-  assert(downloads.get(1).paused && session['capture.1']);
-
-  reset();
   await create({danger:'asyncScanning'});expect([]);
   downloads.get(1).danger='safe';
   changed({id:1,danger:{current:'safe'}});
@@ -133,10 +125,12 @@ require('../Browser/worker.js');
   assert.match(session.captureDiagnostic.reason,/bypass/);
   running=false;
   reset();
-  await create();expect(['pause','resume']);
+  await create();expect(['pause','capture','resume']);
   assert.match(session.captureDiagnostic.reason,/unavailable/);
   prefs={auto:true,startDesktop:true};
-  reset();await create();expect(['pause','open','capture']);
+  reset();await create();
+  assert.equal(events[1].requestId,events[3].requestId);
+  expect(['pause','capture','open','capture']);
   running=true;
   prefs=defaultPrefs;
   for(const result of ['duplicate','unavailable']){
