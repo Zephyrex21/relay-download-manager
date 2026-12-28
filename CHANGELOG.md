@@ -1,5 +1,11 @@
 # Changes
 
+## 9.2.0-rc.1 · Hyperion with Companion 2.0
+
+- Improve automatic capture and recoverable browser fallback. The popup shows live progress and controls for the latest accepted transfer.
+- Add opt-in page discovery and format selection for eligible direct media, including same-origin embeds.
+- Use a separate release-candidate profile and offer a copy of the Relay 9.1 Stable library.
+
 ## 9.1.0 · Hyperion Stable with Companion
 
 - Add directly distributed Companion integration for Chrome, Edge, and Brave. Eligible HTTPS captures use Hyperion and retain a recoverable browser copy.

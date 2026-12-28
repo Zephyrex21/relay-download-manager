@@ -48,6 +48,8 @@ class Extract {
 """,encoding='ascii')
         subprocess.run([compiler,'/nologo','/platform:'+arch,'/out:extract.exe',source],cwd=root,check=True)
         versions={
+            '9.1.0':{'x64':'423155A341D8ABAAC84A5E2D13C3424E0377E77566C388846AD5EB0B520CB845',
+                     'x86':'ED60F26FD6897879554265F2E4E2BA60F5D90AFF6AB8C4F25AE38D93B8B6986B'},
             '9.0.0':{'x64':'1C3191D7F48FEC78BFA372DA13A82D0E85787299BEA25FAFEFD84E67C5B78246',
                      'x86':'2DAD51E200F69A0B31957FDDCF877779FD615AD5CFA35F6EE81AC77A4313F1C0'},
             '9.1.0-rc.1':{'x64':'6C43620FC1D95ACCBBC4E9C72F16364C2711FA977CA15EE322097D45BDBC5C96',
@@ -68,6 +70,14 @@ class Extract {
                         shutil.copyfileobj(response,output)
                 assert hashlib.sha256(setup.read_bytes()).hexdigest().upper()==checksums[arch]
                 subprocess.run([root/'extract.exe',setup],cwd=fixture,check=True)
+                if version=='9.1.0':
+                    previous_setup=fixture/'Relay-Setup.exe'
+                    if setup!=previous_setup:
+                        shutil.copyfile(setup,previous_setup)
+                    candidate=app/'bin'/('x86' if args.x86 else '')/'Relay-Setup.exe'
+                    for baseline in ([],[fixture]):
+                        subprocess.run([candidate,'/test',*baseline],check=True,timeout=90)
+                    print('PASS',arch,'isolated clean install, 9.1 setup upgrade, reinstall and uninstall',flush=True)
                 subprocess.run([compiler,'/nologo','/platform:'+arch,'/r:Relay.exe','/out:direct.exe',
                                 app/'tests/Direct.cs'],cwd=fixture,check=True)
                 old=fixture/'old-profile'
