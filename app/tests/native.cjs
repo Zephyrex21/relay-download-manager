@@ -68,6 +68,17 @@ const [root,origin,arch,denied]=process.argv.slice(2);
     assert.equal(await page.textContent('#filename'),'sample.pdf');
     assert(!(await page.textContent('#receipt')).includes('private'));
     await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Paused'));
+    await page.evaluate(()=>{
+      const native = chrome.runtime.sendNativeMessage.bind(chrome.runtime);
+      window.statusRequests=0;
+      chrome.runtime.sendNativeMessage=(host, message)=>{
+        if (message.action==='queueStatus' && ++window.statusRequests===1)
+          return Promise.resolve({ok:false,code:'unavailable'});
+        return native(host,message);
+      };
+    });
+    await page.locator('#recheck').click();
+    await page.waitForFunction(()=>window.statusRequests>=2 && !document.querySelector('#liveQueue').hidden);
     await page.getByRole('button',{name:'Resume',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Queued'));
     await page.getByRole('button',{name:'Pause',exact:true}).click();
@@ -91,12 +102,13 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       if(req.url==='/redirect'){
         res.writeHead(302,{Location:'/fetch?id=12'});res.end();return;
       }
-      if(req.url==='/picture.svg'){
+      if(req.url.startsWith('/picture.svg')){
         res.writeHead(200,{'Content-Type':'image/svg+xml'});
         res.end('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="130"><rect width="240" height="130" fill="#3277dd"/></svg>');return;
       }
-      res.writeHead(200,{'Content-Type':'application/zip','Content-Length':2097152,
-        'Content-Disposition':'attachment; filename="capture.zip"'});
+      const dynamic=req.url==='/dynamic?id=21';
+      res.writeHead(200,{'Content-Type':dynamic?'application/x-zip-compressed':'application/zip','Content-Length':2097152,
+        'Content-Disposition':dynamic?'attachment; filename="desktop-archive"':'attachment; filename="capture.zip"'});
       let sent=0;
       const tick=()=>{
         const block=Buffer.alloc(16384);sent+=block.length;
@@ -117,6 +129,15 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       await worker.evaluate(async()=>{
         await chrome.storage.local.set({overlay:true});
         await scheduleMedia();
+        const sendOriginal = chrome.runtime.sendNativeMessage.bind(chrome.runtime);
+        chrome.runtime.sendNativeMessage = async (host, message) => {
+          const reply = await sendOriginal(host, message);
+          if (message.action === 'capture' && reply.ok) {
+            chrome.runtime.sendNativeMessage = sendOriginal;
+            throw Error('Discarded receipt after actual queue acceptance');
+          }
+          return reply;
+        };
       });
       const requestList=()=>worker.evaluate(async()=>chrome.downloads.search({orderBy:['-startTime'],limit:1}));
       const waitDownload=async name=>{
@@ -155,6 +176,16 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       const restarted=browser.serviceWorkers()[0] || worker;
       assert.equal(await restarted.evaluate(()=>globalThis.fixtureBeforeStop),undefined);
       await worker.evaluate(id=>chrome.downloads.cancel(id),download.id);
+      await tab.evaluate(()=>{
+        const link=document.createElement('a');
+        link.href='/dynamic?id=21';
+        link.textContent='Dynamically inserted attachment';
+        document.body.append(link);
+      });
+      const inserted=await waitDownload('Dynamically inserted attachment');
+      await page.waitForFunction(()=>document.querySelector('#filename').textContent==='desktop-archive');
+      assert((await requestList())[0].paused);
+      await worker.evaluate(id=>chrome.downloads.cancel(id),inserted.id);
 
       const privateItem=await waitDownload('Private attachment');
       await page.waitForFunction(()=>document.querySelector('#diagnostic').textContent.includes('Private or unsupported'));
@@ -235,6 +266,6 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       assert(videos.files.some(x=>x.url.endsWith('?width=120') && x.kind==='images'));
       assert(!videos.files.some(x=>x.url.endsWith('/stream')));
     } finally {server.closeAllConnections();server.close();}
-    console.log('PASS',arch,'origin authorization, filename/MIME handoff, safe redirect, worker restart, fallback, bypass, offline, dynamic media and overlay');
+    console.log('PASS',arch,'origin authorization, lost receipt recovery, dynamic attachment, safe redirect, worker restart, fallback, offline and media overlay');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -357,6 +357,7 @@ public partial class Engine {
                     return new {ok=true,requestId,state="Canceled"};
             }
             return new {ok=true,requestId,state=job.Busy && job.Stop?"Pausing":job.State,
+                name=job.Name,folder=Path.GetFileName(job.Folder.TrimEnd('\\')),engine=job.Hyperion?"Hyperion":"Standard",
                 done=Interlocked.Read(ref job.Done),total=Interlocked.Read(ref job.Total),
                 speed=job.Busy?Interlocked.Read(ref job.Speed):0L,
                 pause=action=="queueStatus" && pause,resume=action=="queueStatus" && resume,

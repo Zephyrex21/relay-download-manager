@@ -79,16 +79,7 @@
       scanTimer = 0;
       for (const root of pending) scan(root, 32);
       pending.clear();
-      if (current) {
-        const latest = detect(current.element);
-        if (!latest) hide();
-        else {
-          current = latest;
-          refreshChoices(latest);
-          details.textContent = latest.detail;
-          pingPlacement();
-        }
-      }
+      if (current) updateOverlay(current.element);
     }, 100);
   }
   const observer = new MutationObserver(mutations);
@@ -173,6 +164,19 @@
     if (item.formats.some(f => f.url === previous)) choices.value = previous;
     choices.hidden = item.formats.length < 2;
   }
+  function updateOverlay(element) {
+    const latest = detect(element);
+    if (!latest) return hide();
+    const changed = current.url !== latest.url || current.detail !== latest.detail ||
+      latest.formats.length !== current.formats.length || latest.formats.some((option, index) =>
+        option.url !== current.formats[index].url || option.detail !== current.formats[index].detail);
+    current = latest;
+    if (changed) {
+      refreshChoices(latest);
+      details.textContent = latest.detail;
+    }
+    pingPlacement();
+  }
   function show(event) {
     if (!enabled || document.fullscreenElement || top.document.fullscreenElement || !event.isTrusted) return;
     const element = event.target instanceof Element && event.target.closest(selector);
@@ -215,11 +219,9 @@
   for (const name of ["load", "loadedmetadata", "emptied", "encrypted"]) {
     document.addEventListener(name, event => {
       if (!enabled || !event.target.matches?.("img,video,audio")) return;
-      if (name === "encrypted") {
-        protectedMedia.add(event.target);
-        if (current?.element === event.target) hide();
-      }
+      if (name === "encrypted") protectedMedia.add(event.target);
       index(event.target);
+      if (current?.element === event.target) updateOverlay(event.target);
     }, true);
   }
   document.addEventListener("pointerover", show, {passive: true});

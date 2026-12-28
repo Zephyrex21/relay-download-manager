@@ -9,7 +9,7 @@ assert.equal(manifest.host_permissions, undefined);
 assert.equal(manifest.incognito, 'not_allowed');
 
 let created, filename, changed, erased, click, command;
-let prefs = {auto: false}, running = true, outcome = 'accept', afterPause;
+let prefs = {auto: false}, running = true, outcome = 'accept', afterPause, afterPausePrefs;
 const events = [], session = {}, downloads = new Map();
 const noListener = {addListener() {}};
 global.crypto ??= crypto.webcrypto;
@@ -25,8 +25,11 @@ global.chrome = {
       if (msg.action === 'open') {running=true;events.push('open');return {ok: true};}
       if (msg.action === 'pauseCapture') {events.push('stop Relay');return {ok: true};}
       events.push(msg);
+      if (msg.action === 'queueStatus') return outcome === 'lost-accepted'
+        ? {ok:true,requestId:msg.requestId,name:'recovered.zip',state:'Queued',engine:'Hyperion'}
+        : {ok:false,requestId:msg.requestId,code:'missing'};
       if(msg.action==="capture" && !running)return {ok:false,code:"unavailable"};
-      if (outcome === 'lost') throw Error('Lost response');
+      if (outcome.startsWith('lost')) throw Error('Lost response');
       if (outcome === 'duplicate') return {ok: false, code: 'duplicate', requestId: msg.requestId};
       if (outcome === 'unavailable') return {ok: false, code: 'unavailable'};
       return {ok: true, requestId: msg.requestId, name: 'test.zip', state: 'Queued'};
@@ -47,7 +50,7 @@ global.chrome = {
     onChanged: {addListener: listener => changed = listener},
     onErased: {addListener: listener => erased = listener},
     search: async ({id}) => downloads.has(id) ? [downloads.get(id)] : [],
-    pause: async id => {events.push('pause');Object.assign(downloads.get(id),{paused:true},afterPause);},
+    pause: async id => {events.push('pause');Object.assign(downloads.get(id),{paused:true},afterPause);if(afterPausePrefs)prefs=afterPausePrefs;},
     resume: async id => {events.push('resume');downloads.get(id).paused=false;}
   }
 };
@@ -61,13 +64,20 @@ require('../Browser/worker.js');
   const opted={auto:true,groups:{binary:true}};
   assert.equal(RelayPolicy.classify(binary,opted).name,'weights.gguf');
   assert.equal(RelayPolicy.classify({...binary,filename:'payload.ps1'},opted).url,undefined);
+  const attachment = {...offer,filename:'attachment',url:'https://example.invalid/get?id=42'};
+  for (const mime of ['application/x-zip-compressed', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']) {
+    assert.equal(RelayPolicy.classify({...attachment,mime},defaultPrefs).url,attachment.url);
+  }
+  assert.match(RelayPolicy.classify({...offer, url:url+'?id=12&'},defaultPrefs).reason,/parameters/);
+  assert.match(RelayPolicy.classify({...offer, url:'https://example.invalid/installer%2Eexe', mime:'image/png'},defaultPrefs).reason,/Installer/);
+  assert.equal(RelayPolicy.classify({...offer, url:'https://example.invalid/stream.mpd',mime:'video/mp4'},defaultPrefs).url,undefined);
   assert.equal(RelayPolicy.directResource('https://example.invalid/file','application/dash+xml',''),null);
   const create = async overrides => {
     downloads.set(1,{...offer,...overrides});
     return created(downloads.get(1));
   };
   const expect = list => assert.deepEqual(events.splice(0).map(x=>x.action || x),list);
-  const reset = () => {erased(1);downloads.clear();afterPause=null;};
+  const reset = () => {erased(1);downloads.clear();afterPause=afterPausePrefs=null;};
   await create();expect([]);
   await click({menuItemId:'relay',linkUrl:url+'?manual=1'},{});expect(['send']);
   prefs = defaultPrefs;
@@ -139,10 +149,21 @@ require('../Browser/worker.js');
     assert(!session['capture.1']);
   }
   reset();outcome='lost';
-  await create();expect(['pause','capture']);
+  await create();expect(['pause','capture','queueStatus']);
   assert(downloads.get(1).paused && session['capture.1']);
   assert.match(session.captureDiagnostic.reason,/Unconfirmed/);
-  reset();outcome='accept';afterPause={danger:'uncommon'};
+  reset();outcome='lost-accepted';
+  await create();
+  assert.equal(events[1].requestId,events[2].requestId);
+  expect(['pause','capture','queueStatus']);
+  assert.equal(session.receipt.name,'recovered.zip');
+  assert.equal(session.receipt.engine,'Hyperion');
+  assert(downloads.get(1).paused);
+  reset();outcome='accept';afterPausePrefs={auto:false};
+  await create();expect(['pause','resume']);
+  assert.match(session.captureDiagnostic.reason,/turned off/);
+  assert(!downloads.get(1).paused);
+  reset();prefs=defaultPrefs;afterPause={danger:'uncommon'};
   await create();expect(['pause']);
   console.log('PASS capture events, resolved metadata, safe redirect/query policy, bypass, optional launch and recoverable handoff');
 })().catch(e=>{console.error(e); process.exitCode=1;});

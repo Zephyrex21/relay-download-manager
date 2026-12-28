@@ -88,9 +88,9 @@ $('openDesktop').onclick = async () => {
   } catch { $('last').textContent = 'Could not open Relay. Start it from the Windows Start menu.'; }
   await checkConnection();
 };
-let supportsQueue=false, queueId, timer, queueBusy=false;
+let supportsQueue=false, queueId, timer, queueBusy=false, retriedStatus=false;
 checkConnection();
-$('recheck').onclick=checkConnection;
+$('recheck').onclick=()=>{retriedStatus=false;checkConnection();};
 
 function recoverable(item, copy) {
   return item && !item.incognito && item.id === copy.id && item.startTime === copy.start &&
@@ -160,6 +160,7 @@ async function showFallback() {
 function renderReceipt(receipt) {
   if (queueId!==receipt?.requestId) {
     queueId=receipt?.requestId;
+    retriedStatus=false;
     $('liveQueue').hidden=true;
     trackQueue();
   }
@@ -186,9 +187,11 @@ async function refreshQueue(action='queueStatus') {
     if (requestId!==queueId) {trackQueue();return;}
     if (data?.requestId!==requestId || !data.ok) {
       if (data?.code==='blocked') {trackQueue();return;}
+      if (data?.code==='unavailable' || data?.code==='unconfirmed') throw Error('Queue unreachable');
       $('liveQueue').hidden=true;
       return;
     }
+    retriedStatus=false;
     $('liveQueue').hidden=false;
     const label=[data.state,Number.isSafeInteger(data.done)?bytes(data.done):null,
       data.speed>0 ? bytes(data.speed)+'/s' : null].filter(Boolean).join(' · ');
@@ -200,8 +203,13 @@ async function refreshQueue(action='queueStatus') {
     else bar.removeAttribute('value');
     for (const id of Object.keys(controls)) $(id).hidden=!data[id.replace('Job','')];
     if (!['Completed','Canceled'].includes(data.state)) trackQueue(action==='queueStatus'?2400:150);
-  } catch { $('liveQueue').hidden=true; }
-  finally {queueBusy=false;}
+  } catch {
+    if (requestId !== queueId) {trackQueue();return;}
+    if (action === 'queueStatus' && !retriedStatus) {
+      retriedStatus = true;
+      trackQueue(1200);
+    } else $('liveQueue').hidden = true;
+  } finally {queueBusy=false;}
 }
 for (const [id,action] of Object.entries(controls)) $(id).onclick=()=>{
   if (action==='queueCancel' && !confirm('Cancel this Relay transfer and discard its saved parts? Any browser copy is kept.')) return;
@@ -222,7 +230,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 let files=[],selected=new Set(),sending=false;
 const groups=["documents","archives","media","images","software","binary"];
 chrome.storage.local.get(["groups","minKB","ignored","startDesktop","inspectWave"]).then(prefs=>{
-  for(const name of groups)$(name).checked=(name==='software'||name==='binary') ? prefs.groups?.software===true : prefs.groups?.[name]!==false;
+  for(const name of groups)$(name).checked=(name==='software'||name==='binary') ? prefs.groups?.[name]===true : prefs.groups?.[name]!==false;
   $('minKB').value=prefs.minKB||0;
   $('inspectWave').checked=!!prefs.inspectWave; $('startDesktop').checked=!!prefs.startDesktop;
   $('ignored').value=prefs.ignored||'';

@@ -14,7 +14,7 @@ for browser in [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),P
         bridge="""<script>
         window.addEventListener("error",e=>document.body.setAttribute("data-error",e.message));
         window.addEventListener("unhandledrejection",e=>document.body.setAttribute("data-error",String(e.reason)));
-        const cfg={auto:true,groups:{images:false},minKB:12,ignored:"mirror.invalid"};
+        const cfg={auto:true,groups:{images:false,binary:true},minKB:12,ignored:"mirror.invalid"};
         const sent=[];let resumed=false;
         const fallback={id:8,key:"capture:8:today",start:"today"};
         let notify;
@@ -33,7 +33,7 @@ for browser in [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),P
         check="""<script>
         window.addEventListener("load",async()=>{
           const by=id=>document.getElementById(id);
-          if(!by('auto').checked||by('software').checked||by('images').checked||by('minKB').value!=="12")return;
+          if(!by('auto').checked||by('software').checked||!by('binary').checked||by('images').checked||by('minKB').value!=="12")return;
           if(!by("connection").textContent.includes("x86")||by("fallback").hidden)return;
           await by("fallbackList").querySelector("button:last-child").onclick();
           await new Promise(resolve=>setTimeout(resolve,0));
@@ -41,7 +41,7 @@ for browser in [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),P
           document.querySelector("details").open=true;
           by("ignored").value="SAMPLES.invalid";
           await by("saveRules").onclick();
-          if(cfg.ignored!=="samples.invalid")return;
+          if(cfg.ignored!=="samples.invalid"||!cfg.groups.binary||cfg.groups.software)return;
           await by("scan").onclick();
           by("type").value="Documents";by("type").onchange();by("all").click();
           await by("send").onclick();
