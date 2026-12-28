@@ -114,6 +114,9 @@ internal static class BrowserBridge {
                 case "ping": case "open":
                     if(url!=null || id!=null)throw new InvalidDataException();
                     break;
+                case "queueStatus": case "queuePause": case "queueResume": case "queueCancel":
+                    if(url!=null || id==null)throw new InvalidDataException();
+                    break;
                 case "pauseCapture": case "checkCapture":
                     if(url!=null || !request.CaptureId)throw new InvalidDataException();
                     break;
@@ -142,7 +145,7 @@ internal static class BrowserBridge {
     static JavaScriptSerializer Serializer(){
         return new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=4};
     }
-    public static void Listen(string channel,Func<string,string,bool,string,long,Job> accept,Action open,Func<string,bool> completed){
+    public static void Listen(string channel,Func<string,string,bool,string,long,Job> accept,Action open,Func<string,bool> completed,Func<string,string,object> queue){
         var acl=new PipeSecurity();
         acl.SetAccessRuleProtection(true,false);
         acl.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User,PipeAccessRights.FullControl,AccessControlType.Allow));
@@ -159,6 +162,10 @@ internal static class BrowserBridge {
                                 open();Write(server,"{\"ok\":true}");continue;
                             }
                             if(request.Action=="ping")throw new InvalidDataException();
+                            if(request.Action.StartsWith("queue",StringComparison.Ordinal)){
+                                Write(server,serializer.Serialize(queue(request.Action,request.Id)));
+                                continue;
+                            }
                             if(request.Action=="checkCapture"){
                                 Write(server,serializer.Serialize(new {ok=true,requestId=request.Id,completed=completed(request.Id)}));
                                 continue;
@@ -182,9 +189,9 @@ internal static class BrowserBridge {
         }){IsBackground=true};
         worker.Start();
     }
-    public static void Start(Func<string,string,bool,string,long,Job> accept,Action open,Func<string,bool> completed) {
-        if(Enabled)Listen(Channel,accept,open,completed);
-        else ListenAfterEnable=()=>Listen(Channel,accept,open,completed);
+    public static void Start(Func<string,string,bool,string,long,Job> accept,Action open,Func<string,bool> completed,Func<string,string,object> queue) {
+        if(Enabled)Listen(Channel,accept,open,completed,queue);
+        else ListenAfterEnable=()=>Listen(Channel,accept,open,completed,queue);
     }
     public static Action ListenAfterEnable;
     static bool Running(){
@@ -203,7 +210,7 @@ internal static class BrowserBridge {
             bool ready=!launch || Enabled;
             bool running=ready && (!launch || Running());
             if(request.Action=="ping"){
-                Write(output,serializer.Serialize(new {ok=ready,running,protocol=2,version=Release.Label,arch=Release.Architecture}));
+                Write(output,serializer.Serialize(new {ok=ready,running,protocol=2,queue=true,version=Release.Label,arch=Release.Architecture}));
                 return ready;
             }
             if(!ready)throw new InvalidOperationException();
@@ -221,7 +228,7 @@ internal static class BrowserBridge {
                     bool ok=(bool)reply["ok"];
                     if(request.Id!=null && (string)reply["requestId"]!=request.Id)
                         throw new InvalidDataException();
-                    if(!ok && (string)reply["code"]!="duplicate" && (string)reply["code"]!="missing")throw new InvalidDataException();
+                    if(!ok && (string)reply["code"]!="duplicate" && (string)reply["code"]!="missing" && (string)reply["code"]!="blocked")throw new InvalidDataException();
                     Write(output,receipt);
                     return ok;
                 }

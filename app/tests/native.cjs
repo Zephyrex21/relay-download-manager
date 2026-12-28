@@ -10,6 +10,25 @@ const [root,origin,arch,denied]=process.argv.slice(2);
     const worker=browser.serviceWorkers()[0]||await browser.waitForEvent('serviceworker',{timeout:10000});
     assert(worker.url().startsWith(origin));
     await assert.rejects(worker.evaluate(host=>chrome.runtime.sendNativeMessage(host,{action:'ping'}),denied),/access.*forbidden/i);
+    if (process.env.RELAY_TEST_HANDOFF_TIMING === '1') {
+      const medians = await worker.evaluate(async()=>{
+        const samples = [[],[]];
+        for (let i=0;i<11;i++) {
+          for(const mode of [i%2,1-i%2]){
+            const start = performance.now();
+            if (mode===0 && !(await chrome.runtime.sendNativeMessage(native,{action:'ping'})).running)
+              throw Error('Desktop fixture unavailable');
+            const receipt = await send('https://example.invalid/bench-'+i+'-'+mode+'.zip',
+              'capture:'+crypto.randomUUID(),'capture',{name:'fixture.zip'});
+            if (!receipt.ok) throw Error('Queue acceptance failed');
+            if (i>0) samples[mode].push(performance.now()-start);
+          }
+        }
+        return samples.map(values=>{values.sort((a,b)=>a-b);return (values[4]+values[5])/2;});
+      });
+      console.log('Median native handoff milliseconds, Dev 5 ping + capture and Dev 6 capture', ...medians);
+      return;
+    }
     const page=await browser.newPage();
     await page.goto(origin+'popup.html');
     await page.waitForFunction(()=>document.querySelector('#connection').dataset.ready==='true',null,{timeout:8000});
@@ -48,6 +67,14 @@ const [root,origin,arch,denied]=process.argv.slice(2);
     await page.waitForSelector('#receipt:not([hidden])',{timeout:5000});
     assert.equal(await page.textContent('#filename'),'sample.pdf');
     assert(!(await page.textContent('#receipt')).includes('private'));
+    await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Paused'));
+    await page.getByRole('button',{name:'Resume',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Queued'));
+    await page.getByRole('button',{name:'Pause',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Paused'));
+    page.once('dialog',dialog=>dialog.accept());
+    await page.getByRole('button',{name:'Cancel Relay transfer',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Canceled'));
     await worker.evaluate(async()=>{
       await chrome.storage.local.set({auto:true,overlay:false});
     });

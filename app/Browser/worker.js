@@ -59,7 +59,7 @@ async function send(raw, requestId = crypto.randomUUID(), action = "send", metad
 }
 function status(message, receipt) {
   return chrome.storage.session.set({last: message, receipt: receipt?.name ? {
-    name: receipt.name, folder: receipt.folder, state: receipt.state, engine: receipt.engine, at: Date.now()
+    requestId:receipt.requestId, name: receipt.name, folder: receipt.folder, state: receipt.state, engine: receipt.engine, at: Date.now()
   } : null});
 }
 function diagnostic(reason) {
@@ -159,24 +159,33 @@ async function capture(item, retries) {
   if (paused.danger !== "safe") return diagnostic("Browser safety check");
   const final = policy.classify(paused, settings);
   if (!final.url) return resume(final.reason);
-  const ready = await chrome.runtime.sendNativeMessage(native, {action: "ping"}).catch(() => null);
-  if (!ready?.ok || ready.protocol !== 2 || !ready.running && !settings.startDesktop)
-    return resume(ready?.ok && ready.protocol !== 2 ? "Compatible Relay Desktop required" : "Relay Desktop unavailable");
-  if (!ready.running) {
+  // The host checks registration and the running desktop before writing to the pipe.
+  // Avoid a second native process and only launch after a definite non-delivery.
+  const submit = async decision => {
+    const metadata = {};
+    if (decision.name) metadata.name = decision.name;
+    if (decision.size !== null) metadata.size = String(decision.size);
+    try { return await send(decision.url, copy.key, "capture", metadata); }
+    catch (error) {
+      const missing = /^Specified native messaging host not found\.?$/i.test(error?.message || "");
+      return {code: missing ? "unavailable" : "unconfirmed", missing};
+    }
+  };
+  let receipt = await submit(final);
+  if (receipt.code === "unavailable" && !receipt.missing && settings.startDesktop) {
+    if ((await browserCopy(copy))?.danger !== "safe") return diagnostic("Browser download changed before handoff");
     const open = await chrome.runtime.sendNativeMessage(native, {action: "open"}).catch(() => null);
     if (!open?.ok) return resume("Relay Desktop could not start");
+    const held = await browserCopy(copy);
+    if (!held || held.danger !== "safe") return diagnostic("Browser download changed before handoff");
+    const confirmed = policy.classify(held, await chrome.storage.local.get(settingsKeys));
+    if (!confirmed.url) return resume(confirmed.reason);
+    receipt = await submit(confirmed);
   }
-  const held = await browserCopy(copy);
-  if (!held || held.danger !== "safe") return diagnostic("Browser download changed before handoff");
-  const confirmed = policy.classify(held, settings);
-  if (!confirmed.url) return resume(confirmed.reason);
-  const metadata = {};
-  if (confirmed.name) metadata.name = confirmed.name;
-  if (confirmed.size !== null) metadata.size = String(confirmed.size);
-  const receipt = await send(confirmed.url, copy.key, "capture", metadata).catch(() => ({code: "unconfirmed"}));
-  if ((receipt.ok || receipt.code === "unconfirmed") && !await browserCopy(copy)) {
+  const retained = await browserCopy(copy);
+  if ((receipt.ok || receipt.code === "unconfirmed") && (!retained || retained.danger !== "safe")) {
     await chrome.runtime.sendNativeMessage(native, {action: "pauseCapture", requestId: copy.key}).catch(() => {});
-    await chrome.storage.session.remove(key);
+    if (!retained) await chrome.storage.session.remove(key);
     return diagnostic("Browser download changed during handoff");
   }
   if (receipt.ok) {
