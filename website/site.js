@@ -320,11 +320,10 @@ addEventListener('scroll',requestScrollUpdate,{passive:true});
 addEventListener('resize',requestScrollUpdate,{passive:true});
 if ('IntersectionObserver' in window) {
   if (!reducedMotion.matches) {
-    document.documentElement.classList.add('motion-ready');
     const revealObserver = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
+          entry.target.classList.add('reveal-enter');
           revealObserver.unobserve(entry.target);
         }
       }
@@ -493,12 +492,15 @@ $('#sim-engine').addEventListener('change',event => {
 });
 $('.theme').addEventListener('click',drawChart);
 addEventListener('resize',drawChart,{passive:true});
-whenNear(consoleBox,()=>{context=canvas.getContext('2d');drawChart();});
-buildRangeMap();
-if(reducedMotion.matches)downloaded=48;
-renderTransfer();
-scene(consoleBox,tickTransfer,150,(running,held)=>{
-  if(simState!=='complete') setSimState(running?'running':held?'paused':'ready');
+whenNear(consoleBox,()=>{
+  context=canvas.getContext('2d');
+  if(reducedMotion.matches)downloaded=48;
+  buildRangeMap();
+  scene(consoleBox,tickTransfer,150,(running,held)=>{
+    const next=running?'running':held?'paused':'ready';
+    if(simState!=='complete' && simState!==next) setSimState(next);
+  });
+  renderTransfer();
 });
 
 const surface=$('#globe');
