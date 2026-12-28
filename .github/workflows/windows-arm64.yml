@@ -1,0 +1,73 @@
+name: Validate Windows ARM64 preview
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'hyperion/**'
+      - 'build-hyperion.ps1'
+      - '.github/workflows/windows-arm64.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build the ARM64 desktop, installer and worker
+        shell: pwsh
+        run: |
+          if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'ARM64 Windows required' }
+          ./build-hyperion.ps1 -Arm64
+      - name: Verify native package and embedded payloads
+        run: python app/tests/packages.py --arm64
+      - name: Exercise installation, reinstall and uninstall
+        shell: pwsh
+        run: |
+          $setup = Start-Process (Resolve-Path app/bin/arm64/Relay-Setup.exe) -ArgumentList '/test' -Wait -PassThru
+          if ($setup.ExitCode) { throw "Installer test failed with exit code $($setup.ExitCode)" }
+      - name: Verify transfer integrity, retry, pause and checkpoint recovery
+        run: python app/tests/direct.py --arm64
+      - name: Verify copying and rolling back a published x64 9.2 profile
+        run: python app/tests/direct.py --arm64 --migration
+      - name: Verify the Companion handoff in native Edge
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/relay-edge" --no-audit --no-fund playwright-core@1.66.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:NODE_PATH = "$env:RUNNER_TEMP/relay-edge/node_modules"
+          $edge = @("${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe", "$env:ProgramFiles/Microsoft/Edge/Application/msedge.exe") |
+            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (!$edge) { throw 'Microsoft Edge is missing from the ARM64 runner' }
+          $pe = [IO.File]::ReadAllBytes($edge)
+          $machine = [BitConverter]::ToUInt16($pe,[BitConverter]::ToInt32($pe,60)+4)
+          if ($machine -notin 0xaa64,0xa641,0xa64e) { throw "Edge is not an ARM64 image ($machine)" }
+          $env:RELAY_TEST_CHROMIUM = $edge
+          python app/tests/native.py --arm64
+      - name: Stage preview distribution and checksums
+        shell: pwsh
+        run: |
+          $source = 'app/bin/releases/9.2.1-arm64.1'
+          $output = New-Item -ItemType Directory -Force -Path 'app/bin/arm64-preview'
+          $files = 'Relay-9.2.1-arm64.1-arm64-Setup.exe','Relay-Companion-9.2.1-arm64.1.zip'
+          $checksums = foreach ($name in $files) {
+            Copy-Item -LiteralPath (Join-Path $source $name) -Destination $output.FullName
+            "$((Get-FileHash -LiteralPath (Join-Path $output.FullName $name)).Hash)  $name"
+          }
+          $checksums | Set-Content -LiteralPath (Join-Path $output.FullName 'SHA256SUMS.txt') -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-windows-arm64-preview
+          path: app/bin/arm64-preview/
+          if-no-files-found: error

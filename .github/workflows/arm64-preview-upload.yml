@@ -1,0 +1,55 @@
+name: Upload validated ARM64 preview
+on:
+  push:
+    branches: [release/arm64-preview-upload]
+    paths: ['.github/workflows/arm64-preview-upload.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v9.2.1-arm64.1
+      VALIDATED_COMMIT: b800c2de157ae67e00c732f07bf7ea0d57001051
+    steps:
+      - name: Verify validation gate
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52275969176" |
+            jq -e --arg sha "$VALIDATED_COMMIT" '.conclusion == "success" and .head_sha == $sha'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52275969176
+          name: relay-windows-arm64-preview
+          path: preview
+      - name: Upload and verify the unsigned preview
+        working-directory: preview
+        run: |
+          set -euo pipefail
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 3
+          sha256sum --check SHA256SUMS.txt
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" |
+            jq -ce --arg tag "$TAG" --arg sha "$VALIDATED_COMMIT" '.[] | select(.tag_name == $tag and .draft and .prerelease and .target_commitish == $sha)')
+          id=$(jq -r .id <<< "$draft")
+          for file in Relay-9.2.1-arm64.1-arm64-Setup.exe Relay-Companion-9.2.1-arm64.1.zip SHA256SUMS.txt; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" |
+              jq -c --arg file "$file" '.[] | select(.name == $file)')
+            if [[ -n "$asset" ]] && jq -e '.state == "starter" and .digest == null' <<< "$asset" >/dev/null; then
+              incomplete=$(jq -r .id <<< "$asset")
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$incomplete"
+              asset=''
+            fi
+            if [[ -z "$asset" ]]; then
+              gh release upload "$TAG" "$file" --repo "$GITHUB_REPOSITORY"
+              asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" |
+                jq -ce --arg file "$file" '.[] | select(.name == $file)')
+            fi
+            jq -e --arg digest "$digest" '.digest == $digest and .state == "uploaded"' <<< "$asset"
+          done
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -F prerelease=true -f make_latest=false |
+            jq -e '.draft == false and .prerelease == true'

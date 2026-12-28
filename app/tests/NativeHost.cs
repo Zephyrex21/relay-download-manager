@@ -3,10 +3,29 @@
 using System;
 using System.IO;
 using System.Reflection;
+using Microsoft.Win32;
 using Relay;
 class NativeHost {
-    static int Main(){
+    static int Main(string[] args){
         var bridge=typeof(Engine).Assembly.GetType("Relay.BrowserBridge",true);
+        if(args.Length==1 && args[0]=="--arm64-registration"){
+            var keys=new[]{@"Google\Chrome",@"Microsoft\Edge",@"BraveSoftware\Brave-Browser"};
+            foreach(string browser in keys)
+                using(var key=Registry.CurrentUser.OpenSubKey(@"Software\"+browser+@"\NativeMessagingHosts\com.relaydownloads.companion92arm"))
+                    if(key!=null)throw new InvalidOperationException("ARM64 preview registration fixture requires a clean profile.");
+            try{
+                bridge.GetMethod("Enable").Invoke(null,null);
+                if(!(bool)bridge.GetProperty("Enabled").GetValue(null,null))throw new InvalidOperationException("Preview host registration failed.");
+                string extension=(string)bridge.GetField("Extension").GetValue(null);
+                if(!File.ReadAllText(Path.Combine(extension,"worker.js")).Contains("com.relaydownloads.companion92arm"))
+                    throw new InvalidDataException("Bundled Companion targets the wrong native host.");
+            }finally{
+                bridge.GetMethod("Disable").Invoke(null,null);
+            }
+            if((bool)bridge.GetProperty("Enabled").GetValue(null,null))throw new InvalidOperationException("Preview host was not disconnected.");
+            Console.WriteLine("PASS isolated ARM64 preview registration, bundled extension and disconnect");
+            return 0;
+        }
         var channel="relay-fixture-"+Guid.NewGuid().ToString("N");
         var folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Inbox");
         var engine=new Engine(folder);
