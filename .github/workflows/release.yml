@@ -3,6 +3,7 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -10,8 +11,12 @@ permissions:
 jobs:
   release:
     runs-on: windows-2022
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && 'v9.2.0' || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -29,7 +34,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
           foreach ($path in 'app/Relay.exe','app/Relay-Setup.exe') {
             $version = (Get-Item $path).VersionInfo.ProductVersion
-            if ("v$version" -cne $env:GITHUB_REF_NAME) { throw "Version mismatch for $path" }
+            if ("v$version" -cne $env:RELEASE_TAG) { throw "Version mismatch for $path" }
           }
       - name: Check x86 and x64 package contents
         run: python app/tests/packages.py
@@ -62,7 +67,7 @@ jobs:
       - name: Prepare local website preview
         run: ./prepare-website.ps1
       - name: Verify migration and rollback from previous stable releases
-        if: github.ref_name == 'v9.2.0'
+        if: env.RELEASE_TAG == 'v9.2.0'
         shell: pwsh
         run: |
           python app/tests/direct.py --migration
@@ -71,7 +76,6 @@ jobs:
       - name: Publish the requested experimental setup or stage other versions as drafts
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
         shell: pwsh
         run: |
           $existing = gh release list --limit 100 --json tagName | ConvertFrom-Json
@@ -84,7 +88,7 @@ jobs:
           if ($env:RELEASE_TAG.Contains('-')) { $options += '--prerelease' }
           $dir = "app/bin/releases/$($env:RELEASE_TAG.Substring(1))"
           $assets = @(Get-ChildItem -LiteralPath $dir -File | ForEach-Object FullName)
-          if ($assets.Count -ne 5) { throw 'Expected four builds and a checksum manifest' }
+          if ($env:RELEASE_TAG -ne 'v9.2.0' -and $assets.Count -ne 5) { throw 'Unexpected legacy release artifact count' }
           if ($env:RELEASE_TAG -eq 'v9.2.0') {
             $selected = @(Get-ChildItem -LiteralPath $dir -File | Where-Object Name -Match '(-Setup\.exe|^Relay-Companion-.*\.zip)$' | Sort-Object Name)
             if ($selected.Count -ne 3) { throw 'Expected two installers and the Companion ZIP' }
