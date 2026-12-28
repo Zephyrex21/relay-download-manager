@@ -11,13 +11,20 @@ function createGlobe(surface) {
   const random = i => Math.abs(sin(i*713.5)*2143)%1;
   const point = (lat,lon) => [cos(lat)*sin(lon),-sin(lat),cos(lat)*cos(lon)];
   const land = [], ocean = [];
-  for(let band=0; band<135; band++) {
-    const lat = (band+.5)*180/135-90;
+  const compact=surface.clientWidth<560;
+  const bands=compact?76:108;
+  const density=compact?138:214;
+  for(let band=0; band<bands; band++) {
+    const lat = (band+.5)*180/bands-90;
     const row = landBands[Math.floor(lat+90)];
-    const count = Math.round(270*cos(lat*rad));
+    const count = Math.round(density*cos(lat*rad));
     for(let i=0;i<count;i++) {
       const lon = (i+.5)*360/count-180;
-      const solid = row.filter(x=>x<lon*10).length%2;
+      let solid=false;
+      for(const edge of row){
+        if(edge>=lon*10)break;
+        solid=!solid;
+      }
       if (!solid && (i%2 || band%2)) continue;
       (solid ? land : ocean).push(point(lat*rad,lon*rad));
     }
@@ -101,7 +108,7 @@ function createGlobe(surface) {
     ctx.restore();
   }
   return function render(t,light) {
-    const dpr=Math.min(2,devicePixelRatio||1);
+    const dpr=Math.min(compact?1:1.5,devicePixelRatio||1);
     const width=Math.round(surface.clientWidth*dpr);
     const height=Math.round(surface.clientHeight*dpr);
     if(!width || !height) return;
@@ -126,7 +133,7 @@ function createGlobe(surface) {
     glow(0,0,299,light?'#487aff76':'#174fff95');
     glow(108,-105,170,light?'#429bff90':'#006cffe3');
     glow(-125,105,163,light?'#a06bff53':'#512dff9a');
-    for(let i=0;i<150;i++){
+    for(let i=0;i<(compact?60:100);i++){
       const r=211+random(i)*120;
       const x=r*cos(i*13+t*.025), y=r*sin(i*13+t*.025);
       ctx.globalAlpha=.4+.33*sin(i*274+t*2);

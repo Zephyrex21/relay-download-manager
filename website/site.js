@@ -1,7 +1,7 @@
 'use strict';
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
-const onClick = (selector, fn) => all(selector).forEach(el => el.addEventListener('click', () => fn(el)));
+const onClick = (selector, fn) => all(selector).forEach(el => el.addEventListener('click', event => fn(el,event)));
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const shots = [
   ['active','Downloads dashboard','Follow transfer speeds, check available storage and select a file to see which parts have arrived.'],
@@ -45,14 +45,21 @@ function chooseChannel(channel, arch = 'x64') {
   $('.status').textContent = '';
 }
 onClick('[data-channel]', el => chooseChannel(el.dataset.channel));
-onClick('[data-open]', el => {
+onClick('[data-open]', (el,event) => {
+  event.preventDefault();
   if (el.dataset.open === 'downloads') chooseChannel(el.dataset.version || 'stable', el.dataset.platform);
-  if (el.dataset.platform) $('[data-arch][aria-pressed="true"]').focus();
   show(document.getElementById(el.dataset.open));
+  if (el.dataset.platform) $('[data-arch][aria-pressed="true"]').focus();
 });
 function openDownloadLink() {
   if (location.hash === '#experimental') {
-    chooseChannel('experimental');
+    const archived = $('[data-version-id="9.0.0-dev.7"]');
+    $('[data-track="All"]').click();
+    archived.open = true;
+    archived.scrollIntoView({block:'center'});
+  }
+  if (location.hash === '#arm64') {
+    chooseChannel('arm64');
     show($('#downloads'));
   }
   if (['#stable', '#stable-x86', '#stable-x64'].includes(location.hash)) {
@@ -228,6 +235,8 @@ function setupPreview() {
       move(index+(e.key==='ArrowRight'?1:-1));
     }
   });
+  onClick('#prev-screen',()=>move(index-1));
+  onClick('#next-screen',()=>move(index+1));
   $('.theme').addEventListener('click',()=>move(0));
   showScreen();
   scene(stage,(_,dt)=>{
@@ -449,11 +458,17 @@ function tickTransfer(ms,delta) {
   if(downloaded>=fileSize) setSimState('complete');
   else renderTransfer();
 }
-onClick('[data-count]',button => {
-  connections=Number(button.dataset.count);
-  all('[data-count]').forEach(item => item.setAttribute('aria-pressed',String(item===button)));
+function selectConnections(count) {
+  connections=count;
+  all('[data-count]').forEach(item => item.setAttribute('aria-pressed',String(Number(item.dataset.count)===count)));
   buildRangeMap();
   renderTransfer();
+}
+onClick('[data-count]',button => selectConnections(Number(button.dataset.count)));
+$('#sim-engine').addEventListener('change',event => {
+  const hyperion=event.target.value==='hyperion';
+  all('[data-count]').forEach(button=>{button.hidden=hyperion && Number(button.dataset.count)>8;});
+  if (hyperion && connections>8) selectConnections(8);
 });
 $('.theme').addEventListener('click',drawChart);
 addEventListener('resize',drawChart,{passive:true});
@@ -465,22 +480,67 @@ scene(consoleBox,tickTransfer,150,(running,held)=>{
 });
 
 const surface=$('#globe');
-const drawGlobe=createGlobe(surface);
+let drawGlobe;
 const updateHeadline=setupHeadline();
 let clock=0;
 function refreshGlobe() {
   drawGlobe?.(clock,root.dataset.theme==='light');
 }
-refreshGlobe();
 scene($('.art'),ms=>{
   clock=ms/1000;
   refreshGlobe();
   updateHeadline(ms);
-});
+},surface.clientWidth<560?100:66);
+const initializeGlobe=()=>{
+  drawGlobe=createGlobe(surface);
+  refreshGlobe();
+};
+if ('requestIdleCallback' in window) requestIdleCallback(initializeGlobe,{timeout:1500});
+else requestAnimationFrame(()=>requestAnimationFrame(initializeGlobe));
 $('.theme').addEventListener('click',refreshGlobe);
 addEventListener('resize',refreshGlobe,{passive:true});
 setupPreview();
 setupSorting();
+
+const companionSteps = {
+  connect:['Check the desktop connection','Connect Chrome, Edge or Brave to your local Relay desktop.','In Relay, use Browser integration → Enable & open folder.'],
+  capture:['Choose what Relay captures','Automatic capture is opt-in. Site permission enables direct-media discovery.','Select eligible links in batches or choose a format already offered by the page.'],
+  transfer:['Field recording.wav','Hyperion · Simulated transfer','Companion shows progress, speed and controls for the latest accepted transfer.'],
+  fallback:['Return to the browser','Automatic capture keeps a recoverable browser copy when available.','Use Resume in browser if you need to finish from the original browser transfer.']
+};
+const demoTransfer=$('#companion-demo-transfer');
+const demoPause=$('#companion-demo-pause');
+const demoCancel=$('#companion-demo-cancel');
+const demoState=$('#companion-demo-state');
+const demoSpeed=$('#companion-demo-speed');
+const demoProgress=$('#companion-demo-progress');
+onClick('[data-companion-step]',button=>{
+  const key=button.dataset.companionStep;
+  const [title,detail,note]=companionSteps[key];
+  all('[data-companion-step]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  $('#companion-demo-title').textContent=title;
+  $('#companion-demo-detail').textContent=detail;
+  $('#companion-demo-note').textContent=note;
+  demoTransfer.hidden=key!=='transfer';
+  demoState.textContent='64% complete';
+  demoSpeed.textContent='8.2 MiB/s';
+  demoProgress.value=64;
+  demoPause.textContent='Pause';
+  demoPause.disabled=demoCancel.disabled=false;
+});
+demoPause.addEventListener('click',()=>{
+  const paused=demoPause.textContent==='Pause';
+  demoPause.textContent=paused?'Resume':'Pause';
+  demoState.textContent=paused?'Paused at 64%':'64% complete';
+  demoSpeed.textContent=paused?'0 MiB/s':'8.2 MiB/s';
+});
+demoCancel.addEventListener('click',()=>{
+  demoState.textContent='Canceled';
+  demoSpeed.textContent='0 MiB/s';
+  demoProgress.value=0;
+  demoPause.disabled=demoCancel.disabled=true;
+  $('#companion-demo-note').textContent='The simulation kept the browser copy available.';
+});
 
 // Leave every release accessible when JavaScript is unavailable.
 const releaseFilters = all('.history-filter button');

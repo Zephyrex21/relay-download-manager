@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://relay-download-manager.vercel.app/sitemap.xml

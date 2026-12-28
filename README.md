@@ -65,6 +65,8 @@ Hyperion is the default for new single HTTPS links added in the desktop and hand
 - [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.0/SHA256SUMS.txt)
 - [Upgrade and rollback guide](docs/9.2.0.md)
 
+**Windows ARM64 Preview 1** runs separately from Stable and requires Windows 11 on ARM with .NET Framework 4.8.1. [ARM64 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.1-arm64.1/Relay-9.2.1-arm64.1-arm64-Setup.exe) · [Matching Companion ZIP](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.1-arm64.1/Relay-Companion-9.2.1-arm64.1.zip) · [Checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.1-arm64.1/SHA256SUMS.txt) · [Preview notes](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.2.1-arm64.1)
+
 ### Previous builds
 
 - **8.2.0** · [x64 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x64-Setup.exe) · [x86 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x86-Setup.exe) · [Release notes](docs/8.2.0.md)
