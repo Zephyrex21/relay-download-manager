@@ -36,6 +36,12 @@ For an additional decoded-audio SHA-256 check on 64-bit Windows, obtain the **9.
 
 The tested Windows archive includes the GPLv3 license. Relay distributes neither the third-party executable nor its archive. External-tool acquisition and upgrades are manual. yt-dlp was evaluated for site-specific resolution. The direct-source workflow needs no extractor, account credentials or player scripts, so yt-dlp is not loaded. Transcoding and stream extraction remain outside this build.
 
+### Dev 5 embedded media
+
+On an approved site, Companion discovers direct resources in same-origin frames and can show its overlay inside those frames. The page list deduplicates resources across frames. Search accepts the filename, hostname and known format or resolution. Selection is preserved by URL when discovery refreshes. YouTube embeds can show the Studio link for the user's own uploads. Cross-origin player playback remains controlled by its publisher.
+
+The size hint is used only for complete responses with equal encoded and decoded sizes. Hyperion continues to split eligible direct files into validated HTTP ranges and reuse existing checkpoints. HLS and DASH manifests remain excluded. The optional checksum-pinned FFmpeg path still verifies local PCM output after download.
+
 The Dev 3 reference review used [Prism revision 849ec12](https://github.com/FortoGraphy/prism-download-manager/tree/849ec124a7446867b5a786fd44fc3786b10431ce). Its extension observes Chromium filename events, its native host separates framing from IPC, and its processing code lives outside the browser. Relay keeps its own direct-resource policy, UI and recovery contract.
 
 The design review covered Chromium filename events, optional page detection, native-host boundaries and browser integration tests in a public project. Relay implements these workflows within its own browser and desktop code. [Extension architecture](https://github.com/FortoGraphy/prism-download-manager/tree/main/extension) · [Native host architecture](https://github.com/FortoGraphy/prism-download-manager/tree/main/crates/prism-native-host)

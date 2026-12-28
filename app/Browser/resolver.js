@@ -17,7 +17,7 @@ globalThis.RelayMedia = {
       // A completed 200 response can expose its full encoded entity size. A
       // range response, cache placeholder or opaque response cannot.
       const timing = performance.getEntriesByName(url.href,"resource").at(-1);
-      const size = timing?.responseStatus===200 && timing.responseEnd>0 && timing.encodedBodySize>0
+      const size = timing?.responseStatus===200 && timing.responseEnd>0 && timing.encodedBodySize>0 && timing.encodedBodySize===timing.decodedBodySize
         ? timing.encodedBodySize : null;
       const detail = [format, width && height && width+" × "+height, name].filter(Boolean).join(" · ");
       options.set(url.href,{url:url.href,name,format,width,height,size,detail});
