@@ -126,7 +126,12 @@ class Direct {
             if(mode=="collision")File.WriteAllText(added.Single().Output,"keep");
         }
         var job=engine.Data.Items.Single();
-        if(mode=="browser-size")job.BrowserLength=1;
+        if(mode=="browser-size"){
+            // This source also builds against the published assemblies for migration.
+            var length=typeof(Job).GetField("BrowserLength");
+            Require(length!=null && length.FieldType==typeof(long),"Current test build lacks the browser length field");
+            length.SetValue(job,1L);
+        }
         if(mode=="retry")engine.Data.Retries=1;
         if(mode=="suffix" || mode=="reject"){
             engine.Data.Retries=1;

@@ -203,7 +203,9 @@ function scanPage(){
   return links;
 }
 function visible(){
-  return files.filter(f=>($('type').value==='All files'||f.kind===$('type').value) && f.name.toLowerCase().includes($('query').value.toLowerCase()));
+  const query=$('query').value.trim().toLowerCase();
+  return files.filter(f=>($('type').value==='All files'||f.kind===$('type').value) &&
+    [f.name,f.detail,f.format,new URL(f.url).hostname].some(value=>value?.toLowerCase().includes(query)));
 }
 function count(){
   const countVisible=visible().length, sites=new Set([...selected].map(f=>new URL(f.url).hostname)).size;
@@ -227,7 +229,8 @@ const labels = {video:'Video', audio:'Audio', images:'Images', documents:'Docume
 async function scan(manual = true) {
   try {
     const tab = activeTab || (await chrome.tabs.query({active:true,currentWindow:true}))[0];
-    const media = await chrome.tabs.sendMessage(tab.id,{type:'relay.mediaList'}).catch(() => null);
+    const media = await chrome.tabs.sendMessage(tab.id,{type:'relay.mediaList'},{frameId:0}).catch(() => null);
+    $('studio').hidden = !media?.youtube;
     if (policy.protectedPlayer(tab.url)) {
       if (manual || media?.protectedPlayer) {
         const [result] = media ? [{result:media.protectedPlayer}] :
@@ -257,7 +260,8 @@ async function scan(manual = true) {
     }
     if (!manual && !detected.length) return;
     files = detected.map(f => ({...f,kind:labels[f.kind] || 'Other'}));
-    selected.clear(); $('panel').hidden=false;
+    const wanted=new Set([...selected].map(file=>file.url));
+    selected=new Set(files.filter(file=>wanted.has(file.url))); $('panel').hidden=false;
     if (manual) $('last').textContent=files.length+' direct links found.';
     render();
   } catch {

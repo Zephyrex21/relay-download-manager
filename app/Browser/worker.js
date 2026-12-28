@@ -18,7 +18,7 @@ async function configureMedia(activateOpenTabs) {
   const {overlay} = await chrome.storage.local.get("overlay");
   const {origins = []} = await chrome.permissions.getAll();
   const matches = origins.filter(origin => /^https?:\/\//.test(origin));
-  const script = {id: mediaScript, matches, js: ["policy.js","resolver.js","media.js"], runAt: "document_idle"};
+  const script = {id: mediaScript, matches, js: ["policy.js","resolver.js","media.js"], runAt: "document_idle", allFrames: true};
   const existing = (await chrome.scripting.getRegisteredContentScripts({ids: [mediaScript]})).length;
   if (!overlay || !matches.length) {
     if (existing) await chrome.scripting.unregisterContentScripts({ids: [mediaScript]});
@@ -248,12 +248,13 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     }
     return;
   }
-  if (message.type !== "relay.saveMedia" || sender.frameId !== 0 || !sender.tab || sender.tab.incognito) return;
+  if (message.type !== "relay.saveMedia" || !sender.tab || sender.tab.incognito) return;
   (async () => {
     const page = sender.url;
     const {overlay, ignored, inspectWave} = await chrome.storage.local.get(["overlay", "ignored", "inspectWave"]);
     const url = policy.directResource(message.url, "", ignored);
-    if (!url || !overlay || policy.protectedPlayer(page) || policy.excluded(ignored, page) ||
+    if (!url || !overlay || policy.protectedPlayer(page) || policy.excluded(ignored, page,sender.tab.url) ||
+        (sender.frameId !== 0 && (!sender.tab.url || new URL(page).origin !== new URL(sender.tab.url).origin)) ||
         !await chrome.permissions.contains({origins: [policy.sitePattern(page)]}))
       return {ok: false, message: "This page or link is excluded."};
     if (!/^capture:[a-f0-9-]{36}$/i.test(message.requestId)) return {ok:false,message:"Invalid media request."};

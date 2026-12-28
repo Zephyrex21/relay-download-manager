@@ -183,6 +183,27 @@ const [root,origin,arch,denied]=process.argv.slice(2);
         return (await chrome.tabs.sendMessage(tab.id,{type:'relay.mediaList'})).files;
       });
       assert(variants.some(f=>f.name==='clip.webm' && f.media) && variants.some(f=>f.name==='clip.mp4' && f.media));
+      await tab.route('**/embedded.html', route=>route.fulfill({
+        contentType:'text/html',body:'<audio preload="none" src="/embedded.wav"></audio><video controlslist="nodownload" preload="none" src="/restricted.mp4"></video>'
+      }));
+      await tab.evaluate(()=>new Promise(resolve=>{
+        const frame=document.createElement('iframe');
+        frame.onload=()=>resolve();
+        frame.src='/embedded.html';
+        document.body.append(frame);
+      }));
+      const embedded=await worker.evaluate(async()=>{
+        const tab=(await chrome.tabs.query({})).find(t=>t.url?.startsWith('http://127.0.0.1:'));
+        return (await chrome.tabs.sendMessage(tab.id,{type:'relay.mediaList'},{frameId:0})).files;
+      });
+      assert(embedded.some(file=>file.name==='embedded.wav'));
+      assert(!embedded.some(file=>file.name==='restricted.mp4'));
+      await tab.locator('iframe[src="/embedded.html"]').evaluate(frame=>frame.remove());
+      assert(!await worker.evaluate(async()=>{
+        const tab=(await chrome.tabs.query({})).find(t=>t.url?.startsWith('http://127.0.0.1:'));
+        const result=await chrome.tabs.sendMessage(tab.id,{type:'relay.mediaList'},{frameId:0});
+        return result.files.some(file=>file.name==='embedded.wav');
+      }));
       assert(videos.files.some(x=>x.kind==='video') && videos.files.some(x=>x.kind==='audio'));
       assert(videos.files.some(x=>x.url.endsWith('?width=120') && x.kind==='images'));
       assert(!videos.files.some(x=>x.url.endsWith('/stream')));

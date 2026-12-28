@@ -1,5 +1,6 @@
 (() => {
   if (globalThis.relayMediaLoaded || !globalThis.RelayPolicy) return;
+  try { if (top.location.origin !== location.origin) return; } catch { return; }
   globalThis.relayMediaLoaded = true;
   const policy = RelayPolicy;
   const selector = "img,video,audio,a[href],source[src]";
@@ -18,6 +19,7 @@
   function detect(element) {
     if (!element?.isConnected) return null;
     if (element.tagName === "SOURCE") element = sourceOwner(element);
+    if (!element || policy.excluded(ignored,element.ownerDocument.URL)) return null;
     const tag = element?.tagName;
     const media = tag === "VIDEO" || tag === "AUDIO";
     if (media && (element.mediaKeys || element.controlsList?.contains('nodownload') || protectedMedia.has(element))) return null;
@@ -142,7 +144,7 @@
   function place() {
     frame = 0;
     if (!current || !mount) return;
-    if (!current.element.isConnected || document.fullscreenElement) return hide();
+    if (!current.element.isConnected || document.fullscreenElement || top.document.fullscreenElement) return hide();
     const rect = current.element.getBoundingClientRect();
     if (rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) return hide();
     const width = mount.offsetWidth, height = mount.offsetHeight;
@@ -172,7 +174,7 @@
     choices.hidden = item.formats.length < 2;
   }
   function show(event) {
-    if (!enabled || document.fullscreenElement || !event.isTrusted) return;
+    if (!enabled || document.fullscreenElement || top.document.fullscreenElement || !event.isTrusted) return;
     const element = event.target instanceof Element && event.target.closest(selector);
     if (!element || element === dismissed || element === current?.element) return;
     const item = detect(element);
@@ -199,7 +201,7 @@
     if (enabled) {
       scan(document);
       observer.observe(document.documentElement, {subtree: true, childList: true, attributes: true,
-        attributeFilter: ["src", "srcset", "href", "type", "download", "poster"]});
+        attributeFilter: ["src", "srcset", "href", "type", "download", "poster", "controlslist"]});
     } else {
       observer.disconnect();
       clearTimeout(scanTimer);
@@ -230,6 +232,15 @@
   }, {passive: true});
   document.addEventListener("keydown", event => { if (event.key === "Escape" && current) dismiss(); });
   document.addEventListener("fullscreenchange", hide);
+  if (top !== window) {
+    const parentDocument = top.document;
+    parentDocument.addEventListener("fullscreenchange", hide);
+    window.addEventListener("pagehide", () => parentDocument.removeEventListener("fullscreenchange", hide));
+    window.addEventListener("pageshow", () => parentDocument.addEventListener("fullscreenchange", hide));
+  }
+  window.addEventListener("pagehide", hide);
+  window.addEventListener("popstate", hide);
+  window.addEventListener("hashchange", hide);
   window.addEventListener("scroll", pingPlacement, {passive: true, capture: true});
   window.addEventListener("resize", pingPlacement, {passive: true});
   chrome.storage.onChanged.addListener((change, area) => {
@@ -255,15 +266,31 @@
     }
     if (!enabled) { reply({files: []}); return; }
     scan(document);
+    const documents = [document];
+    let inspectedFrames = 0;
+    let youtube = false;
+    for (const page of documents) {
+      for (const iframe of page.querySelectorAll("iframe[src]")) {
+        if (++inspectedFrames > 24) break;
+        const host = new URL(iframe.src,location.href).hostname;
+        youtube ||= /(^|\.)youtube(?:-nocookie)?\.com$/i.test(host);
+        const frame = iframe.contentDocument;
+        if (frame && frame.URL!=="about:blank" && !policy.excluded(ignored,frame.URL)) {
+          documents.push(frame);
+          scan(frame,32);
+        }
+      }
+    }
     const unique = new Map();
-    for (const [element, item] of found) {
-      if (!element.isConnected) found.delete(element);
+    for (const [element] of found) {
+      const item = documents.includes(element?.ownerDocument) ? detect(element) : null;
+      if (!item) found.delete(element);
       else for (const option of item.formats.length ? item.formats : [item]) {
         if (!unique.has(option.url)) unique.set(option.url, {url:option.url,kind:item.kind,name:option.name,detail:option.detail,
           format:option.format,width:option.width,height:option.height,size:option.size,media:item.formats.length>0});
       }
     }
-    reply({enabled:true, files: [...unique.values()]});
+    reply({enabled:true, youtube, files: [...unique.values()]});
   });
   refresh().catch(() => {});
 })();
