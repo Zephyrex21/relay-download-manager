@@ -48,6 +48,8 @@ class Extract {
 """,encoding='ascii')
         subprocess.run([compiler,'/nologo','/platform:'+arch,'/out:extract.exe',source],cwd=root,check=True)
         versions={
+            '9.1.0':{'x64':'E88F48091FF555D1704AFD4F996E3CFD1131C8EC1FA21DEE10B68989D3E1E7F6',
+                     'x86':'17AF30ABEB97DEE512620F19EF395DC4A0306F1B9D106C8D1E598A23DBBEFBB5'},
             '9.0.0':{'x64':'1C3191D7F48FEC78BFA372DA13A82D0E85787299BEA25FAFEFD84E67C5B78246',
                      'x86':'2DAD51E200F69A0B31957FDDCF877779FD615AD5CFA35F6EE81AC77A4313F1C0'},
             '9.1.0-rc.1':{'x64':'6C43620FC1D95ACCBBC4E9C72F16364C2711FA977CA15EE322097D45BDBC5C96',
@@ -59,15 +61,25 @@ class Extract {
                 fixture.mkdir()
                 name=f'Relay-{version}-{arch}-Setup.exe'
                 published=app/'bin'/('published' if version=='9.0.0' else 'distribution')/version/name
-                if published.is_file():
+                if version=='9.1.0' and (app/'bin'/'public91-verified'/arch/name).is_file():
+                    published=app/'bin'/'public91-verified'/arch/name
+                if published.is_file() and hashlib.sha256(published.read_bytes()).hexdigest().upper()==checksums[arch]:
                     setup=published
                 else:
                     setup=fixture/name
                     url=f'https://github.com/Zephyrex21/relay-download-manager/releases/download/v{version}/{name}'
                     with urllib.request.urlopen(url,timeout=90) as response, setup.open('wb') as output:
                         shutil.copyfileobj(response,output)
-                assert hashlib.sha256(setup.read_bytes()).hexdigest().upper()==checksums[arch]
+                assert hashlib.sha256(setup.read_bytes()).hexdigest().upper()==checksums[arch], (version,arch,'unexpected installer digest')
                 subprocess.run([root/'extract.exe',setup],cwd=fixture,check=True)
+                if version=='9.1.0':
+                    previous_setup=fixture/'Relay-Setup.exe'
+                    if setup!=previous_setup:
+                        shutil.copyfile(setup,previous_setup)
+                    candidate=(app/'bin/x86' if args.x86 else app)/'Relay-Setup.exe'
+                    for baseline in ([],[fixture]):
+                        subprocess.run([candidate,'/test',*baseline],check=True,timeout=90)
+                    print('PASS',arch,'isolated clean install, 9.1 setup upgrade, reinstall and uninstall',flush=True)
                 subprocess.run([compiler,'/nologo','/platform:'+arch,'/r:Relay.exe','/out:direct.exe',
                                 app/'tests/Direct.cs'],cwd=fixture,check=True)
                 old=fixture/'old-profile'

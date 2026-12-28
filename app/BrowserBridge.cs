@@ -26,10 +26,6 @@ internal static class BrowserBridge {
             (string)Registry.GetValue(@"HKEY_CURRENT_USER\"+k,"",null)==manifest);
     }
     public static bool Enabled { get {return Registered(Manifest);} }
-    public static void CarryPreviewRegistration(){
-        var prior=Path.Combine(Path.GetDirectoryName(Root),Release.PreviewProfile,"native-host.json");
-        if(Registered(prior))Enable();
-    }
     public static void Export(string folder) {
         Directory.CreateDirectory(folder);
         foreach(var name in new[]{"manifest.json","worker.js","popup.html","popup.js","policy.js","resolver.js","media.js","icon.png","icon-16.png","icon-32.png","icon-128.png"}) {

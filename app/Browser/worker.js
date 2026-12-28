@@ -1,6 +1,6 @@
 importScripts("policy.js");
 const policy = RelayPolicy;
-const native = "com.relaydownloads.companiondev";
+const native = "com.relaydownloads.companionrc";
 const mediaScript = "relay-media-2";
 const settingsKeys = ["auto", "groups", "minKB", "ignored", "startDesktop"];
 const active = new Map();

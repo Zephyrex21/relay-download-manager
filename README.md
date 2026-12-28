@@ -28,6 +28,8 @@ Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, sc
 
 ## Relay Companion
 
+Relay 9.2.0 RC1 prepares Companion 2.0 for the next Windows release. The candidate uses a separate profile and installer. See the [RC1 installation, migration and rollback guide](docs/9.2.0-rc.1.md).
+
 The Windows desktop and Chromium extension communicate through a local native messaging host. Automatic capture is off until you enable it. You can choose file groups, opt in to supported HTTPS installers, set a size threshold and exclude domains. Companion keeps recoverable browser copies during handoff and lets you check whether Relay has finished or switch back to the browser.
 
 Get Companion directly from the [Relay website](https://relay-download-manager.vercel.app/#companion), [GitHub Releases](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0), or the matching Relay Desktop setup. In **Browser integration**, choose **Enable & open folder**. Use **Developer mode → Load unpacked** in Chrome, Edge, or Brave. To update, export the new bundle or replace the files in the existing unpacked folder with the matching release ZIP, then select **Reload** in your browser.
