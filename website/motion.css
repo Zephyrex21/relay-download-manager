@@ -76,10 +76,11 @@ dialog[open]::backdrop{animation:backdrop-in .22s ease both}
 .ripple i:nth-child(5){--w:1160px;animation-delay:4s}
 .primary:after{content:"";position:absolute;inset:0;transform:translateX(-110%);background:linear-gradient(115deg,transparent 25%,#fff3,transparent 75%);transition:transform .6s}
 .primary:hover:after{transform:translateX(110%)}
-[data-reveal].reveal-enter:not(:focus-within){animation:section-enter .8s cubic-bezier(.16,1,.3,1)}
-@keyframes section-enter{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+.motion-ready [data-reveal]{opacity:0;transform:translateY(28px);transition:opacity .7s,transform .8s cubic-bezier(.16,1,.3,1)}
+.motion-ready [data-reveal]:is(.visible,:focus-within){opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .motion-ready [data-reveal]{transform:none;opacity:1}
 }
 .diagram{display:flex;align-items:center;gap:2px;margin:26px 0;color:var(--blue);max-width:400px}
 .diagram .ic{width:44px;height:44px;padding:10px;border-radius:13px;background:var(--wash);border:1px solid var(--border)}
