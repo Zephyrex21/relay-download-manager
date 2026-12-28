@@ -18,7 +18,7 @@ global.chrome = {
   runtime: {
     onInstalled: noListener, onMessage: noListener,
     sendNativeMessage: async (host, msg) => {
-      assert.equal(host, 'com.relaydownloads.companionrc');
+      assert.equal(host, 'com.relaydownloads.companion92');
       if (msg.action === 'ping') {
         return {ok: true, protocol: 2, running};
       }

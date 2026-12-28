@@ -1,4 +1,4 @@
-const native = 'com.relaydownloads.companionrc';
+const native = 'com.relaydownloads.companion92';
 const $ = id => document.getElementById(id);
 const policy = RelayPolicy;
 const checkbox = $('auto');

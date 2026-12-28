@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     ext=folder/'Browser'
     shutil.copytree(root/'Browser',ext)
     for script in [ext/'worker.js',ext/'popup.js']:
-        script.write_text(script.read_text(encoding='utf8').replace('com.relaydownloads.companionrc',host),encoding='utf8')
+        script.write_text(script.read_text(encoding='utf8').replace('com.relaydownloads.companion92',host),encoding='utf8')
     manifest_file=ext/'manifest.json'
     extension=json.loads(manifest_file.read_text(encoding='utf8'))
     assert not extension.get('host_permissions')
