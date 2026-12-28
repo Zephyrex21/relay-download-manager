@@ -185,7 +185,7 @@ class Check {
         Job sent=null;
         BrowserBridge.Export(Path.Combine(root,"extension"));
         e.Data.Folder=root;
-        BrowserBridge.Listen(channel,(link,messageId,automatic,name,length)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId,automatic,name,length),()=>{},id=>e.BrowserCaptureCompleted(id));
+        BrowserBridge.Listen(channel,(link,messageId,automatic,name,length)=>sent=link==null?e.PauseBrowserCapture(messageId):e.AcceptBrowserLink(link,messageId,automatic,name,length),()=>{},id=>e.BrowserCaptureCompleted(id),e.BrowserQueue);
         Assert(Handoff(null,channel,null,"ping").Contains(Release.Label),"native host status without queue mutation");
         Assert(!Message("file:///C:/sample",channel),"reject local path");
         Assert(Handoff(null,channel,null,"open").Contains("true"),"open routes to the desktop");
@@ -209,7 +209,13 @@ class Check {
         Assert(captured.Contains("Standard") && captured.Contains("resolved.zip"),"HTTP browser capture uses resolved metadata");
         Assert(Handoff(null,channel,"capture:automatic","checkCapture").Contains("\"completed\":false"),"queued capture is not confirmed");
         var capturedJob=sent;
+        var snapshot=Handoff(null,channel,"capture:automatic","queueStatus");
+        Assert(snapshot.Contains("\"done\":0") && !snapshot.Contains("/attachment") && !snapshot.Contains("resolved.zip"),
+            "queue status discloses only progress for the accepted request");
+        Assert(Handoff(null,channel,"capture:unknown","queueStatus",true).Contains("missing"),"unknown queue request rejected");
         Complete(e,capturedJob,data);
+        Assert(Handoff(null,channel,"capture:automatic","queueCancel",true).Contains("blocked") &&
+            File.Exists(capturedJob.Output),"popup cannot delete completed output");
         Assert(Handoff(null,channel,"capture:automatic","checkCapture").Contains("\"completed\":true"),"completed browser capture is confirmed");
         int afterAutomatic=e.Data.Items.Count;
         Assert(Handoff(url+"/attachment?id=12",channel,"capture:duplicate","capture",true).Contains("duplicate") &&

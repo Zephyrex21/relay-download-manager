@@ -67,6 +67,14 @@ const [root,origin,arch,denied]=process.argv.slice(2);
     await page.waitForSelector('#receipt:not([hidden])',{timeout:5000});
     assert.equal(await page.textContent('#filename'),'sample.pdf');
     assert(!(await page.textContent('#receipt')).includes('private'));
+    await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Paused'));
+    await page.getByRole('button',{name:'Resume',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Queued'));
+    await page.getByRole('button',{name:'Pause',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Paused'));
+    page.once('dialog',dialog=>dialog.accept());
+    await page.getByRole('button',{name:'Cancel Relay transfer',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Canceled'));
     await worker.evaluate(async()=>{
       await chrome.storage.local.set({auto:true,overlay:false});
     });

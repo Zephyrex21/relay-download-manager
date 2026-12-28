@@ -15,7 +15,7 @@ class NativeHost {
         // transfers queued between those launches until handback pauses them.
         engine.Data.ResumeOnOpen=true;
         Func<string,string,bool,string,long,Job> accept=(url,id,automatic,name,length)=>url==null?engine.PauseBrowserCapture(id):engine.AcceptBrowserLink(url,id,automatic,name,length);
-        bridge.GetMethod("Listen").Invoke(null,new object[]{channel,accept,new Action(()=>{}),new Func<string,bool>(engine.BrowserCaptureCompleted)});
+        bridge.GetMethod("Listen").Invoke(null,new object[]{channel,accept,new Action(()=>{}),new Func<string,bool>(engine.BrowserCaptureCompleted), new Func<string,string,object>(engine.BrowserQueue)});
         bridge.GetMethod("Receive").Invoke(null,new object[]{Console.OpenStandardInput(),Console.OpenStandardOutput(),channel,false});
         return 0;
     }

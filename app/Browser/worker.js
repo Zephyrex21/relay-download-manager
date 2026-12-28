@@ -59,7 +59,7 @@ async function send(raw, requestId = crypto.randomUUID(), action = "send", metad
 }
 function status(message, receipt) {
   return chrome.storage.session.set({last: message, receipt: receipt?.name ? {
-    name: receipt.name, folder: receipt.folder, state: receipt.state, engine: receipt.engine, at: Date.now()
+    requestId:receipt.requestId, name: receipt.name, folder: receipt.folder, state: receipt.state, engine: receipt.engine, at: Date.now()
   } : null});
 }
 function diagnostic(reason) {

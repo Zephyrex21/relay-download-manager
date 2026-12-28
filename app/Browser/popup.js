@@ -71,9 +71,14 @@ async function checkConnection() {
     const reply = await chrome.runtime.sendNativeMessage(native, {action: 'ping'});
     if (!reply?.ok || !reply.version || reply.protocol !== 2) throw Error();
     label.dataset.ready = String(!!reply.running);
+    supportsQueue = !!reply.queue && !!reply.running;
     label.textContent = (reply.running ? 'Connected' : 'Desktop closed') + ' · ' + reply.version + ' · ' + reply.arch;
     $('openDesktop').disabled = false;
-  } catch { label.textContent = 'Setup needed · Enable the connection in Relay Desktop'; }
+  } catch {
+    supportsQueue = false;
+    label.textContent = 'Setup needed · Relay Desktop → Browser integration → Enable & open folder';
+  }
+  trackQueue();
 }
 $('openDesktop').onclick = async () => {
   $('openDesktop').disabled = true;
@@ -83,6 +88,7 @@ $('openDesktop').onclick = async () => {
   } catch { $('last').textContent = 'Could not open Relay. Start it from the Windows Start menu.'; }
   await checkConnection();
 };
+let supportsQueue=false, queueId, timer, queueBusy=false;
 checkConnection();
 $('recheck').onclick=checkConnection;
 
@@ -141,7 +147,9 @@ async function showFallback() {
         if (!recoverable(current, copy) || current.danger !== 'safe') throw Error();
         await chrome.downloads.resume(copy.id);
         await chrome.storage.session.remove('capture.' + copy.id);
-        await chrome.storage.session.set({last: 'Resumed in the browser. Any saved Relay parts were kept.'});
+        const state=await chrome.storage.session.get('receipt');
+        await chrome.storage.session.set({last: 'Resumed in the browser. Any saved Relay parts were kept.',
+          ...(state.receipt?.requestId===copy.key?{receipt:null}:{})});
       } catch {
         $('last').textContent = 'Could not confirm the switch. Open Relay to check before resuming from browser Downloads.';
       } finally { button.disabled = false; }
@@ -150,12 +158,56 @@ async function showFallback() {
   $('fallback').hidden = !list.childElementCount;
 }
 function renderReceipt(receipt) {
+  if (queueId!==receipt?.requestId) {
+    queueId=receipt?.requestId;
+    $('liveQueue').hidden=true;
+    trackQueue();
+  }
   $('receipt').hidden = !receipt?.name;
   if (!receipt?.name) return;
   $('received').textContent = 'Last accepted · ' + new Date(receipt.at).toLocaleTimeString();
   $('filename').textContent = receipt.name;
   $('destination').textContent = [receipt.folder, receipt.state, receipt.engine].filter(Boolean).join(' · ');
 }
+function trackQueue(delay=0) {
+  clearTimeout(timer);
+  if (supportsQueue && queueId && !document.hidden) timer=setTimeout(()=>refreshQueue(),delay);
+}
+const controls={pauseJob:'queuePause',resumeJob:'queueResume',cancelJob:'queueCancel'};
+const bytes=value=>value>=1048576 ? (value/1048576).toFixed(1)+' MiB' :
+  value>=1024 ? (value/1024).toFixed(1)+' KiB' : value+' B';
+async function refreshQueue(action='queueStatus') {
+  if (queueBusy || !queueId || !supportsQueue || document.hidden) return;
+  clearTimeout(timer);
+  queueBusy=true;
+  const requestId=queueId;
+  try {
+    const data=await chrome.runtime.sendNativeMessage(native,{action,protocol:'2',requestId});
+    if (requestId!==queueId) {trackQueue();return;}
+    if (data?.requestId!==requestId || !data.ok) {
+      if (data?.code==='blocked') {trackQueue();return;}
+      $('liveQueue').hidden=true;
+      return;
+    }
+    $('liveQueue').hidden=false;
+    const label=[data.state,Number.isSafeInteger(data.done)?bytes(data.done):null,
+      data.speed>0 ? bytes(data.speed)+'/s' : null].filter(Boolean).join(' · ');
+    if ($('queueState').textContent!==label) $('queueState').textContent=label;
+    const bar=$('liveProgress');
+    bar.hidden=['Canceled','Failed'].includes(data.state);
+    if (data.total>0) bar.value=Math.min(100,data.done/data.total*100);
+    else if (data.state==='Completed') bar.value=100;
+    else bar.removeAttribute('value');
+    for (const id of Object.keys(controls)) $(id).hidden=!data[id.replace('Job','')];
+    if (!['Completed','Canceled'].includes(data.state)) trackQueue(action==='queueStatus'?2400:150);
+  } catch { $('liveQueue').hidden=true; }
+  finally {queueBusy=false;}
+}
+for (const [id,action] of Object.entries(controls)) $(id).onclick=()=>{
+  if (action==='queueCancel' && !confirm('Cancel this Relay transfer and discard its saved parts? Any browser copy is kept.')) return;
+  refreshQueue(action);
+};
+document.addEventListener('visibilitychange',()=>trackQueue());
 function updateStatus(state) {
   $('last').textContent = state.last || 'No handoffs in this browser session.';
   renderReceipt(state.receipt);
@@ -287,7 +339,7 @@ $('send').onclick=async()=>{
       if(response.code==="duplicate")already++;
       selected.delete(file);
       delete file.requestId;
-      const receipt=response.name ? {name:response.name,folder:response.folder,state:response.state,engine:response.engine,at:Date.now()}:null;
+      const receipt=response.name ? {requestId:response.requestId,name:response.name,folder:response.folder,state:response.state,engine:response.engine,at:Date.now()}:null;
       renderReceipt(receipt);
       await chrome.storage.session.set({receipt});
     }

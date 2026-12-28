@@ -52,6 +52,12 @@ Median native handoff time across ten measured pairs was 1,761 → 899 ms in Bra
 
 Dev 6 leaves the Hyperion worker and its checkpoint format intact. The existing queue tracks byte ranges within one verified representation. HLS or DASH would need a bounded manifest resolver, a durable segment ledger and a separately verified assembly step. Sending a manifest directly to FFmpeg would let the decoder choose and fetch URLs outside Relay's transfer checks. Manifest capture stays disabled. Direct media, HTTP ranges and local PCM verification remain available.
 
+### Dev 7 live transfers
+
+Install the matching desktop build and reload the unpacked Companion. If the popup shows **Setup needed**, open **Browser integration → Enable & open folder** in Relay Desktop to repair the host registration and replace the bundled extension files. Reload the extension from your browser's extensions page, then select **Check connection**.
+
+The most recent accepted transfer shows live bytes, progress, speed and state while the popup is visible. Relay authorizes transfer controls for the exact request ID shared at acceptance. The native host sends no download URL or local file path in the live status. Pause preserves checkpoints. Resume continues the Relay job. Cancel confirms before discarding Relay's partial files and preserves any browser copy. To switch back to the browser without discarding Relay's saved data, use **Resume in browser**. Older compatible desktop versions still accept handoffs and omit live controls.
+
 The Dev 3 reference review used [Prism revision 849ec12](https://github.com/FortoGraphy/prism-download-manager/tree/849ec124a7446867b5a786fd44fc3786b10431ce). Its extension observes Chromium filename events, its native host separates framing from IPC, and its processing code lives outside the browser. Relay keeps its own direct-resource policy, UI and recovery contract.
 
 The design review covered Chromium filename events, optional page detection, native-host boundaries and browser integration tests in a public project. Relay implements these workflows within its own browser and desktop code. [Extension architecture](https://github.com/FortoGraphy/prism-download-manager/tree/main/extension) · [Native host architecture](https://github.com/FortoGraphy/prism-download-manager/tree/main/crates/prism-native-host)

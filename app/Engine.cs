@@ -337,6 +337,29 @@ public partial class Engine {
             candidate=FitName(requested," ("+i+")");
         }
     }
+    public object BrowserQueue(string action,string requestId){
+        lock(gate){
+            var job=Data.Items.Concat(Data.History).FirstOrDefault(j=>j.BrowserRequestId==requestId);
+            if(job==null || closing)return new {ok=false,requestId,code="missing"};
+            bool pause=!job.Stop && (job.Busy || job.State=="Queued" || job.State=="Scheduled");
+            bool resume=!job.Busy && (job.State=="Paused" || job.State=="Failed" || job.State=="Scheduled");
+            bool cancel=!job.Busy && (job.State=="Paused" || job.State=="Queued" || job.State=="Failed" || job.State=="Scheduled");
+            switch(action){
+                case "queuePause": if(pause)Pause(job);else return new {ok=false,requestId,code="blocked"};break;
+                case "queueResume": if(resume)Resume(job);else return new {ok=false,requestId,code="blocked"};break;
+                case "queueCancel":
+                    if(!cancel)return new {ok=false,requestId,code="blocked"};
+                    Remove(job);
+                    return new {ok=true,requestId,state="Canceled"};
+            }
+            return new {ok=true,requestId,state=job.Busy && job.Stop?"Pausing":job.State,
+                done=Interlocked.Read(ref job.Done),total=Interlocked.Read(ref job.Total),
+                speed=job.Busy?Interlocked.Read(ref job.Speed):0L,
+                pause=action=="queueStatus" && pause,resume=action=="queueStatus" && resume,
+                cancel=action=="queueStatus" && cancel};
+        }
+    }
+
     public bool BrowserCaptureCompleted(string requestId){
         if(String.IsNullOrEmpty(requestId) || !requestId.StartsWith("capture:",StringComparison.Ordinal))return false;
         lock(gate){
