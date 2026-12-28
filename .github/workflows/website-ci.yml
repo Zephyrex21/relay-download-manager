@@ -1,0 +1,24 @@
+name: Check website
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - 'app/tests/website.py'
+      - 'README.md'
+      - 'CHANGELOG.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify release links and website metadata
+        run: python app/tests/website.py

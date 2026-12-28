@@ -2,6 +2,11 @@ name: Build and test
 on:
   push:
     branches: [main, 'hyperion/**', 'release/hyperion-9.0']
+    paths-ignore:
+      - 'website/**'
+      - 'app/tests/website.py'
+      - 'README.md'
+      - 'CHANGELOG.md'
   pull_request:
   workflow_dispatch:
 
