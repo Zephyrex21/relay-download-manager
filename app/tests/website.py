@@ -107,9 +107,9 @@ print("PASS previous releases and three development snapshots")
 page = (root/'website/index.html').read_text(encoding='utf8')
 preview = page.split('id="hyperion"', 1)[1].split('</section>', 1)[0]
 assert '9.2.0' in preview and 'data-version="stable"' in preview
-assert 'blob/main/BENCHMARKS.md#dev-7-medium-file-ranges' in preview
-assert '## Dev 7 medium-file ranges' in (root/'BENCHMARKS.md').read_text(encoding='utf8')
-print("PASS Hyperion preview and benchmark reference")
+assert 'actions/runs/52236908375' in preview
+assert '<span>9.2.0 Stable</span>' in page.split('id="preview"', 1)[0]
+print("PASS current hero and Hyperion release verification")
 
 companion = page.split('id="companion"',1)[1].split('</section>',1)[0]
 for name in ('Relay-9.2.0-x64-Setup.exe','Relay-9.2.0-x86-Setup.exe','Relay-Companion-9.2.0.zip','SHA256SUMS.txt'):

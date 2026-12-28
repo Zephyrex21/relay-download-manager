@@ -335,6 +335,8 @@ dialog .btn{width:fit-content}
 
 /* Release archive */
 .history{display:grid;grid-template-columns:35% minmax(0,1fr);gap:8%;border-top:1px solid var(--border);padding-top:clamp(48px,7vw,100px);align-items:start;scroll-margin-top:78px}
+.history-copy,.history-list{min-width:0}
+.history-copy .text-action{white-space:normal}
 .history-copy p,.history-list p{color:var(--sub);line-height:1.65;margin:18px 0;font-size:1rem}
 .history-filter:not([hidden]),.old-files{display:flex;flex-wrap:wrap;gap:8px}
 .history-filter{margin-bottom:14px}
@@ -369,16 +371,15 @@ dialog .btn{width:fit-content}
  .old-files a{padding:9px 11px}
 }
 
-.hyp-compare{margin-bottom:26px;padding-bottom:20px;border-bottom:1px solid var(--border)}
-.hyp-compare p,.hyp-compare small{font-size:.88rem;color:var(--sub)}
-.hyp-compare div{display:grid;grid-template-columns:auto 1fr 3ch;align-items:center;gap:12px;margin:14px 0;font-size:.94rem;font-variant-numeric:tabular-nums}
-.hyp-compare b{text-align:right}
-.hyp-compare i{height:9px;border-radius:9px;background:var(--sub);opacity:.55}
-.hyp-compare div:last-of-type i{width:calc(100% * 17 / 65);opacity:1;background:linear-gradient(90deg,#7164ff,#dc65b2,#ff9059)}
-@media(prefers-reduced-motion:no-preference){.hyp-compare i{transform-origin:left;animation:range-grow .85s ease-out both}.hyp-compare div:last-of-type i{animation-delay:.15s}}
-@keyframes range-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-
 .companion-grid {align-items:start}
+.companion-preview {display:grid;gap:10px;min-width:0;margin:24px 0 0;padding:18px;border:1px solid var(--border);border-radius:18px;background:var(--panel)}
+.companion-preview figcaption {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.companion-preview figcaption small {margin-inline-start:auto;color:var(--sub)}
+.companion-preview-file {display:grid;gap:3px;overflow-wrap:anywhere}
+.companion-preview-file small,.companion-preview-meta,.companion-preview p {color:var(--sub)}
+.companion-preview progress {width:100%;height:8px;accent-color:#4379ed}
+.companion-preview-meta {display:flex;justify-content:space-between;gap:10px;font-size:.85rem;font-variant-numeric:tabular-nums}
+.companion-grid .companion-preview p {margin:0;font-size:.9rem;line-height:1.5}
 .companion-downloads {display:grid;gap:14px;padding:18px;border:1px solid var(--border);border-radius:18px;background:var(--panel);margin-block:22px}
 .companion-downloads .btn {justify-self:start}
 .companion-downloads .hyp-links {margin:0}

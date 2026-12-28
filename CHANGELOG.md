@@ -5,6 +5,8 @@
 - Improve automatic capture and recoverable browser fallback. The popup shows live progress and controls for the latest accepted transfer.
 - Add opt-in page discovery and format selection for eligible direct media, including same-origin embeds.
 - Copy a Relay 9.1 Stable or 9.2 RC1 library into the production profile.
+- Verify clean installation, migration and rollback on x64 and x86. Publish both unsigned Windows installers and the unpacked Companion ZIP with SHA-256 checksums.
+- Support eligible direct media. HLS, DASH and protected streams remain unsupported.
 
 ## 9.1.0 · Hyperion Stable with Companion
 

@@ -28,7 +28,7 @@ Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, sc
 
 ## Relay Companion
 
-Companion 2.0 adds live transfer controls and direct-media discovery. See the [installation, migration and rollback guide](docs/9.2.0.md).
+Companion 2.0 shows progress, speed, and pause, resume and cancel controls for the latest accepted transfer. On approved sites, discover eligible direct media, select files in batches, and choose from formats the page offers. HLS, DASH and protected streams are unsupported. [Installation, migration and rollback guide](docs/9.2.0.md)
 
 The Windows desktop and Chromium extension communicate through a local native messaging host. Automatic capture is off until you enable it. You can choose file groups, opt in to supported HTTPS installers, set a size threshold and exclude domains. Companion keeps recoverable browser copies during handoff and lets you check whether Relay has finished or switch back to the browser.
 
@@ -38,11 +38,11 @@ Get Companion directly from the [Relay website](https://relay-download-manager.v
 
 ## Features
 
-- **Transfer engine** — up to 32 connections per file when the server supports byte ranges, pause and resume, retry controls and speed limits.
+- **Transfer engines** — Hyperion uses up to eight connections for eligible HTTPS transfers and verifies saved blocks before resuming. The standard engine supports up to 32 connections when the server supports byte ranges.
 - **Queue management** — per-queue concurrency, priorities, weekly schedules and numbered batches with previews.
 - **File organization** — automatic categories, search, archived downloads, missing-file recovery and a live file map.
 - **Desktop experience** — light and dark themes, custom accent colors, list and card views, mini monitor and 19 settings pages.
-- **Browser integration** — direct-link actions and optional download capture, with a browser fallback.
+- **Browser integration** — opt-in capture, recoverable browser copies, direct-media overlays and live transfer controls.
 - **Verification** — SHA-256 validation, optional system antivirus scanning and diagnostic exports.
 - **Help center** — 33 illustrated topics, available offline.
 
@@ -68,7 +68,7 @@ Hyperion is the default for new single HTTPS links added in the desktop and hand
 - **8.2.0** · [x64 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x64-Setup.exe) · [x86 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v8.2.0/Relay-8.2.0-x86-Setup.exe) · [Release notes](docs/8.2.0.md)
 - **9.0.0-dev.7** · [x64 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.7/Relay-9.0.0-dev.7-x64-Setup.exe) · [x86 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.7/Relay-9.0.0-dev.7-x86-Setup.exe) · [Release notes](docs/9.0.0-dev.7.md)
 
-[Release history](https://relay-download-manager.vercel.app/#releases) · [9.1 roadmap](docs/9.1-roadmap.md) · [Hyperion test log](docs/hyperion/PHASES.md) · [Benchmarks](BENCHMARKS.md)
+[Release history](https://relay-download-manager.vercel.app/#releases) · [Hyperion test log](docs/hyperion/PHASES.md) · [Benchmarks](BENCHMARKS.md)
 
 ## Build from source
 
@@ -101,7 +101,7 @@ python app/tests/run.py --release
 node app/tests/browser.cjs
 ```
 
-The interactive desktop suite runs with `python app/tests/run.py --ui` on an available Windows desktop. The legacy upgrade suite requires separately retained historical executable fixtures. See the [9.1 validation run](https://github.com/Zephyrex21/relay-download-manager/actions/runs/52065451225) and [Companion release checklist](docs/companion-release.md).
+The interactive desktop suite runs with `python app/tests/run.py --ui` on an available Windows desktop. The legacy upgrade suite requires separately retained historical executable fixtures. [9.2 release validation](https://github.com/Zephyrex21/relay-download-manager/actions/runs/52236908375)
 
 ## Repository structure
 
