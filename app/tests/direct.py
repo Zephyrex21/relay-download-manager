@@ -4,22 +4,25 @@ from pathlib import Path
 app=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(app.parent/'lab'))
 from fixture import serve, block
+from windows_compiler import compiler
 parser=argparse.ArgumentParser()
 parser.add_argument('--public',action='store_true')
 parser.add_argument('--x86',action='store_true')
+parser.add_argument('--arm64',action='store_true')
 parser.add_argument('--migration',action='store_true',help='Resume copies made from both published Relay 9 profiles.')
 parser.add_argument('--worker-checks',action='store_true',
                     help='Run worker launch and missing-part recovery checks only.')
 parser.add_argument('--rc1-fixture',type=Path,help='Directory containing the validated RC1 installers.')
 args=parser.parse_args()
-arch='x86' if args.x86 else 'x64'
-compiler=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+arch='arm64' if args.arm64 else 'x86' if args.x86 else 'x64'
+binary=app if arch=='x64' else app/'bin'/arch
+csc=compiler(app,args.arm64)
 
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp).resolve()
-    shutil.copyfile((app/'bin/x86' if args.x86 else app)/'Relay.exe',root/'Relay.exe')
+    shutil.copyfile(binary/'Relay.exe',root/'Relay.exe')
     shutil.copyfile(app/'bin/sample'/arch/'Relay.Hyperion.exe',root/'Relay.Hyperion.exe')
-    subprocess.run([compiler,'/nologo','/platform:'+arch,'/r:Relay.exe','/out:direct.exe',app/'tests/Direct.cs'],cwd=root,check=True)
+    subprocess.run([*csc,'/nologo','/platform:'+arch,'/r:Relay.exe','/out:direct.exe',app/'tests/Direct.cs'],cwd=root,check=True)
 
     def run(folder,url,mode):
         print(arch,mode,flush=True)
@@ -47,7 +50,8 @@ class Extract {
     }
 }
 """,encoding='ascii')
-        subprocess.run([compiler,'/nologo','/platform:'+arch,'/out:extract.exe',source],cwd=root,check=True)
+        fixture_arch='x64' if args.arm64 else arch
+        subprocess.run([*csc,'/nologo','/platform:'+fixture_arch,'/out:extract.exe',source],cwd=root,check=True)
         versions={
             '9.1.0':{'x64':'E88F48091FF555D1704AFD4F996E3CFD1131C8EC1FA21DEE10B68989D3E1E7F6',
                      'x86':'17AF30ABEB97DEE512620F19EF395DC4A0306F1B9D106C8D1E598A23DBBEFBB5'},
@@ -56,6 +60,8 @@ class Extract {
             '9.1.0-rc.1':{'x64':'6C43620FC1D95ACCBBC4E9C72F16364C2711FA977CA15EE322097D45BDBC5C96',
                           'x86':'14620C2AECD23086FBFB335AB0D131ED8EFE35F80B00DBE006A8B4C422F375CF'}
         }
+        if args.arm64:
+            versions={'9.2.0':{'x64':'E88AA156C75361D934392FF2709C841DCC10C0E3FF3B33C14B306CAD017E7D91'}}
         if args.rc1_fixture:
             versions['9.2.0-rc.1']={
                 'x64':'068FB17EF2821A015AA96D683CDE9877493B8719870CC1CFCC957F533EA242BB',
@@ -64,7 +70,7 @@ class Extract {
             for version,checksums in versions.items():
                 fixture=root/version
                 fixture.mkdir()
-                name=f'Relay-{version}-{arch}-Setup.exe'
+                name=f'Relay-{version}-{fixture_arch}-Setup.exe'
                 published=app/'bin'/('published' if version=='9.0.0' else 'distribution')/version/name
                 if version=='9.1.0' and (app/'bin'/'public91-verified'/arch/name).is_file():
                     published=app/'bin'/'public91-verified'/arch/name
@@ -72,14 +78,14 @@ class Extract {
                     published=args.rc1_fixture.resolve()/name
                     if not published.is_file() or hashlib.sha256(published.read_bytes()).hexdigest().upper()!=checksums[arch]:
                         raise ValueError(f'Invalid local RC1 fixture: {published}')
-                if published.is_file() and hashlib.sha256(published.read_bytes()).hexdigest().upper()==checksums[arch]:
+                if published.is_file() and hashlib.sha256(published.read_bytes()).hexdigest().upper()==checksums[fixture_arch]:
                     setup=published
                 else:
                     setup=fixture/name
                     url=f'https://github.com/Zephyrex21/relay-download-manager/releases/download/v{version}/{name}'
                     with urllib.request.urlopen(url,timeout=90) as response, setup.open('wb') as output:
                         shutil.copyfileobj(response,output)
-                assert hashlib.sha256(setup.read_bytes()).hexdigest().upper()==checksums[arch], (version,arch,'unexpected installer digest')
+                assert hashlib.sha256(setup.read_bytes()).hexdigest().upper()==checksums[fixture_arch], (version,fixture_arch,'unexpected installer digest')
                 subprocess.run([root/'extract.exe',setup],cwd=fixture,check=True)
                 if version=='9.1.0':
                     previous_setup=fixture/'Relay-Setup.exe'
@@ -89,7 +95,7 @@ class Extract {
                     for baseline in ([],[fixture]):
                         subprocess.run([candidate,'/test',*baseline],check=True,timeout=90)
                     print('PASS',arch,'isolated clean install, 9.1 setup upgrade, reinstall and uninstall',flush=True)
-                subprocess.run([compiler,'/nologo','/platform:'+arch,'/r:Relay.exe','/out:direct.exe',
+                subprocess.run([*csc,'/nologo','/platform:'+fixture_arch,'/r:Relay.exe','/out:direct.exe',
                                 app/'tests/Direct.cs'],cwd=fixture,check=True)
                 old=fixture/'old-profile'
                 new=fixture/'new-profile'

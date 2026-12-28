@@ -8,7 +8,11 @@ using System.Xml.Serialization;
 using System.Text.RegularExpressions;
 using System.Diagnostics;
 
+#if ARM64_PREVIEW
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8.1")]
+#else
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+#endif
 namespace Relay {
 public partial class Job {
     public string BrowserRequestId;
@@ -856,7 +860,8 @@ public partial class Engine {
             j.Record(summary);
             string decoder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 Release.Profile,"Tools","ffmpeg-9.1","ffmpeg.exe");
-            if(summary.StartsWith("PCM WAV",StringComparison.Ordinal) && Environment.Is64BitOperatingSystem && File.Exists(decoder))
+            if(summary.StartsWith("PCM WAV",StringComparison.Ordinal) && Environment.Is64BitOperatingSystem &&
+               Release.Architecture!="arm64" && File.Exists(decoder))
                 j.Record(VerifyWave(j,staging,decoder));
         }
         if(Data.Scan && ShouldScan(j.Name,Data.ScanTypes)){

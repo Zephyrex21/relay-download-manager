@@ -1074,9 +1074,15 @@ public partial class Desktop:Window {
     }
 #endif
     static bool CopyPreviousLibrary(Engine engine,string local){
+#if ARM64_PREVIEW
+        var profiles=new[]{"RelayHyperion92","RelayCompanion92RC","RelayCompanion2Dev","RelayHyperion91",Release.PreviewProfile,Release.Stable90Profile,"RelayDownloads"};
+        var labels=new[]{"Relay 9.2 Stable","Relay 9.2 RC1","the Relay 9.2 development build","Relay 9.1 Stable","the Relay 9.1 preview","Relay 9.0 Stable","Relay 8"};
+        var mutexes=new[]{@"Local\Relay.Hyperion.92",@"Local\Relay.Companion92.RC",@"Local\Relay.Companion2.Dev",@"Local\Relay.Hyperion.91",Release.PreviewMutex,Release.Stable90Mutex,@"Local\Relay.Downloads.839650"};
+#else
         var profiles=new[]{"RelayCompanion92RC","RelayCompanion2Dev","RelayHyperion91",Release.PreviewProfile,Release.Stable90Profile,"RelayDownloads"};
         var labels=new[]{"Relay 9.2 RC1","the Relay 9.2 development build","Relay 9.1 Stable","the Relay 9.1 preview","Relay 9.0 Stable","Relay 8"};
         var mutexes=new[]{@"Local\Relay.Companion92.RC",@"Local\Relay.Companion2.Dev",@"Local\Relay.Hyperion.91",Release.PreviewMutex,Release.Stable90Mutex,@"Local\Relay.Downloads.839650"};
+#endif
         for(int i=0;i<profiles.Length;i++){
             string source=Path.Combine(local,profiles[i]);
             if(!File.Exists(Path.Combine(source,"library.xml")))continue;

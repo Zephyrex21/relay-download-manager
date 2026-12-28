@@ -1,9 +1,10 @@
 # Publish the Hyperion worker and offline sample and build the side-by-side developer setups.
-param([string]$Dotnet = 'dotnet')
+param([string]$Dotnet = 'dotnet', [switch]$Arm64)
 $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot
 try {
-    foreach ($arch in 'x64','x86') {
+    $architectures=if($Arm64){@('arm64')}else{@('x64','x86')}
+    foreach ($arch in $architectures) {
         $output="app/bin/sample/$arch"
         & $Dotnet publish hyperion/Preview -c Release -r "win-$arch" -o $output --source https://api.nuget.org/v3/index.json --disable-build-servers
         if ($LASTEXITCODE) { throw "Failed to publish $arch sample" }
@@ -14,6 +15,6 @@ try {
         $files=@("$pack/LICENSE.TXT","$pack/THIRD-PARTY-NOTICES.TXT")
         Get-Content -LiteralPath $files | Set-Content -LiteralPath "$output/RuntimeNotices.txt" -Encoding utf8
     }
-    ./app/build.ps1 -Hyperion
+    ./app/build.ps1 -Hyperion -Arm64:$Arm64 -Dotnet $Dotnet
     if ($LASTEXITCODE) { throw 'Desktop compilation failed' }
 } finally { Pop-Location }

@@ -1,21 +1,25 @@
 """Smoke test packaged messaging with Chrome for Testing and temporary HKCU registration."""
 import base64, hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, uuid, winreg
+from windows_compiler import compiler
 root=pathlib.Path(__file__).resolve().parents[1]
-arch='x86' if '--x86' in sys.argv else 'x64'
-net=pathlib.Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319'
+arch='arm64' if '--arm64' in sys.argv else 'x86' if '--x86' in sys.argv else 'x64'
+binary=root if arch=='x64' else root/'bin'/arch
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     folder=pathlib.Path(tmp).resolve()
     host="com.relaytests.h"+uuid.uuid4().hex
     exe=folder/'fixture.exe'
     shutil.copyfile(root/'bin/sample'/arch/'Relay.Hyperion.exe',folder/'Relay.Hyperion.exe')
-    shutil.copyfile((root/'bin/x86' if arch=='x86' else root)/'Relay.exe',folder/'Relay.exe')
-    subprocess.run([net/'csc.exe','/nologo','/platform:'+arch,'/out:fixture.exe','/r:Relay.exe',root/'tests/NativeHost.cs'],cwd=folder,check=True)
+    shutil.copyfile(binary/'Relay.exe',folder/'Relay.exe')
+    subprocess.run([*compiler(root,arch=='arm64'),'/nologo','/platform:'+arch,'/out:fixture.exe','/r:Relay.exe',root/'tests/NativeHost.cs'],cwd=folder,check=True)
+    if arch=='arm64':
+        subprocess.run([exe,'--arm64-registration'],cwd=folder,check=True,timeout=15)
     ext=folder/'Browser'
-    shutil.copytree(root/'Browser',ext)
+    shutil.copytree((binary if arch=='arm64' else root)/'Browser',ext)
+    host_suffix='companion92arm' if arch=='arm64' else 'companion92'
     for script in [ext/'worker.js',ext/'popup.js']:
-        script.write_text(script.read_text(encoding='utf8').replace('com.relaydownloads.companion92',host),encoding='utf8')
+        script.write_text(script.read_text(encoding='utf-8-sig').replace('com.relaydownloads.'+host_suffix,host),encoding='utf8')
     manifest_file=ext/'manifest.json'
-    extension=json.loads(manifest_file.read_text(encoding='utf8'))
+    extension=json.loads(manifest_file.read_text(encoding='utf-8-sig'))
     assert not extension.get('host_permissions')
     # Grant the disposable browser only the controlled fixture origin.
     extension['host_permissions']=['http://127.0.0.1/*']

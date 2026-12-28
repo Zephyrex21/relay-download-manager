@@ -54,6 +54,8 @@ Get Companion directly from the [Relay website](https://relay-download-manager.v
 
 Relay requires .NET Framework 4.8. Current builds are unsigned. Verify your download and back up your library before updating. Quit Relay before running setup.
 
+Native Windows ARM64 preview builds require .NET Framework 4.8.1 and are validated separately from the x64 and x86 stable installers. [ARM64 preview guide](docs/windows-arm64.md)
+
 **9.2.0 · Hyperion Stable with Companion**
 
 Hyperion is the default for new single HTTPS links added in the desktop and handles eligible HTTPS captures from Companion. Standard-engine fallback remains available.
