@@ -88,7 +88,7 @@ $('openDesktop').onclick = async () => {
   } catch { $('last').textContent = 'Could not open Relay. Start it from the Windows Start menu.'; }
   await checkConnection();
 };
-let supportsQueue=false, queueId, timer, queueBusy=false, retriedStatus=false;
+let supportsQueue=false, queueId, timer, queueBusy=false, retriedStatus=false, pendingControl;
 checkConnection();
 $('recheck').onclick=()=>{retriedStatus=false;checkConnection();};
 
@@ -160,6 +160,7 @@ async function showFallback() {
 function renderReceipt(receipt) {
   if (queueId!==receipt?.requestId) {
     queueId=receipt?.requestId;
+    pendingControl=undefined;
     retriedStatus=false;
     $('liveQueue').hidden=true;
     trackQueue();
@@ -209,11 +210,17 @@ async function refreshQueue(action='queueStatus') {
       retriedStatus = true;
       trackQueue(1200);
     } else $('liveQueue').hidden = true;
-  } finally {queueBusy=false;}
+  } finally {
+    queueBusy=false;
+    const control=pendingControl;
+    pendingControl=undefined;
+    if (control && control.requestId===queueId) refreshQueue(control.action);
+  }
 }
 for (const [id,action] of Object.entries(controls)) $(id).onclick=()=>{
   if (action==='queueCancel' && !confirm('Cancel this Relay transfer and discard its saved parts? Any browser copy is kept.')) return;
-  refreshQueue(action);
+  if (queueBusy) pendingControl ??= {action,requestId:queueId};
+  else refreshQueue(action);
 };
 document.addEventListener('visibilitychange',()=>trackQueue());
 function updateStatus(state) {

@@ -72,14 +72,18 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       const native = chrome.runtime.sendNativeMessage.bind(chrome.runtime);
       window.statusRequests=0;
       chrome.runtime.sendNativeMessage=(host, message)=>{
-        if (message.action==='queueStatus' && ++window.statusRequests===1)
-          return Promise.resolve({ok:false,code:'unavailable'});
+        if (message.action==='queueStatus') {
+          if (++window.statusRequests===1) return Promise.resolve({ok:false,code:'unavailable'});
+          if (window.statusRequests===2)
+            return new Promise(resolve=>{window.releaseQueueStatus=()=>resolve(native(host,message));});
+        }
         return native(host,message);
       };
     });
     await page.locator('#recheck').click();
-    await page.waitForFunction(()=>window.statusRequests>=2 && !document.querySelector('#liveQueue').hidden);
+    await page.waitForFunction(()=>typeof window.releaseQueueStatus==='function');
     await page.getByRole('button',{name:'Resume',exact:true}).click();
+    await page.evaluate(()=>window.releaseQueueStatus());
     await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Queued'));
     await page.getByRole('button',{name:'Pause',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Paused'));
