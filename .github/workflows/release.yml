@@ -61,6 +61,13 @@ jobs:
           python app/tests/upgrade.py --published-82 --x86
       - name: Prepare local website preview
         run: ./prepare-website.ps1
+      - name: Verify migration and rollback from previous stable releases
+        if: github.ref_name == 'v9.2.0'
+        shell: pwsh
+        run: |
+          python app/tests/direct.py --migration
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python app/tests/direct.py --migration --x86
       - name: Publish the requested experimental setup or stage other versions as drafts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -78,6 +85,14 @@ jobs:
           $dir = "app/bin/releases/$($env:RELEASE_TAG.Substring(1))"
           $assets = @(Get-ChildItem -LiteralPath $dir -File | ForEach-Object FullName)
           if ($assets.Count -ne 5) { throw 'Expected four builds and a checksum manifest' }
+          if ($env:RELEASE_TAG -eq 'v9.2.0') {
+            $selected = @(Get-ChildItem -LiteralPath $dir -File | Where-Object Name -Match '(-Setup\.exe|^Relay-Companion-.*\.zip)$' | Sort-Object Name)
+            if ($selected.Count -ne 3) { throw 'Expected two installers and the Companion ZIP' }
+            $manifest = Join-Path $dir 'SHA256SUMS.txt'
+            $selected | ForEach-Object { "$((Get-FileHash $_.FullName).Hash)  $($_.Name)" } | Set-Content $manifest -Encoding ascii
+            $assets = @($selected.FullName) + @($manifest)
+            $options = @('--draft','--verify-tag','--title','Relay 9.2.0 — Hyperion Stable with Companion 2.0','--notes-file','docs/9.2.0.md')
+          }
           if ($env:RELEASE_TAG -in 'v9.0.0-dev.7','v9.0.0') {
             # Standalone builds lack the companion and must stay out of this preview.
             $setups = @(Get-ChildItem -LiteralPath $dir -Filter '*-Setup.exe' -File | Sort-Object Name)

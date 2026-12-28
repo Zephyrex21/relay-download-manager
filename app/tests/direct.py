@@ -10,6 +10,7 @@ parser.add_argument('--x86',action='store_true')
 parser.add_argument('--migration',action='store_true',help='Resume copies made from both published Relay 9 profiles.')
 parser.add_argument('--worker-checks',action='store_true',
                     help='Run worker launch and missing-part recovery checks only.')
+parser.add_argument('--rc1-fixture',type=Path,help='Directory containing the validated RC1 installers.')
 args=parser.parse_args()
 arch='x86' if args.x86 else 'x64'
 compiler=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
@@ -55,6 +56,10 @@ class Extract {
             '9.1.0-rc.1':{'x64':'6C43620FC1D95ACCBBC4E9C72F16364C2711FA977CA15EE322097D45BDBC5C96',
                           'x86':'14620C2AECD23086FBFB335AB0D131ED8EFE35F80B00DBE006A8B4C422F375CF'}
         }
+        if args.rc1_fixture:
+            versions['9.2.0-rc.1']={
+                'x64':'068FB17EF2821A015AA96D683CDE9877493B8719870CC1CFCC957F533EA242BB',
+                'x86':'0CA149A5FEB1028FF057295AA5FDF9E38E0BDE6FC69231ABA0A3A1DCBDBC38C2'}
         with serve(4) as (base,digest,_):
             for version,checksums in versions.items():
                 fixture=root/version
@@ -63,6 +68,10 @@ class Extract {
                 published=app/'bin'/('published' if version=='9.0.0' else 'distribution')/version/name
                 if version=='9.1.0' and (app/'bin'/'public91-verified'/arch/name).is_file():
                     published=app/'bin'/'public91-verified'/arch/name
+                if version=='9.2.0-rc.1':
+                    published=args.rc1_fixture.resolve()/name
+                    if not published.is_file() or hashlib.sha256(published.read_bytes()).hexdigest().upper()!=checksums[arch]:
+                        raise ValueError(f'Invalid local RC1 fixture: {published}')
                 if published.is_file() and hashlib.sha256(published.read_bytes()).hexdigest().upper()==checksums[arch]:
                     setup=published
                 else:

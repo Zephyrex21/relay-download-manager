@@ -1074,9 +1074,9 @@ public partial class Desktop:Window {
     }
 #endif
     static bool CopyPreviousLibrary(Engine engine,string local){
-        var profiles=new[]{"RelayCompanion2Dev","RelayHyperion91",Release.PreviewProfile,Release.Stable90Profile,"RelayDownloads"};
-        var labels=new[]{"the Relay 9.2 development build","Relay 9.1 Stable","the Relay 9.1 preview","Relay 9.0 Stable","Relay 8"};
-        var mutexes=new[]{@"Local\Relay.Companion2.Dev",@"Local\Relay.Hyperion.91",Release.PreviewMutex,Release.Stable90Mutex,@"Local\Relay.Downloads.839650"};
+        var profiles=new[]{"RelayCompanion92RC","RelayCompanion2Dev","RelayHyperion91",Release.PreviewProfile,Release.Stable90Profile,"RelayDownloads"};
+        var labels=new[]{"Relay 9.2 RC1","the Relay 9.2 development build","Relay 9.1 Stable","the Relay 9.1 preview","Relay 9.0 Stable","Relay 8"};
+        var mutexes=new[]{@"Local\Relay.Companion92.RC",@"Local\Relay.Companion2.Dev",@"Local\Relay.Hyperion.91",Release.PreviewMutex,Release.Stable90Mutex,@"Local\Relay.Downloads.839650"};
         for(int i=0;i<profiles.Length;i++){
             string source=Path.Combine(local,profiles[i]);
             if(!File.Exists(Path.Combine(source,"library.xml")))continue;
@@ -1089,7 +1089,7 @@ public partial class Desktop:Window {
                 bool locked;
                 try{locked=previous.WaitOne(0);}catch(AbandonedMutexException){locked=true;}
                 if(!locked){
-                    MessageBox.Show("Quit "+labels[i]+" from its tray icon, then open the Relay 9.2 release candidate again.",
+                    MessageBox.Show("Quit "+labels[i]+" from its tray icon, then open Relay 9.2 again.",
                         "Copy a Relay library",MessageBoxButton.OK,MessageBoxImage.Warning);
                     return false;
                 }
