@@ -400,8 +400,11 @@ dialog .btn{width:fit-content}
 
 /* Product preview, download center and release archive */
 .hero .actions {flex-wrap:wrap}
-.art[data-compact]:not(.globe-ready)::before {content:"";position:absolute;inset:0 -10%;background:center/100% 100% no-repeat url(assets/globe-dark.webp)}
-[data-theme=light] .art[data-compact]:not(.globe-ready)::before {background-image:url(assets/globe-light.webp)}
+main > .section {content-visibility:auto;contain-intrinsic-block-size:auto 680px}
+#releases {contain-intrinsic-block-size:auto 1450px}
+@media(max-width:880px){main > .section {contain-intrinsic-block-size:auto 1050px}}
+.art:not(.globe-ready)::before {content:"";position:absolute;inset:0 -10%;background:center/100% 100% no-repeat url(assets/globe-dark.webp)}
+[data-theme=light] .art:not(.globe-ready)::before {background-image:url(assets/globe-light.webp)}
 .hero-transfer {position:absolute;inset:auto 10% 11% auto;display:grid;grid-template-columns:repeat(4,1fr);gap:5px;width:min(210px,62%);padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--sub);font-size:.8rem}
 .hero-transfer span {grid-column:1/-1;font-weight:650}
 .hero-transfer i {height:3px;border-radius:4px;background:var(--blue);transform-origin:left;opacity:.65}

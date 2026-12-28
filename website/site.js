@@ -111,6 +111,26 @@ const stage = $('#frame');
 const root = document.documentElement;
 const motionAllowed = () => !reducedMotion.matches;
 
+function whenNear(element, start) {
+  if (!('IntersectionObserver' in window)) { start(); return; }
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    start();
+  }, {rootMargin:'120px'});
+  observer.observe(element);
+}
+
+function loadScript(source) {
+  return new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=source;
+    script.onload=resolve;
+    script.onerror=()=>{script.remove();reject(new Error(source));};
+    document.head.append(script);
+  });
+}
+
 // Advance only while the scene is visible. Tapping the surface or pressing
 // Space freezes its clock without overlaying controls on the artwork.
 function scene(element, draw, interval=33, onState=()=>{}, initiallyHeld=false) {
@@ -200,11 +220,14 @@ function setupPreview() {
     const id=++request;
     const list=sequence();
     const [key,name,description]=list[index];
-    const img=ahead?.key===key ? ahead.img : imageFor(key);
+    const old=stage.querySelector('img');
+    const source='assets/'+(key==='active' && innerWidth<650?'narrow':key)+'.png';
+    const same=old.getAttribute('src')===source;
+    const img=same?old:ahead?.key===key ? ahead.img : imageFor(key);
     ahead=null;
     img.alt=name+' in Relay';
     try {
-      await img.decode();
+      if(!same)await img.decode();
     } catch {
       // Leave the last good frame visible and retry this slot next cycle.
       if(id===request) loading=false;
@@ -212,8 +235,7 @@ function setupPreview() {
     }
     if(id!==request)return;
     loading=false;
-    const old=stage.querySelector('img');
-    if(old.src!==img.src){
+    if(!same){
       stage.replaceChildren(img);
       if(motionAllowed())img.animate(
         [{opacity:0,transform:'scale(.972) translateY(10px)'},{opacity:1,transform:'none'}],
@@ -283,9 +305,9 @@ function updateScroll() {
   pendingScroll = false;
   const scrollY = window.scrollY;
   const distance = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-  readLine.style.transform = 'scaleX('+Math.max(0, Math.min(1, scrollY / distance))+')';
   const top = stage.parentElement.getBoundingClientRect().top;
   const amount = motionAllowed() ? Math.max(0,Math.min(1,(top / innerHeight - .35)*1.35)) : 0;
+  readLine.style.transform = 'scaleX('+Math.max(0, Math.min(1, scrollY / distance))+')';
   stage.style.transform = amount ? 'rotateX('+amount*7+'deg) scale('+(1-amount*.035)+')' : '';
 }
 function requestScrollUpdate() {
@@ -296,7 +318,6 @@ function requestScrollUpdate() {
 }
 addEventListener('scroll',requestScrollUpdate,{passive:true});
 addEventListener('resize',requestScrollUpdate,{passive:true});
-updateScroll();
 if ('IntersectionObserver' in window) {
   if (!reducedMotion.matches) {
     document.documentElement.classList.add('motion-ready');
@@ -338,7 +359,7 @@ const timeText = $('#sim-time');
 const rangeMap = $('#sim-ranges');
 const rangeCount = $('#sim-count');
 const canvas = $('#sim-canvas');
-const context = canvas.getContext('2d');
+let context;
 const fileSize = 128;
 const samples = Array(61).fill(0);
 let connections = 8;
@@ -472,6 +493,7 @@ $('#sim-engine').addEventListener('change',event => {
 });
 $('.theme').addEventListener('click',drawChart);
 addEventListener('resize',drawChart,{passive:true});
+whenNear(consoleBox,()=>{context=canvas.getContext('2d');drawChart();});
 buildRangeMap();
 if(reducedMotion.matches)downloaded=48;
 renderTransfer();
@@ -481,19 +503,20 @@ scene(consoleBox,tickTransfer,150,(running,held)=>{
 
 const surface=$('#globe');
 const globeScene=$('.art');
-const compactGlobe=surface.clientWidth<560;
-globeScene.toggleAttribute('data-compact',compactGlobe);
-let drawGlobe;
+const compactGlobe=matchMedia('(max-width: 880px)').matches;
+let drawGlobe, globeLoading;
 const updateHeadline=setupHeadline();
 let clock=0;
 function refreshGlobe() {
   drawGlobe?.(clock,root.dataset.theme==='light');
 }
 const initializeGlobe=()=>{
-  if (drawGlobe) return;
-  drawGlobe=createGlobe(surface);
-  refreshGlobe();
-  if (drawGlobe) globeScene.classList.add('globe-ready');
+  if (drawGlobe || globeLoading) return;
+  globeLoading=loadScript('land.js').then(()=>loadScript('globe.js')).then(()=>{
+    drawGlobe=createGlobe(surface);
+    refreshGlobe();
+    if (drawGlobe) globeScene.classList.add('globe-ready');
+  }).catch(()=>{}).finally(()=>{globeLoading=null;});
 };
 scene(globeScene,ms=>{
   clock=ms/1000;
@@ -501,13 +524,34 @@ scene(globeScene,ms=>{
   updateHeadline(ms);
 },compactGlobe?100:66,running=>{if(compactGlobe && running)initializeGlobe();},compactGlobe);
 if (!compactGlobe) {
-  if ('requestIdleCallback' in window) requestIdleCallback(initializeGlobe,{timeout:1500});
-  else requestAnimationFrame(()=>requestAnimationFrame(initializeGlobe));
+  addEventListener('load',()=>{
+    setTimeout(()=>{
+      if ('requestIdleCallback' in window) requestIdleCallback(initializeGlobe,{timeout:1500});
+      else initializeGlobe();
+    },1000);
+  },{once:true});
+  globeScene.addEventListener('pointerenter',initializeGlobe,{once:true});
 }
 $('.theme').addEventListener('click',refreshGlobe);
 addEventListener('resize',refreshGlobe,{passive:true});
-setupPreview();
-setupSorting();
+whenNear(stage,setupPreview);
+whenNear($('.sort-scene'),setupSorting);
+const features=$('#features');
+let examplesLoading, examplesReady=false, pendingFeature;
+function loadExamples() {
+  if (examplesLoading) return;
+  examplesLoading=loadScript('examples.js').then(()=>{
+    examplesReady=true;
+    pendingFeature?.click();
+  }).catch(()=>{examplesLoading=null;});
+}
+whenNear(features,loadExamples);
+features.addEventListener('click',event=>{
+  const button=event.target.closest('[data-feature]');
+  if(!button || examplesReady)return;
+  pendingFeature=button;
+  loadExamples();
+});
 
 const companionSteps = {
   connect:['Check the desktop connection','Connect Chrome, Edge or Brave to your local Relay desktop.','In Relay, use Browser integration → Enable & open folder.'],

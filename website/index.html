@@ -16,13 +16,11 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Relay","softwareVersion":"9.2.0","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows","url":"https://relay-download-manager.vercel.app/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <link rel="icon" href="assets/relay.svg" type="image/svg+xml">
 <link rel="preload" href="assets/InterVariable-latin.woff2" as="font" type="font/woff2" crossorigin>
-<script src="land.js" defer></script>
-<script src="globe.js" defer></script>
+<link rel="preload" as="image" href="assets/globe-dark.webp" fetchpriority="high">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="motion.css">
 <link rel="stylesheet" href="examples.css">
 <script src="site.js" defer></script>
-<script src="examples.js" defer></script>
 </head>
 <body id="top">
 <svg class="sprites" aria-hidden="true" width="0" height="0"><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.7 14.3A9 9 0 0 1 9.7 3.3 9 9 0 1 0 20.7 14.3Z"/></symbol>
@@ -96,7 +94,7 @@
   </div>
   <div class="product-stage">
     <div id="frame" role="group" tabindex="0" aria-label="Relay app screenshots. Use left and right arrow keys to browse.">
-      <img src="assets/dark.png" alt="Relay dashboard in dark mode" width="1480" height="881">
+      <img src="assets/dark.png" alt="Relay dashboard in dark mode" width="1480" height="881" loading="lazy" decoding="async">
     </div>
   </div>
   <div class="caption"><strong id="screen-title">Downloads dashboard</strong><span id="caption-text">Follow transfer speeds and check the progress of each file.</span></div>
