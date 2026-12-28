@@ -480,23 +480,30 @@ scene(consoleBox,tickTransfer,150,(running,held)=>{
 });
 
 const surface=$('#globe');
+const globeScene=$('.art');
+const compactGlobe=surface.clientWidth<560;
+globeScene.toggleAttribute('data-compact',compactGlobe);
 let drawGlobe;
 const updateHeadline=setupHeadline();
 let clock=0;
 function refreshGlobe() {
   drawGlobe?.(clock,root.dataset.theme==='light');
 }
-scene($('.art'),ms=>{
+const initializeGlobe=()=>{
+  if (drawGlobe) return;
+  drawGlobe=createGlobe(surface);
+  refreshGlobe();
+  if (drawGlobe) globeScene.classList.add('globe-ready');
+};
+scene(globeScene,ms=>{
   clock=ms/1000;
   refreshGlobe();
   updateHeadline(ms);
-},surface.clientWidth<560?100:66,()=>{},surface.clientWidth<560);
-const initializeGlobe=()=>{
-  drawGlobe=createGlobe(surface);
-  refreshGlobe();
-};
-if ('requestIdleCallback' in window) requestIdleCallback(initializeGlobe,{timeout:1500});
-else requestAnimationFrame(()=>requestAnimationFrame(initializeGlobe));
+},compactGlobe?100:66,running=>{if(compactGlobe && running)initializeGlobe();},compactGlobe);
+if (!compactGlobe) {
+  if ('requestIdleCallback' in window) requestIdleCallback(initializeGlobe,{timeout:1500});
+  else requestAnimationFrame(()=>requestAnimationFrame(initializeGlobe));
+}
 $('.theme').addEventListener('click',refreshGlobe);
 addEventListener('resize',refreshGlobe,{passive:true});
 setupPreview();
