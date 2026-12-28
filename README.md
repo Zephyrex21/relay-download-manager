@@ -6,11 +6,11 @@
 <p align="center">
   <a href="https://relay-download-manager.vercel.app"><strong>Official website</strong></a>
   · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/latest"><strong>Download Relay</strong></a>
-  · <a href="docs/9.1.0.md#install-and-pair-companion"><strong>Companion installation guide</strong></a>
+  · <a href="docs/9.2.0.md#install-companion-20"><strong>Companion installation guide</strong></a>
 </p>
 <p align="center">
   <img alt="Platform: Windows x64 and x86" src="https://img.shields.io/badge/platform-Windows%20x64%20%2B%20x86-1473EF">
-  <img alt="Stable 9.1.0 with Companion" src="https://img.shields.io/badge/stable-9.1.0-1473EF">
+  <img alt="Stable 9.2.0 with Companion" src="https://img.shields.io/badge/stable-9.2.0-1473EF">
   <img alt="Runtime: .NET Framework 4.8" src="https://img.shields.io/badge/runtime-.NET%20Framework%204.8-512BD4">
   <a href="https://github.com/Zephyrex21/relay-download-manager/actions"><img alt="Build checks" src="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/ci.yml/badge.svg"></a>
 </p>
@@ -19,8 +19,8 @@
 
 | Version | Use it for |
 | --- | --- |
-| **Relay 9.1.0 Hyperion Stable with Companion** | Daily downloads on Windows with optional Companion capture in Chrome, Edge, or Brave. See the [installation, migration and rollback guide](docs/9.1.0.md). |
-| **Relay 9.0.0 and 9.1 RC 1** | Previous versions available for rollback. [9.0.0 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0) · [9.1 RC 1 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1) |
+| **Relay 9.2.0 Hyperion Stable with Companion** | Daily downloads on Windows with optional Companion capture in Chrome, Edge, or Brave. See the [installation, migration and rollback guide](docs/9.2.0.md). |
+| **Relay 9.1.0, 9.0.0 and 9.1 RC 1** | Previous versions available for rollback. [9.1.0 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0) · [9.0.0 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0) · [9.1 RC 1 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1) |
 
 Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, scheduling and a local download library.
 
@@ -28,13 +28,13 @@ Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, sc
 
 ## Relay Companion
 
-Relay 9.2.0 RC1 prepares Companion 2.0 for the next Windows release. The candidate uses a separate profile and installer. See the [RC1 installation, migration and rollback guide](docs/9.2.0-rc.1.md).
+Companion 2.0 adds live transfer controls and direct-media discovery. See the [installation, migration and rollback guide](docs/9.2.0.md).
 
 The Windows desktop and Chromium extension communicate through a local native messaging host. Automatic capture is off until you enable it. You can choose file groups, opt in to supported HTTPS installers, set a size threshold and exclude domains. Companion keeps recoverable browser copies during handoff and lets you check whether Relay has finished or switch back to the browser.
 
-Get Companion directly from the [Relay website](https://relay-download-manager.vercel.app/#companion), [GitHub Releases](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0), or the matching Relay Desktop setup. In **Browser integration**, choose **Enable & open folder**. Use **Developer mode → Load unpacked** in Chrome, Edge, or Brave. To update, export the new bundle or replace the files in the existing unpacked folder with the matching release ZIP, then select **Reload** in your browser.
+Get Companion directly from the [Relay website](https://relay-download-manager.vercel.app/#companion), [GitHub Releases](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.2.0), or the matching Relay Desktop setup. In **Browser integration**, choose **Enable & open folder**. Use **Developer mode → Load unpacked** in Chrome, Edge, or Brave. To update, export the new bundle or replace the files in the existing unpacked folder with the matching release ZIP, then select **Reload** in your browser.
 
-[Get the unpacked ZIP](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0/Relay-Companion-9.1.0.zip) · [Privacy disclosure](https://relay-download-manager.vercel.app/companion-privacy.html)
+[Get the unpacked ZIP](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.0/Relay-Companion-9.2.0.zip) · [Privacy disclosure](https://relay-download-manager.vercel.app/companion-privacy.html)
 
 ## Features
 
@@ -54,14 +54,14 @@ Get Companion directly from the [Relay website](https://relay-download-manager.v
 
 Relay requires .NET Framework 4.8. Current builds are unsigned. Verify your download and back up your library before updating. Quit Relay before running setup.
 
-**9.1.0 · Hyperion Stable with Companion**
+**9.2.0 · Hyperion Stable with Companion**
 
 Hyperion is the default for new single HTTPS links added in the desktop and handles eligible HTTPS captures from Companion. Standard-engine fallback remains available.
 
-- [64-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0/Relay-9.1.0-x64-Setup.exe)
-- [32-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0/Relay-9.1.0-x86-Setup.exe)
-- [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.1.0/SHA256SUMS.txt)
-- [Upgrade and rollback guide](docs/9.1.0.md)
+- [64-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.0/Relay-9.2.0-x64-Setup.exe)
+- [32-bit setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.0/Relay-9.2.0-x86-Setup.exe)
+- [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.0/SHA256SUMS.txt)
+- [Upgrade and rollback guide](docs/9.2.0.md)
 
 ### Previous builds
 
