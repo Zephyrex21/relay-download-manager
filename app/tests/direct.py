@@ -74,7 +74,7 @@ class Extract {
                     previous_setup=fixture/'Relay-Setup.exe'
                     if setup!=previous_setup:
                         shutil.copyfile(setup,previous_setup)
-                    candidate=app/'bin'/('x86' if args.x86 else '')/'Relay-Setup.exe'
+                    candidate=(app/'bin/x86' if args.x86 else app)/'Relay-Setup.exe'
                     for baseline in ([],[fixture]):
                         subprocess.run([candidate,'/test',*baseline],check=True,timeout=90)
                     print('PASS',arch,'isolated clean install, 9.1 setup upgrade, reinstall and uninstall',flush=True)
