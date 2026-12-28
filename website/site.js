@@ -113,8 +113,8 @@ const motionAllowed = () => !reducedMotion.matches;
 
 // Advance only while the scene is visible. Tapping the surface or pressing
 // Space freezes its clock without overlaying controls on the artwork.
-function scene(element, draw, interval=33, onState=()=>{}) {
-  let time=0, previous=0, frame, visible=false, held=false;
+function scene(element, draw, interval=33, onState=()=>{}, initiallyHeld=false) {
+  let time=0, previous=0, frame, visible=false, held=initiallyHeld;
   function step(now) {
     if(now-previous>=interval){
       const dt=Math.min(interval+80,now-previous);
@@ -490,7 +490,7 @@ scene($('.art'),ms=>{
   clock=ms/1000;
   refreshGlobe();
   updateHeadline(ms);
-},surface.clientWidth<560?100:66);
+},surface.clientWidth<560?100:66,()=>{},surface.clientWidth<560);
 const initializeGlobe=()=>{
   drawGlobe=createGlobe(surface);
   refreshGlobe();
