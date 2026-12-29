@@ -115,7 +115,10 @@ public partial class Desktop {
             var job=engine.Data.Items.FirstOrDefault(x=>x.Busy);
             speed.Text=rate.Text;
             label.Text=job==null?"No active transfers":job.Name;
-            pause.Content=T(toggleText.Text,12,ink,true);pause.IsEnabled=bulk.IsEnabled;
+            bool canPause=job!=null || engine.Data.Items.Any(x=>x.State=="Queued");
+            string command=canPause?"Pause all":"Resume all";
+            if((string)pause.Tag!=command){pause.Tag=command;pause.Content=T(command,12,ink,true);Accessible(pause,command);}
+            pause.IsEnabled=canPause || engine.Data.Items.Any(x=>x.State=="Paused");
             progress.Width=job==null||job.Total<=0?0:rail.ActualWidth*Math.Min(1,(double)job.Done/job.Total);
         };
         timer.Tick+=(s,e)=>tick();w.Closed+=(s,e)=>{timer.Stop();mini=null;};

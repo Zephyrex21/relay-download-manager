@@ -540,7 +540,8 @@ public partial class Engine {
                 j.WindowPaused=true;j.Interrupt();
             }
             int slots=Data.Parallel-Data.Items.Count(j=>j.Busy);
-            foreach(var j in Data.Items.AsEnumerable().Reverse().Where(x=>x.State=="Queued" && !x.Busy).OrderByDescending(x=>x.Priority)) {
+            if(slots<=0)return;
+            foreach(var j in Data.Items.Where(x=>x.State=="Queued" && !x.Busy).Reverse().OrderByDescending(x=>x.Priority)) {
                 if(slots<=0)break;
                 var rule=Rule(j.Group);
                 if(!rule.Open(now)||Data.Items.Count(x=>x.Busy && x.Group==j.Group)>=rule.Slots)continue;

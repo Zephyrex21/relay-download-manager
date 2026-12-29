@@ -171,7 +171,10 @@ public partial class Desktop:Window {
     }
     void Tick(){
         if(closing)return;
-        engine.Pump();NotifyDone();ScanFiles();
+        bool showDashboard=IsVisible && WindowState!=WindowState.Minimized;
+        // Scheduling, notifications and mini-monitor samples still run in the tray.
+        engine.Pump();NotifyDone();
+        if(showDashboard)ScanFiles();
         long now=clock.ElapsedMilliseconds;
         if(now-last>=500){
             foreach(var j in engine.Data.Items){
@@ -185,9 +188,9 @@ public partial class Desktop:Window {
             }
             last=now;
             long sum=engine.Data.Items.Sum(x=>x.Speed);rate.Text=Size(sum)+"/s";
-            history.RemoveAt(0);history.Add(sum);if(!engine.Data.HideChart)DrawChart();
+            history.RemoveAt(0);history.Add(sum);if(showDashboard&&!engine.Data.HideChart)DrawChart();
         }
-        Refresh();
+        if(showDashboard)Refresh();
     }
     Window settingsWindow;
     Window Popup(string label,double width=515){
@@ -912,6 +915,15 @@ public partial class Desktop:Window {
                 if(!SystemParameters.HighContrast && option.Template.FindName("mark",option)==null)throw new Exception("Menu template missing");
                 Console.WriteLine("PASS action menu template");
                 Snapshot(Path.Combine(path,"empty.png"));
+                WindowState=WindowState.Minimized;
+                const string dashboardMarker="Test minimized dashboard";
+                active.Text=dashboardMarker;
+                for(int update=0;update<8;update++)Tick();
+                if(active.Text!=dashboardMarker)throw new Exception("Minimized ticks refreshed the dashboard");
+                WindowState=WindowState.Normal;
+                Tick();
+                if(active.Text==dashboardMarker)throw new Exception("Restored window did not refresh");
+                Console.WriteLine("PASS 0 of 8 minimized ticks refreshed the dashboard; restored window updates");
                 engine.Data.Folder=path;
 #if HYPERION
                 engine.Data.DefaultPaused=true;
