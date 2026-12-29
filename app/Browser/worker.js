@@ -161,7 +161,7 @@ async function capture(item, retries) {
   if (paused.danger !== "safe") return diagnostic("Browser safety check");
   const latestSettings = await chrome.storage.local.get(settingsKeys);
   if (!latestSettings.auto) return resume("Automatic capture turned off");
-  const final = policy.classify(paused, latestSettings);
+  let final = policy.classify(paused, latestSettings);
   if (!final.url) return resume(final.reason);
   // The host checks registration and the running desktop before writing to the pipe.
   // Avoid a second native process and only launch after a definite non-delivery.
@@ -186,7 +186,8 @@ async function capture(item, retries) {
     if (!refreshed.auto) return resume("Automatic capture turned off");
     const confirmed = policy.classify(held, refreshed);
     if (!confirmed.url) return resume(confirmed.reason);
-    receipt = await submit(confirmed);
+    final = confirmed;
+    receipt = await submit(final);
   }
   // A broken receipt can still mean the desktop persisted the job. Read
   // its state by request ID without sending a second download descriptor.
@@ -195,7 +196,7 @@ async function capture(item, retries) {
       action: "queueStatus", protocol:"2", requestId:copy.key
     }).catch(() => null);
     if (queued?.ok === true && queued.requestId === copy.key && typeof queued.state === "string") {
-      receipt = {...queued, name:queued.name || final.name || "Browser download"};
+      receipt = {ok:true, requestId:copy.key, state:queued.state, name:final.name || "Browser download"};
     }
   }
   const retained = await browserCopy(copy);

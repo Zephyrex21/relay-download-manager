@@ -26,7 +26,7 @@ global.chrome = {
       if (msg.action === 'pauseCapture') {events.push('stop Relay');return {ok: true};}
       events.push(msg);
       if (msg.action === 'queueStatus') return outcome === 'lost-accepted'
-        ? {ok:true,requestId:msg.requestId,name:'recovered.zip',state:'Queued',engine:'Hyperion'}
+        ? {ok:true,requestId:msg.requestId,state:'Queued',done:0,total:0}
         : {ok:false,requestId:msg.requestId,code:'missing'};
       if(msg.action==="capture" && !running)return {ok:false,code:"unavailable"};
       if (outcome.startsWith('lost')) throw Error('Lost response');
@@ -156,8 +156,8 @@ require('../Browser/worker.js');
   await create();
   assert.equal(events[1].requestId,events[2].requestId);
   expect(['pause','capture','queueStatus']);
-  assert.equal(session.receipt.name,'recovered.zip');
-  assert.equal(session.receipt.engine,'Hyperion');
+  assert.equal(session.receipt.name,'archive.zip');
+  assert.equal(session.receipt.state,'Queued');
   assert(downloads.get(1).paused);
   reset();outcome='accept';afterPausePrefs={auto:false};
   await create();expect(['pause','resume']);
