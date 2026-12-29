@@ -14,7 +14,7 @@ class NativeHost {
         if(args.Length==1 && (args[0]=="--arm64-registration" || args[0]=="--arm64-startup")){
             bool startup=args[0]=="--arm64-startup";
             var name=(string)bridge.GetField("Host",BindingFlags.NonPublic|BindingFlags.Static).GetRawConstantValue();
-            string manifest=(string)bridge.GetField("Manifest").GetValue(null);
+            string manifest=(string)bridge.GetField("Manifest",BindingFlags.NonPublic|BindingFlags.Static).GetValue(null);
             if(startup && Directory.Exists(Path.GetDirectoryName(manifest)))
                 throw new InvalidOperationException("ARM64 desktop startup requires a disposable clean Dev profile.");
             var keys=new[]{@"Google\Chrome",@"Microsoft\Edge",@"BraveSoftware\Brave-Browser"};
