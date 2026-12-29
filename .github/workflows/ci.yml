@@ -85,6 +85,12 @@ jobs:
         run: python lab/baseline.py --app app/Relay.exe --out app/bin/lab-smoke.csv --reps 1 --mib 4
       - name: Run browser checks
         run: node app/tests/browser.cjs
+      - name: Check bounded HLS and DASH jobs on both architectures
+        shell: pwsh
+        run: |
+          python app/tests/media.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python app/tests/media.py --x86
       - name: Run transfer tests
         run: python app/tests/run.py --release
       - name: Test desktop recovery and relinking

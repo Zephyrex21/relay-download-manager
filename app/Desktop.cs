@@ -269,7 +269,7 @@ public partial class Desktop:Window {
                 long wrote=done?length:j.Written[i];block.Width=slot.ActualWidth*(length>0?Math.Min(1,(double)wrote/length):0);
                 slot.ToolTip="Range "+(i+1)+"   ·   "+Size(wrote)+" of "+Size(length);
             }
-            tip.Text=j.Busy && j.RetryMessage!=""?j.RetryMessage:j.Error??(gone?"Use Locate to reconnect this entry to the saved file.":done?"Saved to disk."+(j.Reused>0?" Reused "+Size(j.Reused)+".":"")+(String.IsNullOrEmpty(j.Expected)?"":" SHA-256 verified."):j.Parts==0?"Waiting for the server.":j.Validator==null?"Single stream. Use Recover download for restart options.":"Resume supported. Hover over a range to inspect its progress.");
+            tip.Text=j.Busy && j.RetryMessage!=""?j.RetryMessage:j.Error??(gone?"Use Locate to reconnect this entry to the saved file.":done?"Saved to disk."+(j.Reused>0?" Reused "+Size(j.Reused)+".":"")+(String.IsNullOrEmpty(j.Expected)?"":" SHA-256 verified."):j.SegmentedMedia?"Saved VOD segments are checked on resume.":j.Parts==0?"Waiting for the server.":j.Validator==null?"Single stream. Use Recover download for restart options.":"Resume supported. Hover over a range to inspect its progress.");
             if(j.Hyperion && !gone && !done && String.IsNullOrEmpty(j.Error) && j.RetryMessage=="")
                 tip.Text=j.HyperionSaved>0?Size(j.HyperionSaved)+" checkpointed. Saved blocks are checked on resume.":"Hyperion · Waiting for a verified checkpoint.";
             tip.Foreground=B(j.State=="Failed"?"#C04150":muted);

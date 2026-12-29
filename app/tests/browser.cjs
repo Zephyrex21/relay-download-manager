@@ -71,6 +71,12 @@ require('../Browser/worker.js');
   assert.match(RelayPolicy.classify({...offer, url:url+'?id=12&'},defaultPrefs).reason,/parameters/);
   assert.match(RelayPolicy.classify({...offer, url:'https://example.invalid/installer%2Eexe', mime:'image/png'},defaultPrefs).reason,/Installer/);
   assert.equal(RelayPolicy.classify({...offer, url:'https://example.invalid/stream.mpd',mime:'video/mp4'},defaultPrefs).url,undefined);
+  const manifestUrl='https://example.invalid/vod.m3u8';
+  assert.equal(RelayPolicy.streamSource(manifestUrl,'https://example.invalid/page','').href,manifestUrl);
+  assert.equal(RelayPolicy.streamSource(manifestUrl+'?token=x','https://example.invalid/page',''),null);
+  assert.equal(RelayPolicy.streamSource(manifestUrl,'https://another.invalid/page',''),null);
+  assert.equal(RelayPolicy.streamSource(manifestUrl,'https://example.invalid/page','example.invalid'),null);
+  assert.equal(RelayPolicy.classify({...offer,url:manifestUrl,filename:'vod.m3u8'},defaultPrefs).url,undefined);
   assert.equal(RelayPolicy.directResource('https://example.invalid/file','application/dash+xml',''),null);
   const create = async overrides => {
     downloads.set(1,{...offer,...overrides});

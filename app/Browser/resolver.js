@@ -1,5 +1,14 @@
 // Read only the formats explicitly offered by this HTML media element.
 globalThis.RelayMedia = {
+  size(element, url) {
+    // A range response, cache placeholder or opaque response cannot expose full size.
+    const timing=element.ownerDocument.defaultView?.performance.getEntriesByName(url,"resource").at(-1);
+    return timing?.responseStatus===200 && timing.responseEnd>0 && timing.encodedBodySize>0 &&
+      timing.encodedBodySize===timing.decodedBodySize ? timing.encodedBodySize : null;
+  },
+  sizeLabel(size) {
+    return size ? size >= 1048576 ? (size/1048576).toFixed(1)+" MiB" : (size/1024).toFixed(1)+" KiB" : "";
+  },
   formats(element, primary, ignored) {
     if (element.mediaKeys || RelayPolicy.protectedPlayer(element.ownerDocument.URL)) return [];
     const options = new Map();
@@ -14,12 +23,8 @@ globalThis.RelayMedia = {
       try { name = RelayPolicy.leaf(decodeURIComponent(name)); } catch {}
       name = name.slice(0,180) || "download";
       const format = mime?.split(";")[0] || (/\.([a-z0-9]{2,5})$/i.exec(name)?.[1] || "").toUpperCase();
-      // A completed 200 response can expose its full encoded entity size. A
-      // range response, cache placeholder or opaque response cannot.
-      const timing = element.ownerDocument.defaultView?.performance.getEntriesByName(url.href,"resource").at(-1);
-      const size = timing?.responseStatus===200 && timing.responseEnd>0 && timing.encodedBodySize>0 && timing.encodedBodySize===timing.decodedBodySize
-        ? timing.encodedBodySize : null;
-      const detail = [format, width && height && width+" × "+height, name].filter(Boolean).join(" · ");
+      const size = this.size(element,url.href);
+      const detail = [format, width && height && width+" × "+height, this.sizeLabel(size), name].filter(Boolean).join(" · ");
       options.set(url.href,{url:url.href,name,format,width,height,size,detail});
     };
     add(primary.href,[...sources].find(s=>s.src===primary.href)?.type);

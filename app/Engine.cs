@@ -19,6 +19,7 @@ public partial class Job {
     [System.ComponentModel.DefaultValue(-1L)] public long BrowserLength=-1;
     [System.ComponentModel.DefaultValue(false)] public bool BrowserObserved;
     internal bool BrowserCapture { get {return BrowserRequestId!=null && BrowserRequestId.StartsWith("capture:",StringComparison.Ordinal);} }
+    [XmlIgnore] public bool SegmentedMedia { get {return MediaPlan.Output(BrowserRequestId)!=null;} }
     [System.ComponentModel.DefaultValue(false)] public bool Hyperion;
     [System.ComponentModel.DefaultValue(0L)] public long HyperionSaved;
     [System.ComponentModel.DefaultValue(false)] public bool AutomaticHyperion;
@@ -67,7 +68,13 @@ public partial class Job {
             foreach(var leaf in new[]{"hyperion.bin.partial.json","hyperion.bin.partial","hyperion.bin"})
                 File.Delete(Path.Combine(Temp,leaf));
         }else{
-            for (int i=0;i<MaxPieces;i++) File.Delete(Piece(i));
+            bool media=SegmentedMedia;
+            for (int i=0;i<MaxPieces;i++){
+                File.Delete(Piece(i));
+                if(media){File.Delete(Piece(i)+".verified");File.Delete(Piece(i)+".verified.tmp");}
+            }
+            if(media)foreach(string leaf in new[]{"media-main.tmp","media-audio.tmp"})
+                File.Delete(Path.Combine(Temp,leaf));
             File.Delete(Path.Combine(Temp,"assembled.tmp"));
         }
         Directory.Delete(Temp);
@@ -392,8 +399,13 @@ public partial class Engine {
     }
     // Persist the request ID with the job, so a lost acknowledgement can be
     // retried after an app restart without creating another file.
+    public static bool IsSegmentedMediaId(string requestId){return MediaPlan.Output(requestId)!=null;}
+    public static bool IsSegmentedMediaSource(Uri url){return MediaPlan.IsSource(url);}
     public Job AcceptBrowserLink(string text,string requestId,bool automatic=false,string name=null,long length=-1){
         var url=Parse(text);
+        string media=MediaPlan.Output(requestId);
+        if(media!=null && (!automatic || length>=0 || !MediaPlan.IsSource(url)))
+            throw new ArgumentException("Invalid segmented media request.");
         if(url.Scheme=="ftp" || (requestId!=null && !Regex.IsMatch(requestId,@"\A[A-Za-z0-9:._-]{1,96}\z")))
             throw new ArgumentException("Invalid browser request.");
         lock(gate){
@@ -409,12 +421,13 @@ public partial class Engine {
             if((automatic || Data.SkipDuplicates) && Data.Items.Any(j=>j.Url==url.AbsoluteUri &&
                 (j.State!="Completed" || File.Exists(j.Output))))
                 return null;
+            if(media!=null)name=Path.ChangeExtension(String.IsNullOrWhiteSpace(name)?Path.GetFileName(url.AbsolutePath):name,MediaPlan.Extension(url,media));
             var added=Insert(url.AbsoluteUri,Data.Folder,automatic?name:null,null,Data.DefaultQueue,Data.HoldBrowser);
             added.BrowserRequestId=requestId;
             added.BrowserObserved=automatic;
             added.BrowserLength=automatic?length:-1;
 #if HYPERION
-            added.Hyperion=automatic && url.Scheme=="https" && File.Exists(WorkerPath);
+            added.Hyperion=media==null && automatic && url.Scheme=="https" && File.Exists(WorkerPath);
             // For browser capture, the URL is already the final URL seen by Chromium.
             added.AutomaticHyperion=false;
 #endif
@@ -548,7 +561,7 @@ public partial class Engine {
     }
     readonly object networkGate=new object();
     int networkCount;
-    void Fetch(Job j,long start,long end,string validator,Action<HttpWebResponse> consume) {
+    void Fetch(Job j,long start,long end,string validator,Action<HttpWebResponse> consume,Uri address=null,string cachedTag=null) {
         WaitForServer(j);
         lock(networkGate){
             while(networkCount>=Math.Max(1,Data.MaxNetwork)){
@@ -556,11 +569,11 @@ public partial class Engine {
             }
             networkCount++;
         }
-        try{Request(j,start,end,validator,consume);}
+        try{Request(j,start,end,validator,consume,address,cachedTag);}
         finally{lock(networkGate){networkCount--;Monitor.PulseAll(networkGate);}}
     }
-    void Request(Job j,long start,long end,string validator,Action<HttpWebResponse> consume) {
-        var r=(HttpWebRequest)WebRequest.Create(j.RequestUrl);
+    void Request(Job j,long start,long end,string validator,Action<HttpWebResponse> consume,Uri address,string cachedTag) {
+        var r=(HttpWebRequest)WebRequest.Create(address==null?j.RequestUrl:address.AbsoluteUri);
         Proxy(r);
         r.UserAgent=String.IsNullOrWhiteSpace(Data.Agent)?"Relay/"+Release.Version:Data.Agent;
         r.Timeout=Data.TimeoutSeconds*1000;
@@ -568,12 +581,14 @@ public partial class Engine {
         r.Headers[HttpRequestHeader.AcceptEncoding]="identity";
         r.MaximumAutomaticRedirections=8;
         if(j.BrowserObserved)r.AllowAutoRedirect=false;
+        if(cachedTag!=null)r.Headers[HttpRequestHeader.IfNoneMatch]=cachedTag;
         if(start>=0) r.AddRange(start,end);
         if(!String.IsNullOrEmpty(validator)) r.Headers["If-Range"]=validator;
         lock(j.Requests) { j.Check(); j.Requests.Add(r); }
         try {
             using(var res=(HttpWebResponse)r.GetResponse()) {
-                if(j.BrowserObserved && (int)res.StatusCode>=300 && (int)res.StatusCode<400)
+                if(j.BrowserObserved && (int)res.StatusCode>=300 && (int)res.StatusCode<400 &&
+                    ((int)res.StatusCode!=304 || cachedTag==null))
                     throw new InvalidDataException("The browser link redirected again. Resume the browser copy.");
                 if(res.ResponseUri.Scheme!="https" && (res.ResponseUri.Scheme!="http" || Parse(j.RequestUrl).Scheme=="https"))
                     throw new InvalidDataException("Unexpected redirect protocol.");
@@ -584,6 +599,7 @@ public partial class Engine {
         } catch(WebException e) {
             var response=e.Response as HttpWebResponse;
             try{
+                if(response!=null && cachedTag!=null && (int)response.StatusCode==304){consume(response);return;}
                 if(response!=null && ((int)response.StatusCode==429 || (int)response.StatusCode==503)){
                     var until=RetryAfter(response.Headers["Retry-After"],DateTime.UtcNow);
                     lock(gate){
@@ -727,6 +743,12 @@ public partial class Engine {
         Directory.CreateDirectory(j.Folder);
         if(Directory.Exists(j.Temp) && (File.GetAttributes(j.Temp)&FileAttributes.ReparsePoint)!=0)
             throw new IOException("Unexpected temporary folder link.");
+        if(j.SegmentedMedia){
+            string assembled=DownloadMedia(j);
+            Space(j,0);
+            Finish(j,assembled);
+            return;
+        }
         if(j.Hyperion){
 #if HYPERION
             string ready=null;
@@ -858,8 +880,7 @@ public partial class Engine {
             j.Check();
             string summary=WaveSummary(staging);
             j.Record(summary);
-            string decoder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                Release.Profile,"Tools","ffmpeg-9.1","ffmpeg.exe");
+            string decoder=OptionalFFmpeg();
             if(summary.StartsWith("PCM WAV",StringComparison.Ordinal) && Environment.Is64BitOperatingSystem &&
                Release.Architecture!="arm64" && File.Exists(decoder))
                 j.Record(VerifyWave(j,staging,decoder));
@@ -913,11 +934,8 @@ public partial class Engine {
         }
     }
     static string VerifyWave(Job job,string source,string decoder){
-        const string pinned="ED8F66CB877087A96F5BBB40A2944F0E764F2AD8870D5CB647360D912E62BC07";
-        using(var locked=File.Open(decoder,FileMode.Open,FileAccess.Read,FileShare.Read))
-        using(var sha=System.Security.Cryptography.SHA256.Create()){
-            if(BitConverter.ToString(sha.ComputeHash(locked)).Replace("-","")!=pinned)
-                throw new InvalidDataException("Optional FFmpeg checksum mismatch. Restore the documented build and retry.");
+        using(var locked=File.Open(decoder,FileMode.Open,FileAccess.Read,FileShare.Read)){
+            VerifyFFmpeg(locked);
             job.Check();
             var start=new ProcessStartInfo(decoder,"-nostdin -v quiet -xerror -threads 1 -protocol_whitelist pipe -f wav -i pipe:0 -map 0:a:0 -f hash -hash sha256 pipe:1"){
                 UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,

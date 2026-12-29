@@ -95,7 +95,7 @@ internal static class BrowserBridge {
             fields.TryGetValue("url",out url);
             fields.TryGetValue("requestId",out id);
             var request=new Request{Action=(string)action??"send",Url=(string)url,Id=(string)id};
-            if(request.Action!="capture" && request.Action!="media" && (fields.ContainsKey("name") || fields.ContainsKey("size")))throw new InvalidDataException();
+            if(request.Action!="capture" && request.Action!="media" && request.Action!="stream" && (fields.ContainsKey("name") || fields.ContainsKey("size")))throw new InvalidDataException();
             object name,size;
             if(fields.TryGetValue("name",out name)){
                 request.Name=(string)name;
@@ -106,6 +106,11 @@ internal static class BrowserBridge {
                 System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out request.Length))
                 throw new InvalidDataException();
             if(request.Id!=null && !Regex.IsMatch(request.Id,@"\A[A-Za-z0-9:._-]{1,96}\z"))throw new InvalidDataException();
+            bool stream=request.Action=="stream";
+            bool streamId=Engine.IsSegmentedMediaId(request.Id);
+            if(stream && (!streamId || size!=null) ||
+                streamId && !stream && request.Action!="checkCapture" && request.Action!="pauseCapture" && !request.Action.StartsWith("queue",StringComparison.Ordinal))
+                throw new InvalidDataException();
             switch(request.Action){
                 case "ping": case "open":
                     if(url!=null || id!=null)throw new InvalidDataException();
@@ -116,13 +121,14 @@ internal static class BrowserBridge {
                 case "pauseCapture": case "checkCapture":
                     if(url!=null || !request.CaptureId)throw new InvalidDataException();
                     break;
-                case "media": case "capture": case "send":
+                case "stream": case "media": case "capture": case "send":
                     if(request.Action!="send" && !request.CaptureId)throw new InvalidDataException();
                     if(request.Url==null || request.Url.Length>8192 || request.Url.IndexOfAny(new[]{'\r','\n','\0'})>=0)
                         throw new InvalidDataException();
                     var link=Engine.Parse(request.Url);
                     if(link.Scheme!="http" && link.Scheme!="https")throw new InvalidDataException();
                     if(request.Action!="send" && !CaptureQueryAllowed(link))throw new InvalidDataException();
+                    if(stream && !Engine.IsSegmentedMediaSource(link))throw new InvalidDataException();
                     request.Url=link.AbsoluteUri;
                     break;
                 default: throw new InvalidDataException();
@@ -166,7 +172,7 @@ internal static class BrowserBridge {
                                 Write(server,serializer.Serialize(new {ok=true,requestId=request.Id,completed=completed(request.Id)}));
                                 continue;
                             }
-                            var job=accept(request.Url,request.Id,request.Action=="capture" || request.Action=="media",request.Name,request.Length);
+                            var job=accept(request.Url,request.Id,request.Action=="capture" || request.Action=="media" || request.Action=="stream",request.Name,request.Length);
                             if(job==null){
                                 Write(server,serializer.Serialize(new {ok=false,code=request.Action=="pauseCapture"?"missing":"duplicate",requestId=request.Id}));continue;
                             }
@@ -177,7 +183,7 @@ internal static class BrowserBridge {
                             }
                             Write(server,serializer.Serialize(new {ok=true,requestId=job.BrowserRequestId,
                                 name=job.Name,folder=Path.GetFileName(job.Folder.TrimEnd('\\')),state=job.State,
-                                engine=job.Hyperion?"Hyperion":"Standard"}));
+                                engine=job.SegmentedMedia?"Media VOD":job.Hyperion?"Hyperion":"Standard"}));
                         }
                     }
                 }catch(Exception){Thread.Sleep(100);}
@@ -211,7 +217,7 @@ internal static class BrowserBridge {
             }
             if(!ready)throw new InvalidOperationException();
             if(!running){
-                if(request.Action!="send" && request.Action!="media" && request.Action!="open")throw new InvalidOperationException();
+                if(request.Action!="send" && request.Action!="media" && request.Action!="stream" && request.Action!="open")throw new InvalidOperationException();
                 Process.Start(new ProcessStartInfo(Exe,"--from-browser"){UseShellExecute=false});
             }
             using(var client=new NamedPipeClientStream(".",channel,PipeDirection.InOut,PipeOptions.Asynchronous,TokenImpersonationLevel.Identification)){

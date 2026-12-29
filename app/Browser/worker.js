@@ -6,6 +6,7 @@ const settingsKeys = ["auto", "groups", "minKB", "ignored", "startDesktop"];
 const active = new Map();
 const recent = new Map();
 let bypassLock = Promise.resolve();
+const frameScans = new Map();
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => chrome.contextMenus.create({
@@ -265,7 +266,50 @@ chrome.downloads.onChanged.addListener(delta => {
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id) return;
+  if (message.type === "relay.frameFiles") {
+    const scan=frameScans.get(message.token);
+    if (!scan || scan.tabId!==sender.tab?.id || !sender.frameId || !Array.isArray(message.files))return;
+    (async()=>{
+      const {ignored,overlay}=await chrome.storage.local.get(["ignored","overlay"]);
+      const top=sender.tab.url || scan.url;
+      if(!overlay || sender.tab.incognito || policy.protectedPlayer(top) || policy.protectedPlayer(sender.url) ||
+         policy.excluded(ignored,top,sender.url) ||
+         !await chrome.permissions.contains({origins:[policy.sitePattern(top),policy.sitePattern(sender.url)]}))return;
+      for(const item of message.files.slice(0,80)){
+        if(scan.files.size>=160)break;
+        const url=item.stream?policy.streamSource(item.url,sender.url,ignored):policy.directResource(item.url,"",ignored);
+        if(url && !scan.files.has(url.href))scan.files.set(url.href,{...item,url:url.href,page:sender.url});
+      }
+    })().catch(()=>{});
+    return;
+  }
   if (sender.url === chrome.runtime.getURL("popup.html")) {
+    if (message.type === "relay.scanFrames") {
+      (async()=>{
+        const tab=await chrome.tabs.get(message.tabId);
+        if(tab.incognito || !tab.url || policy.protectedPlayer(tab.url))return [];
+        const token=crypto.randomUUID(), scan={tabId:tab.id,url:tab.url,files:new Map()};
+        frameScans.set(token,scan);
+        chrome.tabs.sendMessage(tab.id,{type:"relay.frameProbe",token}).catch(()=>{});
+        await new Promise(resolve=>setTimeout(resolve,500));
+        frameScans.delete(token);
+        return [...scan.files.values()];
+      })().then(files=>reply({files}),()=>reply({files:[]}));
+      return true;
+    }
+    if (message.type === "relay.sendStream") {
+      (async()=>{
+        const tab=await chrome.tabs.get(message.tabId);
+        const {ignored}=await chrome.storage.local.get("ignored");
+        const url=policy.streamSource(message.url,message.page,ignored);
+        if(!url || !tab.url || tab.incognito || policy.protectedPlayer(tab.url) || policy.excluded(ignored,tab.url) ||
+            !await chrome.permissions.contains({origins:[policy.sitePattern(tab.url),policy.sitePattern(message.page)]}) ||
+            !/^capture:stream:(source|mp4|mkv|m4a):[0-9a-f-]{36}$/i.test(message.requestId))
+          return {ok:false,code:"invalid"};
+        return send(url.href,message.requestId,"stream",{name:policy.leaf(message.name).slice(0,180)||"media"});
+      })().then(reply,()=>reply({ok:false,code:"unavailable"}));
+      return true;
+    }
     if (message.type === "relay.bypass") { armBypass().then(() => reply({ok: true})); return true; }
     if (message.type === "relay.handback") { reply({ok: !active.has(message.id)}); }
     if (message.type === "relay.configure") {

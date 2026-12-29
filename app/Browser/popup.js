@@ -279,6 +279,7 @@ function count(){
   $('summary').textContent=countVisible+' of '+files.length+' unique links · '+selected.size+' selected across '+sites+' '+(sites===1?'site':'sites');
   $('send').textContent='Send '+selected.size+' to Relay';
   $('send').disabled=sending||selected.size===0;
+  $('streamOptions').hidden=![...selected].some(file=>file.stream);
 }
 function render(){
   $('list').replaceChildren();
@@ -307,6 +308,14 @@ async function scan(manual = true) {
       return;
     }
     let detected = media?.files || [];
+    if(manual && overlay.checked){
+      const frames=await chrome.runtime.sendMessage({type:"relay.scanFrames",tabId:tab.id}).catch(()=>null);
+      if(frames?.files?.length){
+        const unique=new Map(detected.map(file=>[file.url,file]));
+        for(const file of frames.files)if(!unique.has(file.url))unique.set(file.url,file);
+        detected=[...unique.values()].slice(0,400);
+      }
+    }
     if (manual && !media?.enabled && !detected.length) {
       const prefs = await chrome.storage.local.get('ignored');
       if (policy.excluded(prefs.ignored, tab.url)) {
@@ -341,15 +350,26 @@ $('all').onclick=()=>{visible().forEach(f=>selected.add(f));render();};
 $('none').onclick=()=>{selected.clear();render();};
 $('send').onclick=async()=>{
   if(sending||!selected.size)return;
+  const format=$('streamFormat').value;
+  if([...selected].some(file=>file.stream) &&
+      !confirm("Download only VOD media you are authorized to save. Relay will fetch public, unencrypted segments without browser sign-in. Continue?"))return;
   sending=true;
-  const busy=flag=>{for(const key of ['scan','all','none','type','query'])$(key).disabled=flag;$('list').inert=flag;};
+  const busy=flag=>{for(const key of ['scan','all','none','type','query','streamFormat'])$(key).disabled=flag;$('list').inert=flag;};
   busy(true);
   let already=0;const queue=[...selected];$('send').disabled=true;
   try{
     for(const [i,file] of queue.entries()){
       $('last').textContent='Sending '+(i+1)+' of '+queue.length;
-      file.requestId??=(file.media ? ($("inspectWave").checked && /\.wav$/i.test(file.name) ? "capture:wave:" : "capture:") : "")+crypto.randomUUID();
-      const response=await chrome.runtime.sendNativeMessage(native,{action:file.media?'media':'send',protocol:'2',url:file.url,requestId:file.requestId,...(file.media?{name:file.name}:{}),...(file.media && file.size>0?{size:String(file.size)}:{})});
+      if(file.stream && file.output!==format){delete file.requestId;file.output=format;}
+      const prefix=file.stream?'capture:stream:'+format+':':
+        file.media ? ($("inspectWave").checked && /\.wav$/i.test(file.name) ? "capture:wave:" : "capture:") : "";
+      file.requestId??=prefix+crypto.randomUUID();
+      const response=file.stream
+        ? await chrome.runtime.sendMessage({type:"relay.sendStream",tabId:activeTab?.id,
+            page:file.page,url:file.url,name:file.name,requestId:file.requestId})
+        : await chrome.runtime.sendNativeMessage(native,{action:file.media?'media':'send',protocol:'2',
+            url:file.url,requestId:file.requestId,...(file.media?{name:file.name}:{}),
+            ...(file.media && file.size>0?{size:String(file.size)}:{})});
       if(response?.requestId!==file.requestId || (!response.ok && response.code!=="duplicate"))throw Error();
       if(response.code==="duplicate")already++;
       selected.delete(file);
@@ -359,6 +379,8 @@ $('send').onclick=async()=>{
       await chrome.storage.session.set({receipt});
     }
     await chrome.storage.session.set({last:already ? (queue.length-already)+' accepted · '+already+' already in Relay.' : 'Sent to Relay.'});
-  }catch{$('last').textContent='Could not send. Check Relay browser settings.';}
+  }catch{$('last').textContent=queue.some(file=>file.stream) ?
+    'VOD handoff failed. Check desktop connection and site access. Use the publisher’s download option if needed.' :
+    'Could not send. Check Relay browser settings.';}
   sending=false;busy(false);render();
 };

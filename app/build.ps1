@@ -39,8 +39,8 @@ try {
         $manifest=Get-Content $manifestPath -Raw | ConvertFrom-Json
         if($Dev){
             $manifest.name=if($Arm64){'Relay Companion 2 Dev · ARM64'}else{'Relay Companion 2 Dev'}
-            $manifest.version='9.3.0.1'
-            $manifest.version_name=if($Arm64){'9.3.0-dev.1-arm64'}else{'9.3.0-dev.1'}
+            $manifest.version='9.3.0.2'
+            $manifest.version_name=if($Arm64){'9.3.0-dev.2-arm64'}else{'9.3.0-dev.2'}
         }else{
             $manifest.name='Relay Companion 2 ARM64 Preview'
             $manifest.version='9.2.1.1'
@@ -85,7 +85,7 @@ try {
         } finally { $inputWorker.Dispose() }
         $setupExtra+=@("/resource:$compressed,Relay.sample.gz","/resource:bin\sample\$arch\RuntimeNotices.txt,Relay.runtime-notices")
     }
-    & $compiler @compilerArgs /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay.exe" /win32icon:Relay.ico /codepage:65001 "/r:${assemblyPrefix}System.Web.Extensions.dll" "/r:${assemblyPrefix}System.Xaml.dll" "/r:${assemblyPrefix}System.Windows.Forms.dll" "/r:${assemblyPrefix}System.Drawing.dll" $refs $assets "/r:${assemblyPrefix}System.IO.Compression.dll" "/r:${assemblyPrefix}System.IO.Compression.FileSystem.dll" @appExtra Release.cs Engine.cs Rules.cs RulePanel.cs Recovery.cs Desktop.cs BrowserBridge.cs Features.cs Workbench.cs Home.cs Monitor.cs Surface.cs Glyphs.cs Settings.cs Workspace.cs Personalize.cs Panels.cs Guide.cs
+    & $compiler @compilerArgs /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay.exe" /win32icon:Relay.ico /codepage:65001 "/r:${assemblyPrefix}System.Web.Extensions.dll" "/r:${assemblyPrefix}System.Xaml.dll" "/r:${assemblyPrefix}System.Windows.Forms.dll" "/r:${assemblyPrefix}System.Drawing.dll" $refs $assets "/r:${assemblyPrefix}System.IO.Compression.dll" "/r:${assemblyPrefix}System.IO.Compression.FileSystem.dll" @appExtra Release.cs Engine.cs MediaTransfer.cs Rules.cs RulePanel.cs Recovery.cs Desktop.cs BrowserBridge.cs Features.cs Workbench.cs Home.cs Monitor.cs Surface.cs Glyphs.cs Settings.cs Workspace.cs Personalize.cs Panels.cs Guide.cs
     if($LASTEXITCODE){throw 'Compilation failed'}
     & $compiler @compilerArgs @setupExtra /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay-Setup.exe" /win32icon:Relay.ico "/resource:$out/Relay.exe,Relay.payload" "/r:${assemblyPrefix}System.Drawing.dll" "/r:${assemblyPrefix}System.Windows.Forms.dll" "/r:${assemblyPrefix}Microsoft.CSharp.dll" Release.cs Setup.cs
     if($LASTEXITCODE){throw 'Installer compilation failed'}

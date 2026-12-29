@@ -1,9 +1,10 @@
 (() => {
   if (globalThis.relayMediaLoaded || !globalThis.RelayPolicy) return;
-  try { if (top.location.origin !== location.origin) return; } catch { return; }
+  let topDocument;
+  try { topDocument=top.document; } catch { /* Cross-origin frames can report discoveries when explicitly permitted. */ }
   globalThis.relayMediaLoaded = true;
   const policy = RelayPolicy;
-  const selector = "img,video,audio,a[href],source[src]";
+  const selector = "img,video,audio,a[href],source[src],object[data],embed[src]";
   const found = new Map();
   const pending = new Set();
   const protectedMedia = new WeakSet();
@@ -25,10 +26,13 @@
     if (media && (element.mediaKeys || element.controlsList?.contains('nodownload') || protectedMedia.has(element))) return null;
     const pictureSource = tag === "IMG" && (element.currentSrc || element.src);
     const raw = pictureSource || (media && (element.currentSrc || element.src ||
-      element.querySelector("source[src]")?.src)) || (tag === "A" && element.href);
+      element.querySelector("source[src]")?.src)) || (tag === "A" && element.href) ||
+      (tag === "OBJECT" && element.data) || (tag === "EMBED" && element.src);
     if (!raw) return null;
     const declaredType = element.getAttribute("type") || [...element.querySelectorAll("source[type]")].find(source => source.src === raw)?.type;
-    const url = policy.directResource(raw, declaredType, ignored);
+    const page=element.ownerDocument.URL;
+    const stream=tag==="A" && element.hasAttribute("download") && policy.streamSource(raw,page,ignored);
+    const url = stream || policy.directResource(raw, declaredType, ignored);
     if (!url) return null;
     const sourceName = policy.leaf(url.pathname);
     let name;
@@ -37,13 +41,17 @@
     name = policy.leaf(name).slice(0, 180) || url.hostname;
     const typed = policy.kind(name, declaredType);
     if (tag === "A" && !typed && !element.hasAttribute("download")) return null;
-    const kind = tag === "IMG" ? "images" : media ? tag.toLowerCase() : typed || "files";
+    if ((tag==="OBJECT" || tag==="EMBED") && !["images","video","audio","documents"].includes(typed)) return null;
+    const kind = stream ? "video" : tag === "IMG" ? "images" : media ? tag.toLowerCase() : typed || "files";
     const width = tag === "VIDEO" ? element.videoWidth : tag === "IMG" ? element.naturalWidth : 0;
     const height = tag === "VIDEO" ? element.videoHeight : tag === "IMG" ? element.naturalHeight : 0;
     const format = typed && /\.[a-z0-9]{2,7}$/i.test(sourceName) ? sourceName.split(".").pop().toUpperCase() : "";
     const formats = media ? RelayMedia.formats(element, url, ignored) : [];
     const quality = width && height ? width + " × " + height : "";
-    return {element, formats, url: url.href, kind, name, detail: [format, quality].filter(Boolean).join(" · ")};
+    const size=stream?null:RelayMedia.size(element,url.href);
+    return {element, formats, url:url.href, kind, name, size, stream:!!stream, page,
+      detail:[stream?(url.pathname.toLowerCase().endsWith(".mpd")?"DASH VOD":"HLS VOD"):format,
+        quality, RelayMedia.sizeLabel(size)].filter(Boolean).join(" · ")};
   }
   function index(element) {
     if (!element?.matches(selector)) return;
@@ -90,7 +98,7 @@
     const root = mount.attachShadow({mode: "closed"});
     const css = document.createElement("style");
     css.textContent = ":host{all:initial;position:fixed;z-index:2147483646;display:none}" +
-      ".wrap{display:flex;align-items:center;max-width:calc(100vw - 16px);gap:5px;padding:5px;border-radius:12px;" +
+      ".wrap{display:flex;align-items:center;max-width:calc(100vw - 28px);flex-wrap:wrap;gap:5px;padding:5px;border-radius:12px;" +
       "background:#101b2e;color:#f6f7ff;border:1px solid #526585;box-shadow:0 6px 24px #0005;font:13px system-ui,sans-serif}" +
       "button{font:inherit;border:0;border-radius:8px;padding:6px 9px;color:inherit;cursor:pointer}button:focus-visible{outline:2px solid #a5c9ff}" +
       "select{max-width:min(40vw,210px);border:1px solid #63788f;border-radius:6px;background:#172439;color:#e4edfd;padding:4px;font:12px system-ui}" +
@@ -111,7 +119,7 @@
     button.onclick = async event => {
       if (!event.isTrusted || !current) return;
       const item = detect(current.element);
-      if (!item) return hide();
+      if (!item || item.stream) return hide();
       const variant = item.formats.find(f => f.url === choices.value);
       if (item.formats.length && !variant) return hide();
       const selected = variant || item;
@@ -135,7 +143,7 @@
   function place() {
     frame = 0;
     if (!current || !mount) return;
-    if (!current.element.isConnected || document.fullscreenElement || top.document.fullscreenElement) return hide();
+    if (!current.element.isConnected || document.fullscreenElement || topDocument?.fullscreenElement) return hide();
     const rect = current.element.getBoundingClientRect();
     if (rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) return hide();
     const width = mount.offsetWidth, height = mount.offsetHeight;
@@ -166,7 +174,7 @@
   }
   function updateOverlay(element) {
     const latest = detect(element);
-    if (!latest) return hide();
+    if (!latest || latest.stream) return hide();
     const changed = current.url !== latest.url || current.detail !== latest.detail ||
       latest.formats.length !== current.formats.length || latest.formats.some((option, index) =>
         option.url !== current.formats[index].url || option.detail !== current.formats[index].detail);
@@ -178,11 +186,11 @@
     pingPlacement();
   }
   function show(event) {
-    if (!enabled || document.fullscreenElement || top.document.fullscreenElement || !event.isTrusted) return;
+    if (!enabled || !topDocument || document.fullscreenElement || topDocument?.fullscreenElement || !event.isTrusted) return;
     const element = event.target instanceof Element && event.target.closest(selector);
     if (!element || element === dismissed || element === current?.element) return;
     const item = detect(element);
-    if (!item || item.kind === "files" || item.kind === "documents" || item.kind === "archives" || item.kind === "software") return;
+    if (!item || item.stream || item.kind === "files" || item.kind === "documents" || item.kind === "archives" || item.kind === "software") return;
     if (!mount?.isConnected) build();
     clearTimeout(closeTimer);
     dismissed = null;
@@ -205,7 +213,7 @@
     if (enabled) {
       scan(document);
       observer.observe(document.documentElement, {subtree: true, childList: true, attributes: true,
-        attributeFilter: ["src", "srcset", "href", "type", "download", "poster", "controlslist"]});
+        attributeFilter: ["src", "srcset", "sizes", "data", "href", "type", "download", "poster", "controlslist"]});
     } else {
       observer.disconnect();
       clearTimeout(scanTimer);
@@ -234,8 +242,8 @@
   }, {passive: true});
   document.addEventListener("keydown", event => { if (event.key === "Escape" && current) dismiss(); });
   document.addEventListener("fullscreenchange", hide);
-  if (top !== window) {
-    const parentDocument = top.document;
+  if (top !== window && topDocument) {
+    const parentDocument = topDocument;
     parentDocument.addEventListener("fullscreenchange", hide);
     window.addEventListener("pagehide", () => parentDocument.removeEventListener("fullscreenchange", hide));
     window.addEventListener("pageshow", () => parentDocument.addEventListener("fullscreenchange", hide));
@@ -261,6 +269,13 @@
     if (message.type === "relay.mediaEnable") {
       revoked = false; refresh().catch(() => {}); return;
     }
+    if (message.type === "relay.frameProbe") {
+      if (enabled && !topDocument && !policy.protectedPlayer(location.href)) {
+        scan(document);
+        chrome.runtime.sendMessage({type:"relay.frameFiles",token:message.token,files:resources([document])}).catch(()=>{});
+      }
+      return;
+    }
     if (message.type !== "relay.mediaList") return;
     if (policy.protectedPlayer(location.href)) {
       reply({files: [], protectedPlayer: !!document.querySelector("video")});
@@ -274,8 +289,7 @@
     for (const page of documents) {
       for (const iframe of page.querySelectorAll("iframe[src]")) {
         if (++inspectedFrames > 24) break;
-        const host = new URL(iframe.src,location.href).hostname;
-        youtube ||= /(^|\.)youtube(?:-nocookie)?\.com$/i.test(host);
+        try {youtube ||= policy.protectedPlayer(iframe.src);} catch {}
         const frame = iframe.contentDocument;
         if (frame && frame.URL!=="about:blank" && !policy.excluded(ignored,frame.URL)) {
           documents.push(frame);
@@ -283,16 +297,22 @@
         }
       }
     }
-    const unique = new Map();
+    reply({enabled:true, youtube, files:resources(documents)});
+  });
+  function resources(documents){
+    const unique=new Map();
     for (const [element] of found) {
-      const item = documents.includes(element?.ownerDocument) ? detect(element) : null;
-      if (!item) found.delete(element);
-      else for (const option of item.formats.length ? item.formats : [item]) {
-        if (!unique.has(option.url)) unique.set(option.url, {url:option.url,kind:item.kind,name:option.name,detail:option.detail,
-          format:option.format,width:option.width,height:option.height,size:option.size,media:item.formats.length>0});
+      if(!element.isConnected){found.delete(element);continue;}
+      if(!documents.includes(element.ownerDocument))continue;
+      const item=detect(element);
+      if(!item){found.delete(element);continue;}
+      for(const option of item.formats.length?item.formats:[item]){
+        if(!unique.has(option.url))unique.set(option.url,{url:option.url,kind:item.kind,name:option.name,detail:option.detail,
+          format:option.format,width:option.width,height:option.height,size:option.size,media:item.formats.length>0,
+          stream:item.stream,page:item.page});
       }
     }
-    reply({enabled:true, youtube, files: [...unique.values()]});
-  });
+    return [...unique.values()];
+  }
   refresh().catch(() => {});
 })();

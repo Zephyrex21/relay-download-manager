@@ -6,14 +6,14 @@ internal static class Release {
 #if RELAY_DEV
     public const string Version="9.3.0";
 #if ARM64_PREVIEW
-    public const string Label=Version+"-dev.1-arm64";
+    public const string Label=Version+"-dev.2-arm64";
     public const string Profile="RelayHyperion93DevArm64";
     public const string Product="Relay 9.3 Dev · ARM64";
     public const string Host="com.relaydownloads.companion93devarm";
     public const string MutexName=@"Local\Relay.Hyperion.93.Dev.Arm64";
     public static string Architecture { get {return "arm64";} }
 #else
-    public const string Label=Version+"-dev.1";
+    public const string Label=Version+"-dev.2";
     public const string Profile="RelayHyperion93Dev";
     public const string Product="Relay 9.3 Dev";
     public const string Host="com.relaydownloads.companion93dev";

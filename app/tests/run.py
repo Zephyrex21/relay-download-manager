@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as tmp:
     binary=root/'bin/x86' if arch=='x86' else root
     exe=folder/'check.exe'
     bridge=[root/'Release.cs',root/'Features.cs',root/'Rules.cs',root/'Recovery.cs','/r:System.Web.Extensions.dll',root/'BrowserBridge.cs']+['/resource:'+str(x)+',Browser.'+x.name for x in (root/'Browser').iterdir() if x.is_file()]
-    sources=[*bridge,root/'Engine.cs']
+    sources=[*bridge,root/'Engine.cs',root/'MediaTransfer.cs']
     if '--release' in sys.argv:
         import shutil
         shutil.copyfile(binary/'Relay.exe',folder/'Relay.exe')
@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as tmp:
         extra=['/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',root/'Home.cs',root/'RulePanel.cs',root/'Monitor.cs',root/'Surface.cs',root/'Glyphs.cs',root/'Settings.cs',root/'Workspace.cs',root/'Personalize.cs',root/'Panels.cs',root/'Guide.cs']
         extra+=['/resource:'+str(x)+',Guide.'+x.name for x in (root/'Guide').glob('*.png')]
         refs=['/r:'+str(csc.parent/'WPF'/(name+'.dll')) for name in ('PresentationCore','PresentationFramework','WindowsBase')]
-        subprocess.run([csc,'/nologo','/optimize+','/platform:'+arch,'/codepage:65001','/define:TEST_UI','/out:'+str(app),'/r:System.Xaml.dll','/r:System.Windows.Forms.dll',*extra,*refs,*bridge,root/'Engine.cs',root/'Desktop.cs',root/'Workbench.cs','/r:System.Drawing.dll'],check=True)
+        subprocess.run([csc,'/nologo','/optimize+','/platform:'+arch,'/codepage:65001','/define:TEST_UI','/out:'+str(app),'/r:System.Xaml.dll','/r:System.Windows.Forms.dll',*extra,*refs,*bridge,root/'Engine.cs',root/'MediaTransfer.cs',root/'Desktop.cs',root/'Workbench.cs','/r:System.Drawing.dll'],check=True)
         if '--guide' in sys.argv:
             os.environ['RELAY_GUIDE_SCALE']=sys.argv[sys.argv.index('--guide')+1]
         subprocess.run([app,'--self-test',tmp,url],check=True,timeout=180)
