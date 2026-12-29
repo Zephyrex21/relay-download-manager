@@ -66,12 +66,21 @@ checkbox.onchange = async () => {
 async function checkConnection() {
   const label = $('connection');
   label.dataset.ready = 'false';
+  const format=$('streamFormat');
+  const previousFormat=format.value;
+  for(const option of format.options)option.disabled=option.value!=='source';
+  if(previousFormat!=='source')format.value='source';
   $('openDesktop').disabled = true;
   try {
     const reply = await chrome.runtime.sendNativeMessage(native, {action: 'ping'});
     if (!reply?.ok || !reply.version || reply.protocol !== 2) throw Error();
     label.dataset.ready = String(!!reply.running);
     supportsQueue = !!reply.queue && !!reply.running;
+    if(reply.mediaProcessing===true){
+      for(const option of format.options)option.disabled=false;
+      format.value=previousFormat;
+    }
+    $('streamAvailability').textContent=reply.mediaProcessing===true?'':'Original format only. Split DASH and conversion require the optional x64 FFmpeg build.';
     label.textContent = (reply.running ? 'Connected' : 'Desktop closed') + ' · ' + reply.version + ' · ' + reply.arch;
     $('openDesktop').disabled = false;
   } catch {

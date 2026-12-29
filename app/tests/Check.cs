@@ -207,6 +207,10 @@ class Check {
         var captured=Handoff(url+"/attachment?id=12",channel,"capture:automatic","capture",name:"resolved.zip",
             size:data.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert(captured.Contains("Standard") && captured.Contains("resolved.zip"),"HTTP browser capture uses resolved metadata");
+        var collision=Handoff(url+"/attachment?id=12",channel,"capture:automatic","capture",true,name:"resolved.zip",size:"1");
+        Assert(collision.Contains("\"code\":\"conflict\"") &&
+            e.Data.Items.Count(j=>j.BrowserRequestId=="capture:automatic")==1,
+            "conflicting capture metadata never acknowledges or creates another job");
         Assert(Handoff(null,channel,"capture:automatic","checkCapture").Contains("\"completed\":false"),"queued capture is not confirmed");
         var capturedJob=sent;
         var snapshot=Handoff(null,channel,"capture:automatic","queueStatus");

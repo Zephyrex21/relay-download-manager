@@ -41,7 +41,38 @@ class MediaCheck {
             dash.Name.EndsWith(".mp4") && File.ReadAllBytes(dash.Output).SequenceEqual(File.ReadAllBytes(Path.Combine(root,"expected.mp4"))),
             dash.Error??"Incorrect DASH output");
         Console.WriteLine("PASS static DASH explicit segments and output");
-        foreach(string path in new[]{"/encrypted.m3u8","/external.m3u8","/live.m3u8","/redirect.m3u8","/coded.mpd","/bad-fragment.mpd"}){
+        var changed=Add(engine,url+"/revision.m3u8");
+        Wait(engine,()=>File.Exists(changed.Piece(0)+".verified") && changed.Busy);
+        engine.Pause(changed);
+        Wait(engine,()=>!changed.Busy);
+        var earlier=File.ReadAllBytes(changed.Piece(0));
+        var proof=File.ReadAllBytes(changed.Piece(0)+".verified");
+        File.WriteAllText(Path.Combine(root,"change-segment"),"new version");
+        engine.Resume(changed);
+        Wait(engine,()=>!changed.Busy && (changed.State=="Failed" || changed.State=="Completed"));
+        Require(changed.State=="Failed" && changed.Error.Contains("saved segment changed") &&
+            !File.Exists(changed.Output) && File.ReadAllBytes(changed.Piece(0)).SequenceEqual(earlier) &&
+            File.ReadAllBytes(changed.Piece(0)+".verified").SequenceEqual(proof),
+            "VOD recovery accepted a changed segment or erased its proof");
+        Console.WriteLine("PASS changed segment keeps the original bytes and checkpoint");
+        File.WriteAllBytes(changed.Piece(0),new byte[]{1,2,3});
+        File.WriteAllText(Path.Combine(root,"change-segment"),"wrong checksum");
+        engine.Resume(changed);
+        Wait(engine,()=>!changed.Busy && (changed.State=="Failed" || changed.State=="Completed"));
+        Require(changed.State=="Failed" && changed.Error.Contains("saved segment no longer matches its checksum") &&
+            !File.Exists(changed.Output) && File.ReadAllBytes(changed.Piece(0)+".verified").SequenceEqual(proof),
+            "VOD recovery accepted different bytes under the saved ETag");
+        engine.Remove(changed);
+        Console.WriteLine("PASS a reused ETag does not override the saved checksum");
+        engine.Data.ReserveMB=Int32.MaxValue;
+        var space=Add(engine,url+"/space.m3u8");
+        Wait(engine,()=>!space.Busy && (space.State=="Failed" || space.State=="Completed"));
+        Require(space.State=="Failed" && space.Error.Contains("Low disk space") && !File.Exists(space.Output),
+            "VOD ignored the disk reserve");
+        engine.Remove(space);
+        engine.Data.ReserveMB=0;
+        Console.WriteLine("PASS disk exhaustion withholds VOD output");
+        foreach(string path in new[]{"/encrypted.m3u8","/external.m3u8","/live.m3u8","/redirect.m3u8","/coded.mpd","/bad-fragment.mpd","/expired.m3u8"}){
             var job=Add(engine,url+path);
             Wait(engine,()=>!job.Busy && (job.State=="Failed" || job.State=="Completed"));
             Require(job.State=="Failed" && !File.Exists(job.Output),"Published unsupported media "+path);

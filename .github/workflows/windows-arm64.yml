@@ -1,4 +1,4 @@
-name: Validate Windows ARM64 preview
+name: Validate native Windows ARM64
 on:
   pull_request:
     paths:
@@ -7,6 +7,12 @@ on:
       - 'build-hyperion.ps1'
       - '.github/workflows/windows-arm64.yml'
   workflow_dispatch:
+    inputs:
+      configuration:
+        description: Package configuration
+        type: choice
+        options: [preview, dev]
+        default: preview
 
 permissions:
   contents: read
@@ -14,6 +20,8 @@ permissions:
 jobs:
   native:
     runs-on: windows-11-arm
+    env:
+      RELAY_ARM64_DEV: ${{ github.event_name == 'pull_request' || inputs.configuration == 'dev' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -29,7 +37,7 @@ jobs:
         shell: pwsh
         run: |
           if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'ARM64 Windows required' }
-          ./build-hyperion.ps1 -Arm64
+          ./build-hyperion.ps1 -Arm64 -Dev:($env:RELAY_ARM64_DEV -eq "true")
       - name: Verify native package and embedded payloads
         run: python app/tests/packages.py --arm64
       - name: Exercise installation, reinstall and uninstall
@@ -41,8 +49,11 @@ jobs:
         run: python app/tests/direct.py --arm64
       - name: Validate bounded HLS and DASH on native ARM64
         run: python app/tests/media.py --arm64
-      - name: Verify copying and rolling back a published x64 9.2 profile
-        run: python app/tests/direct.py --arm64 --migration
+      - name: Verify migration and rollback from published Windows profiles
+        shell: pwsh
+        run: |
+          [string[]]$variant = if ($env:RELAY_ARM64_DEV -eq "true") { @('--dev') } else { @() }
+          python app/tests/direct.py --arm64 --migration @variant
       - name: Verify the Companion handoff in native Edge
         shell: pwsh
         run: |
@@ -56,13 +67,15 @@ jobs:
           $machine = [BitConverter]::ToUInt16($pe,[BitConverter]::ToInt32($pe,60)+4)
           if ($machine -notin 0xaa64,0xa641,0xa64e) { throw "Edge is not an ARM64 image ($machine)" }
           $env:RELAY_TEST_CHROMIUM = $edge
-          python app/tests/native.py --arm64
-      - name: Stage preview distribution and checksums
+          [string[]]$variant = if ($env:RELAY_ARM64_DEV -eq "true") { @('--dev', '--startup') } else { @() }
+          python app/tests/native.py --arm64 @variant
+      - name: Stage validated distribution and checksums
         shell: pwsh
         run: |
-          $source = 'app/bin/releases/9.2.1-arm64.1'
+          $version = (Get-Content app/bin/arm64/Browser/manifest.json -Raw | ConvertFrom-Json).version_name
+          $source = "app/bin/releases/$version"
           $output = New-Item -ItemType Directory -Force -Path 'app/bin/arm64-preview'
-          $files = 'Relay-9.2.1-arm64.1-arm64-Setup.exe','Relay-Companion-9.2.1-arm64.1.zip'
+          $files = "Relay-$version-arm64-Setup.exe","Relay-Companion-$version.zip"
           $checksums = foreach ($name in $files) {
             Copy-Item -LiteralPath (Join-Path $source $name) -Destination $output.FullName
             "$((Get-FileHash -LiteralPath (Join-Path $output.FullName $name)).Hash)  $name"
@@ -70,6 +83,6 @@ jobs:
           $checksums | Set-Content -LiteralPath (Join-Path $output.FullName 'SHA256SUMS.txt') -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: relay-windows-arm64-preview
+          name: ${{ env.RELAY_ARM64_DEV == 'true' && 'relay-windows-arm64-dev' || 'relay-windows-arm64-preview' }}
           path: app/bin/arm64-preview/
           if-no-files-found: error

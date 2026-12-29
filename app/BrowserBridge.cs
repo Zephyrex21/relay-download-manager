@@ -172,7 +172,12 @@ internal static class BrowserBridge {
                                 Write(server,serializer.Serialize(new {ok=true,requestId=request.Id,completed=completed(request.Id)}));
                                 continue;
                             }
-                            var job=accept(request.Url,request.Id,request.Action=="capture" || request.Action=="media" || request.Action=="stream",request.Name,request.Length);
+                            Job job;
+                            try {
+                                job=accept(request.Url,request.Id,request.Action=="capture" || request.Action=="media" || request.Action=="stream",request.Name,request.Length);
+                            }catch(Engine.BrowserHandoffConflict){
+                                Write(server,serializer.Serialize(new {ok=false,code="conflict",requestId=request.Id}));continue;
+                            }
                             if(job==null){
                                 Write(server,serializer.Serialize(new {ok=false,code=request.Action=="pauseCapture"?"missing":"duplicate",requestId=request.Id}));continue;
                             }
@@ -212,7 +217,7 @@ internal static class BrowserBridge {
             bool ready=!launch || Enabled;
             bool running=ready && (!launch || Running());
             if(request.Action=="ping"){
-                Write(output,serializer.Serialize(new {ok=ready,running,protocol=2,queue=true,version=Release.Label,arch=Release.Architecture}));
+                Write(output,serializer.Serialize(new {ok=ready,running,protocol=2,queue=true,mediaProcessing=Engine.MediaProcessingAvailable,version=Release.Label,arch=Release.Architecture}));
                 return ready;
             }
             if(!ready)throw new InvalidOperationException();
@@ -230,7 +235,7 @@ internal static class BrowserBridge {
                     bool ok=(bool)reply["ok"];
                     if(request.Id!=null && (string)reply["requestId"]!=request.Id)
                         throw new InvalidDataException();
-                    if(!ok && (string)reply["code"]!="duplicate" && (string)reply["code"]!="missing" && (string)reply["code"]!="blocked")throw new InvalidDataException();
+                    if(!ok && (string)reply["code"]!="duplicate" && (string)reply["code"]!="missing" && (string)reply["code"]!="blocked" && (string)reply["code"]!="conflict")throw new InvalidDataException();
                     Write(output,receipt);
                     return ok;
                 }

@@ -39,8 +39,8 @@ try {
         $manifest=Get-Content $manifestPath -Raw | ConvertFrom-Json
         if($Dev){
             $manifest.name=if($Arm64){'Relay Companion 2 Dev · ARM64'}else{'Relay Companion 2 Dev'}
-            $manifest.version='9.3.0.4'
-            $manifest.version_name=if($Arm64){'9.3.0-dev.4-arm64'}else{'9.3.0-dev.4'}
+            $manifest.version='9.3.0.6'
+            $manifest.version_name=if($Arm64){'9.3.0-dev.6-arm64'}else{'9.3.0-dev.6'}
         }else{
             $manifest.name='Relay Companion 2 ARM64 Preview'
             $manifest.version='9.2.1.1'
