@@ -4,7 +4,7 @@ import gzip, hashlib, json, struct, sys, zipfile
 
 root = Path(__file__).resolve().parents[1]
 arm64 = '--arm64' in sys.argv
-browser = root/('bin/arm64/Browser' if arm64 else 'Browser')
+browser = root/('bin/arm64/Browser' if arm64 else 'bin/dev/Browser' if '--dev' in sys.argv else 'Browser')
 version = json.loads((browser/'manifest.json').read_text(encoding='utf-8-sig'))['version_name']
 release = root/'bin/releases'/version
 with zipfile.ZipFile(release/f'Relay-Companion-{version}.zip') as extension:
@@ -28,6 +28,8 @@ for arch, machine, folder in targets:
         pe=struct.unpack_from('<I',data,60)[0]
         assert data[pe:pe+4]==b'PE\x00\x00'
         assert struct.unpack_from('<H',data,pe+4)[0]==machine
+        if kind=='Standalone':
+            assert all(payload in data for payload in files.values()), 'Bundled Companion differs from its ZIP'
         if kind=='Setup':
             assert (folder/'Relay.exe').read_bytes() in data
             sample = root/'bin/sample'/arch/'Relay.Hyperion.exe'

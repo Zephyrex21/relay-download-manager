@@ -58,9 +58,11 @@ async function send(raw, requestId = crypto.randomUUID(), action = "send", metad
   return {ok: false, code};
 }
 function status(message, receipt) {
-  return chrome.storage.session.set({last: message, receipt: receipt?.name ? {
-    requestId:receipt.requestId, name: receipt.name, folder: receipt.folder, state: receipt.state, engine: receipt.engine, at: Date.now()
-  } : null});
+  const update = {last: message};
+  if (receipt?.name) update.receipt = {
+    requestId:receipt.requestId, name:receipt.name, folder:receipt.folder, state:receipt.state, engine:receipt.engine, at:Date.now()
+  };
+  return chrome.storage.session.set(update);
 }
 function diagnostic(reason) {
   return chrome.storage.session.set({captureDiagnostic: {reason, at: Date.now()}});
@@ -157,7 +159,9 @@ async function capture(item, retries) {
     return diagnostic("Browser download changed before handoff");
   }
   if (paused.danger !== "safe") return diagnostic("Browser safety check");
-  const final = policy.classify(paused, settings);
+  const latestSettings = await chrome.storage.local.get(settingsKeys);
+  if (!latestSettings.auto) return resume("Automatic capture turned off");
+  let final = policy.classify(paused, latestSettings);
   if (!final.url) return resume(final.reason);
   // The host checks registration and the running desktop before writing to the pipe.
   // Avoid a second native process and only launch after a definite non-delivery.
@@ -172,15 +176,28 @@ async function capture(item, retries) {
     }
   };
   let receipt = await submit(final);
-  if (receipt.code === "unavailable" && !receipt.missing && settings.startDesktop) {
+  if (receipt.code === "unavailable" && !receipt.missing && latestSettings.startDesktop) {
     if ((await browserCopy(copy))?.danger !== "safe") return diagnostic("Browser download changed before handoff");
     const open = await chrome.runtime.sendNativeMessage(native, {action: "open"}).catch(() => null);
     if (!open?.ok) return resume("Relay Desktop could not start");
     const held = await browserCopy(copy);
     if (!held || held.danger !== "safe") return diagnostic("Browser download changed before handoff");
-    const confirmed = policy.classify(held, await chrome.storage.local.get(settingsKeys));
+    const refreshed = await chrome.storage.local.get(settingsKeys);
+    if (!refreshed.auto) return resume("Automatic capture turned off");
+    const confirmed = policy.classify(held, refreshed);
     if (!confirmed.url) return resume(confirmed.reason);
-    receipt = await submit(confirmed);
+    final = confirmed;
+    receipt = await submit(final);
+  }
+  // A broken receipt can still mean the desktop persisted the job. Read
+  // its state by request ID without sending a second download descriptor.
+  if (receipt.code === "unconfirmed" && (await browserCopy(copy))?.danger === "safe") {
+    const queued = await chrome.runtime.sendNativeMessage(native, {
+      action: "queueStatus", protocol:"2", requestId:copy.key
+    }).catch(() => null);
+    if (queued?.ok === true && queued.requestId === copy.key && typeof queued.state === "string") {
+      receipt = {ok:true, requestId:copy.key, state:queued.state, name:final.name || "Browser download"};
+    }
   }
   const retained = await browserCopy(copy);
   if ((receipt.ok || receipt.code === "unconfirmed") && (!retained || retained.danger !== "safe")) {

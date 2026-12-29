@@ -1,4 +1,4 @@
-param([switch]$Hyperion, [switch]$Arm64, [string]$Dotnet='dotnet')
+param([switch]$Hyperion, [switch]$Arm64, [switch]$Dev, [string]$Dotnet='dotnet')
 $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot
 try {
@@ -23,19 +23,29 @@ try {
         $compilerArgs=@((Join-Path $sdkRoot "sdk/$sdk/Roslyn/bincore/csc.dll"),'/noconfig','/nostdlib+')
         $compilerArgs+=@('mscorlib','System','System.Core','System.Xml','System.Xml.Linq','System.Configuration') | ForEach-Object {"/r:${referenceRoot}/$_.dll"}
         $wpf=$referenceRoot
-        $browser='bin/arm64/Browser'
+    }
+    if($Dev -or $Arm64){
+        $browser=if($Arm64){'bin/arm64/Browser'}else{'bin/dev/Browser'}
+        $hostName=if($Dev -and $Arm64){'com.relaydownloads.companion93devarm'}
+            elseif($Dev){'com.relaydownloads.companion93dev'}else{'com.relaydownloads.companion92arm'}
         New-Item -ItemType Directory -Force -Path $browser | Out-Null
         Copy-Item Browser/* -Destination $browser -Force
         foreach($script in 'worker.js','popup.js'){
             $path=Join-Path $browser $script
-            $content=(Get-Content $path -Raw -Encoding utf8).Replace('com.relaydownloads.companion92','com.relaydownloads.companion92arm')
+            $content=(Get-Content $path -Raw -Encoding utf8).Replace('com.relaydownloads.companion92',$hostName)
             [IO.File]::WriteAllText((Join-Path $PSScriptRoot $path),$content)
         }
         $manifestPath=Join-Path $browser 'manifest.json'
         $manifest=Get-Content $manifestPath -Raw | ConvertFrom-Json
-        $manifest.name='Relay Companion 2 ARM64 Preview'
-        $manifest.version='9.2.1.1'
-        $manifest.version_name='9.2.1-arm64.1'
+        if($Dev){
+            $manifest.name=if($Arm64){'Relay Companion 2 Dev · ARM64'}else{'Relay Companion 2 Dev'}
+            $manifest.version='9.3.0.1'
+            $manifest.version_name=if($Arm64){'9.3.0-dev.1-arm64'}else{'9.3.0-dev.1'}
+        }else{
+            $manifest.name='Relay Companion 2 ARM64 Preview'
+            $manifest.version='9.2.1.1'
+            $manifest.version_name='9.2.1-arm64.1'
+        }
         [IO.File]::WriteAllText((Join-Path $PSScriptRoot $manifestPath),($manifest | ConvertTo-Json -Depth 8))
     }
     $refs=@('PresentationCore','PresentationFramework','WindowsBase') | ForEach-Object {"/r:$wpf\$_.dll"}
@@ -50,15 +60,19 @@ try {
     foreach ($arch in $architectures) {
     $out = if ($arch -eq 'x64') { '.' } else { "bin/$arch" }
     New-Item -ItemType Directory -Force -Path $out | Out-Null
-    $appExtra=@()
+    $platformFlags=@()
+    if($Arm64){$platformFlags+='ARM64_PREVIEW'}
+    if($Dev){$platformFlags+='RELAY_DEV'}
     $setupExtra=@()
+    if($platformFlags.Count){$setupExtra+=('/define:'+($platformFlags -join ','))}
+    $appExtra=@($setupExtra)
     if ($Hyperion) {
         $file="bin\sample\$arch\Relay.Hyperion.exe"
         if (!(Test-Path -LiteralPath $file)) { throw "Publish the $arch Hyperion sample first." }
         $hash=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
         $identity="bin\sample\$arch\Identity.cs"
         ('internal static class SampleBuild { public const string Hash="'+$hash+'"; }') | Set-Content -LiteralPath $identity -Encoding ascii
-        $symbols=if($Arm64){'/define:HYPERION,ARM64_PREVIEW'}else{'/define:HYPERION'}
+        $symbols='/define:'+(($platformFlags+@('HYPERION')) -join ',')
         $appExtra=@($symbols,$identity,'HyperionBridge.cs')
         $compressed="$file.gz"
         $inputWorker=[IO.File]::OpenRead((Join-Path $PSScriptRoot $file))
@@ -69,11 +83,7 @@ try {
                 try { $inputWorker.CopyTo($gzip) } finally { $gzip.Dispose() }
             } finally { $outputWorker.Dispose() }
         } finally { $inputWorker.Dispose() }
-        $setupExtra=@("/resource:$compressed,Relay.sample.gz","/resource:bin\sample\$arch\RuntimeNotices.txt,Relay.runtime-notices")
-    }
-    if($Arm64){
-        if(!$Hyperion){$appExtra=@('/define:ARM64_PREVIEW')}
-        $setupExtra+='/define:ARM64_PREVIEW'
+        $setupExtra+=@("/resource:$compressed,Relay.sample.gz","/resource:bin\sample\$arch\RuntimeNotices.txt,Relay.runtime-notices")
     }
     & $compiler @compilerArgs /nologo /optimize+ /target:winexe "/platform:$arch" "/out:$out/Relay.exe" /win32icon:Relay.ico /codepage:65001 "/r:${assemblyPrefix}System.Web.Extensions.dll" "/r:${assemblyPrefix}System.Xaml.dll" "/r:${assemblyPrefix}System.Windows.Forms.dll" "/r:${assemblyPrefix}System.Drawing.dll" $refs $assets "/r:${assemblyPrefix}System.IO.Compression.dll" "/r:${assemblyPrefix}System.IO.Compression.FileSystem.dll" @appExtra Release.cs Engine.cs Rules.cs RulePanel.cs Recovery.cs Desktop.cs BrowserBridge.cs Features.cs Workbench.cs Home.cs Monitor.cs Surface.cs Glyphs.cs Settings.cs Workspace.cs Personalize.cs Panels.cs Guide.cs
     if($LASTEXITCODE){throw 'Compilation failed'}

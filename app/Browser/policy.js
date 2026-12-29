@@ -14,6 +14,7 @@ globalThis.RelayPolicy = (() => {
   };
   function queryAllowed(u) {
     if (!u.search) return true;
+    if (u.search.slice(1).split("&").some(part => !part.includes("="))) return false;
     const seen = new Set();
     for (const [key, value] of u.searchParams) {
       if (!Object.hasOwn(queryRules, key) || seen.has(key) || !queryRules[key].test(value)) return false;
@@ -52,10 +53,12 @@ globalThis.RelayPolicy = (() => {
     // A dangerous filename must not be reclassified by a misleading MIME type.
     for (const [group, pattern] of Object.entries(formats)) if (pattern.test(name)) return group;
     if (/^image\/(?:avif|bmp|gif|heic|jpeg|png|svg\+xml|tiff|webp)$/.test(mime)) return "images";
-    if (/^video\/(?:mp4|webm|quicktime|x-matroska|x-msvideo)$/.test(mime)) return "video";
+    if (/^video\/(?:mp4|webm|quicktime|x-matroska|x-msvideo|mpeg|ogg)$/.test(mime)) return "video";
     if (/^audio\/(?:mpeg|mp4|aac|flac|ogg|opus|oga|aiff?|alac|wav|x-wav|webm)$/.test(mime)) return "audio";
-    if (/^(?:application\/(?:pdf|epub\+zip)|text\/(?:plain|csv|rtf))$/.test(mime)) return "documents";
-    if (/^application\/(?:zip|gzip|x-7z-compressed|x-rar-compressed|vnd\.rar|x-tar)$/.test(mime)) return "archives";
+    if (/^(?:application\/(?:pdf|epub\+zip|rtf|msword|vnd\.ms-(?:excel|powerpoint))|text\/(?:plain|csv|tab-separated-values|rtf))$/.test(mime) ||
+        /^application\/vnd\.openxmlformats-officedocument\.(?:wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)$/.test(mime) ||
+        /^application\/vnd\.oasis\.opendocument\.(?:text|spreadsheet|presentation)$/.test(mime)) return "documents";
+    if (/^application\/(?:zip|x-zip-compressed|gzip|x-gzip|x-bzip2|x-xz|zstd|x-7z-compressed|x-rar-compressed|vnd\.rar|x-tar)$/.test(mime)) return "archives";
     return null;
   }
   const leaf = name => String(name || "").split(/[\\/]/).pop();
@@ -82,12 +85,16 @@ globalThis.RelayPolicy = (() => {
       return {reason: "Page response or unsupported media"};
     const filename = leaf(item.filename);
     if (!filename || filename.endsWith(".crdownload")) return {reason: "Waiting for browser filename", wait: true};
-    if (/\.(?:js|jse|cmd|bat|com|scr|vbs|vbe|wsf|ps1|hta|lnk|url|reg|html?)$/i.test(filename))
+    let path = last.pathname;
+    try { path = decodeURIComponent(path); } catch {}
+    const urlLeaf = leaf(path);
+    if (/\.(?:js|jse|cmd|bat|com|scr|vbs|vbe|wsf|ps1|hta|lnk|url|reg|html?)$/i.test(filename) ||
+        [filename, urlLeaf].some(name => /\.(?:m3u8|mpd|ism|m4s)$/i.test(name)))
       return {reason: "Unsupported download type"};
-    const urlLeaf = leaf(last.pathname);
     const binaryMime = /^application\/octet-stream(?:\s*;|$)/i.test(item.mime || "");
     const binaryName = name => !name.includes(".") || /\.(?:bin|dat|safetensors|gguf|onnx|parquet|arrow|sqlite3?)$/i.test(name);
-    const actualKind = kind(filename, item.mime) || kind(urlLeaf) ||
+    const installer = formats.software.test(filename) || formats.software.test(urlLeaf);
+    const actualKind = (installer ? "software" : kind(filename, item.mime) || kind(urlLeaf)) ||
       (binaryMime && binaryName(filename) && binaryName(urlLeaf) ? "binary" : null);
     if (actualKind === "binary" && settings.groups?.binary !== true)
       return {reason: "Binary data capture requires opt-in"};
