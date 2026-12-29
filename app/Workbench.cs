@@ -196,8 +196,11 @@ public partial class Desktop {
     void RecoveryPanel(Job j){
         if(j.Busy || j.State=="Completed")return;
         if(j.SegmentedMedia){
-            MessageBox.Show(j.Error??"Resume this download from its original VOD link. Relay verifies the manifest and saved segments before reusing them.",
-                "Media recovery",MessageBoxButton.OK,MessageBoxImage.Information);
+            var mediaWindow=Popup("Recover media",550);
+            var body=Stack();
+            Info(body,j.Error??"This media download is paused.");
+            Info(body,"Retry the original VOD link. Relay checks saved segments and the manifest before reusing them.");
+            FinishSheet(mediaWindow,body,"Retry original",()=>engine.Resume(j));
             return;
         }
         var w=Popup("Recover download",635);
@@ -275,7 +278,7 @@ public partial class Desktop {
     }
     void EditTransfer(Job j){
         Window w;var p=Sheet(out w,"Transfer properties");
-        var link=Input(j.RequestUrl);var name=Input(j.Name);var group=Pick(Groups(),j.Group);
+        var link=Input(j.RequestUrl);link.IsReadOnly=j.SegmentedMedia;var name=Input(j.Name);var group=Pick(Groups(),j.Group);
         var level=Pick(new[]{"Low","Normal","High"},"Normal");level.SelectedIndex=j.Priority;
         var limit=Input(j.LimitKB.ToString());var digest=Input(j.Expected);var note=Input(j.Note);
         Field(p,"Source URL  ·  new links are checked before reusing saved parts",link);Field(p,"Filename",name);
@@ -344,7 +347,6 @@ public partial class Desktop {
     }
     void RefreshGroup(string label){groupFilter=label;filter="All downloads";statusTab="All";Refresh();}
     Job[] Order(IEnumerable<Job> list){
-        if(groupFilter!="All queues")list=list.Where(j=>j.Group==groupFilter);
         if(sort=="Name")list=list.OrderBy(j=>j.Name);
         if(sort=="Size")list=list.OrderByDescending(j=>j.Total);
         if(sort=="Priority")list=list.OrderByDescending(j=>j.Priority);
@@ -353,7 +355,7 @@ public partial class Desktop {
         if(sort=="Status")list=list.OrderBy(j=>j.State);
         if(sort=="Progress")list=list.OrderByDescending(j=>j.State=="Completed"?1:j.Total<=0?0:(double)j.Done/j.Total);
         if(sort=="Speed")list=list.OrderByDescending(j=>j.Speed);
-        if(sort=="Time left")list=list.OrderBy(j=>j.Speed<=0||j.Total<0?long.MaxValue:(j.Total-j.Done)/j.Speed);
+        if(sort=="Time left")list=list.OrderBy(EtaSeconds);
         return list.ToArray();
     }
     void More(string key){

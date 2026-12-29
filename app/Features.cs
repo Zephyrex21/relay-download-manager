@@ -91,6 +91,10 @@ public partial class Engine {
             if(priority<0||priority>2||!Data.Queues.Any(q=>q.Name==group))throw new ArgumentException("Choose a valid queue and priority.");
             if(j.Hyperion && (url!=j.Url || (Directory.Exists(j.Temp) && !String.Equals(digest,j.Expected,StringComparison.OrdinalIgnoreCase))))
                 throw new ArgumentException("Keep this Hyperion transfer intact. Use a separate copy for a different link or checksum.");
+            if(j.SegmentedMedia){
+                if(url!=j.Url)throw new ArgumentException("Add a new VOD download to change the authorized source.");
+                name=Path.ChangeExtension(name,Path.GetExtension(j.Name));
+            }
             string filename=Unique(j,Clean(name));
             if(j.Done>0){
                 if(url!=j.Url && !String.Equals(j.Expected,digest,StringComparison.OrdinalIgnoreCase))

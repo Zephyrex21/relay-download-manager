@@ -138,9 +138,15 @@ public partial class Desktop:Window {
         if(File.Exists(j.Output) && j.State=="Completed") Process.Start("explorer.exe","/select,\""+j.Output+"\"");
         else Process.Start("explorer.exe","\""+j.Folder+"\"");
     }
+    static long EtaSeconds(Job j){
+        long speed=Interlocked.Read(ref j.Speed);
+        long remaining=Interlocked.Read(ref j.Total)-Interlocked.Read(ref j.Done);
+        return j.State!="Downloading" || j.Stop || speed<=0 || remaining<=0
+            ?long.MaxValue:Math.Max(1,remaining/speed);
+    }
     static string Eta(Job j) {
-        if(j.Speed<=0 || j.Total<0)return "";
-        long sec=Math.Max(1,(j.Total-j.Done)/j.Speed);
+        long sec=EtaSeconds(j);
+        if(sec==long.MaxValue)return "";
         return (sec>=3600?sec/3600+"h "+sec/60%60+"m":sec>=60?sec/60+"m "+sec%60+"s":sec+"s")+" left";
     }
     void Menu(Button b,Job j) {
@@ -224,7 +230,7 @@ public partial class Desktop:Window {
         var background=Box(rail,MutedFill(),4);background.Height=7;background.Margin=M(0,7,0,1);body.Children.Add(background);
         p.Children.Add(Box(body,white,15,line));
         var pieces=Stack();pieces.Margin=new Thickness(17,13,17,14);
-        var connections=GridOf(0,230);Put(connections,T("File map",14,ink,true));
+        var connections=GridOf(0,230);Put(connections,T(j.SegmentedMedia?"Segment map":"File map",14,ink,true));
         var jobs=T("",12.5,muted);jobs.TextAlignment=TextAlignment.Right;Put(connections,jobs,1);pieces.Children.Add(connections);
         var bars=new UniformGrid{Margin=M(0,9,0,4)};pieces.Children.Add(bars);
         var tip=T("",13,muted);tip.TextWrapping=TextWrapping.Wrap;tip.Margin=M(0,4);pieces.Children.Add(tip);
@@ -250,15 +256,16 @@ public partial class Desktop:Window {
             state.Text=gone?"File missing":j.Busy&&j.Stop?"Pausing":j.State;
             location.Text=j.Output;label.Text=j.Name;
             double fraction=done?1:j.Total>0?Math.Min(1,(double)j.Done/j.Total):0;
-            vals[0].Text=Size(j.Done);vals[1].Text=Size(j.Speed)+"/s";
+            vals[0].Text=Size(j.Done);vals[1].Text=j.State=="Downloading" && j.Speed>0?Size(j.Speed)+"/s":"—";
             vals[2].Text=j.Peak>0?Size(j.Peak)+"/s":"—";vals[3].Text=Eta(j).Replace(" left","");if(vals[3].Text=="")vals[3].Text="—";
-            progress.Text=Size(j.Done)+(j.Total<0?" downloaded":" of "+Size(j.Total));
+            progress.Text=j.SegmentedMedia && state.Text=="Processing"?"Processing local media":
+                Size(j.Done)+(j.Total<0?" downloaded":" of "+Size(j.Total));
             pct.Text=j.Total<0&&!done?"—":fraction.ToString("0.0%");
             fill.Width=fraction*rail.ActualWidth;fill.Background=B(done?"#3BA881":blue);
             int first=Array.FindIndex(j.Samples,v=>v>0);
             Plot(plot,first<=0?j.Samples:j.Samples.Skip(Math.Min(first-1,54)).ToArray());
             int n=Math.Max(1,j.Parts);
-            jobs.Text=j.Hyperion?"Hyperion   ·   "+(j.Workers>0?"Up to "+j.Workers+" connections":"Direct HTTPS"):j.Workers+" active workers   ·   "+j.Parts+(j.Parts==1?" range":" ranges");
+            jobs.Text=j.SegmentedMedia?"VOD   ·   "+j.Parts+" segments":j.Hyperion?"Hyperion   ·   "+(j.Workers>0?"Up to "+j.Workers+" connections":"Direct HTTPS"):j.Workers+" active workers   ·   "+j.Parts+(j.Parts==1?" range":" ranges");
             if(bars.Children.Count!=n){
                 bars.Children.Clear();bars.Columns=Math.Min(n,32);
                 for(int i=0;i<n;i++){
@@ -269,8 +276,10 @@ public partial class Desktop:Window {
             for(int i=0;i<n;i++){
                 var slot=(Border)bars.Children[i];var block=(Border)slot.Child;
                 long length=j.Total<=0?0:j.Total/n+(j.Total%n*(i+1)/n-j.Total%n*i/n);
-                long wrote=done?length:j.Written[i];block.Width=slot.ActualWidth*(length>0?Math.Min(1,(double)wrote/length):0);
-                slot.ToolTip="Range "+(i+1)+"   ·   "+Size(wrote)+" of "+Size(length);
+                long wrote=j.SegmentedMedia?j.Written[i]:done?length:j.Written[i];
+                block.Width=slot.ActualWidth*(j.SegmentedMedia?(done||wrote>0?1:0):length>0?Math.Min(1,(double)wrote/length):0);
+                slot.ToolTip=j.SegmentedMedia?"Segment "+(i+1)+"   ·   "+Size(wrote)+" received":
+                    "Range "+(i+1)+"   ·   "+Size(wrote)+" of "+Size(length);
             }
             tip.Text=j.Busy && j.RetryMessage!=""?j.RetryMessage:j.Error??(gone?"Use Locate to reconnect this entry to the saved file.":done?"Saved to disk."+(j.Reused>0?" Reused "+Size(j.Reused)+".":"")+(String.IsNullOrEmpty(j.Expected)?"":" SHA-256 verified."):j.SegmentedMedia?"Saved VOD segments are checked on resume.":j.Parts==0?"Waiting for the server.":j.Validator==null?"Single stream. Use Recover download for restart options.":"Resume supported. Hover over a range to inspect its progress.");
             if(j.Hyperion && !gone && !done && String.IsNullOrEmpty(j.Error) && j.RetryMessage=="")
@@ -1003,7 +1012,24 @@ public partial class Desktop:Window {
             } else if(stage==3 && !j.Busy && j.State!="Queued"){
                 if(j.State!="Completed" || !File.ReadAllBytes(j.Output).SequenceEqual(File.ReadAllBytes(Path.Combine(path,"fixture"))))throw new Exception("UI download failed "+j.State+" "+j.Error);
                 search.Text="nonmatching";if(shown.Length!=0)throw new Exception("Search failed");
-                search.Clear();stage++;
+                engine.Update(()=>j.Group="Fixture queue");
+                search.Text="Fixture queue";if(shown.Length!=1||shown[0]!=j)throw new Exception("Queue search failed");
+                engine.Update(()=>j.Group="Main");
+                search.Clear();
+                engine.Data.HoldBrowser=true;
+                var vod=engine.AcceptBrowserLink(url+"/vod.m3u8","capture:stream:source:"+Guid.NewGuid(),true,"fixture.ts");
+                SelectFilter("VOD downloads");
+                if(shown.Length!=1 || shown[0]!=vod)throw new Exception("VOD scope failed");
+                UpdateLayout();
+                if(!Descend(rows).OfType<Button>().Any(b=>AutomationProperties.GetName(b)=="Transfer details for "+vod.Name))
+                    throw new Exception("Keyboard-accessible row details missing");
+                try {
+                    engine.Edit(vod,url+"/other.m3u8",vod.Name,vod.Group,vod.Priority,0,"","");
+                    throw new Exception("VOD source editing permitted");
+                }catch(ArgumentException){}
+                engine.Remove(vod);engine.Data.HoldBrowser=false;
+                SelectFilter("All downloads");stage++;
+                Console.WriteLine("PASS queue search, VOD scope, source protection and accessible transfer details");
             } else if(stage==4){
                 Snapshot(Path.Combine(path,"completed.png"));
                 engine.Data.LimitKB=800;
