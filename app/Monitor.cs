@@ -50,12 +50,12 @@ public partial class Desktop {
     void Stats(){SettingsHome(15);}
     Border monitor;
     Grid map;
-    TextBlock mapName,mapStats;
+    TextBlock mapName,mapStats,mapType,mapHint;
     Window mini;
     UIElement MonitorPanel(){
         var p=Stack();p.Margin=M(20,12,20,14);
         var header=GridOf(120,0,205);
-        var title=T("FILE MAP",11,blue,true);Put(header,title);
+        mapType=T("FILE MAP",11,blue,true);Put(header,mapType);
         mapName=T("",13,ink,true);Put(header,mapName,1);
         mapStats=T("",12,muted);mapStats.TextAlignment=TextAlignment.Right;Put(header,mapStats,2);
         p.Children.Add(header);
@@ -66,7 +66,7 @@ public partial class Desktop {
             var dot=Box(null,label=="Written"?"#8C7FFF":line,4);dot.Width=8;dot.Height=8;legend.Children.Add(dot);
             var caption=T(label,11,muted);caption.Margin=M(6,0,16);legend.Children.Add(caption);
         }
-        Put(bottom,legend);var hint=T("Select a row to inspect its ranges",11,muted);hint.TextAlignment=TextAlignment.Right;Put(bottom,hint,1);p.Children.Add(bottom);
+        Put(bottom,legend);mapHint=T("",11,muted);mapHint.TextAlignment=TextAlignment.Right;Put(bottom,mapHint,1);p.Children.Add(bottom);
         monitor=Box(p,white,0);monitor.BorderThickness=M(0,1);monitor.BorderBrush=B(line);
         return monitor;
     }
@@ -78,8 +78,13 @@ public partial class Desktop {
         if(monitor.Visibility!=Visibility.Visible)return;
         var j=focus;
         int count=Math.Max(1,j.Parts);
+        bool media=j.SegmentedMedia;
+        mapType.Text=media?"VOD SEGMENTS":"FILE MAP";
+        mapHint.Text=media?"Filled segments have received data":"Select a row to inspect its ranges";
         mapName.Text=j.Name;
-        mapStats.Text=j.State=="Completed"?Size(j.Total)+"   •   Complete":j.Hyperion?"Hyperion   •   "+Size(j.Done):j.Workers+" workers   •   "+j.Parts+" ranges";
+        mapStats.Text=j.State=="Completed"?Size(j.Total)+"   •   Complete":
+            media?j.State+"   •   "+j.Parts+" segments":
+            j.Hyperion?"Hyperion   •   "+Size(j.Done):j.Workers+" workers   •   "+j.Parts+" ranges";
         if(map.Children.Count!=count){
             map.Children.Clear();map.ColumnDefinitions.Clear();
             for(int i=0;i<count;i++){
@@ -91,9 +96,10 @@ public partial class Desktop {
         for(int i=0;i<count;i++){
             var rail=(Border)map.Children[i];var bar=(Border)rail.Child;
             long n=j.Hyperion?Math.Max(0,j.Total):j.Parts==0||j.Total<=0?0:j.Boundary(i+1)-j.Boundary(i);
-            long bytes=j.State=="Completed"?n:j.Written[i];
-            bar.Width=rail.ActualWidth*(n>0?Math.Min(1,(double)bytes/n):0);
-            rail.ToolTip="Range "+(i+1)+"   •   "+Size(bytes)+" of "+Size(n);
+            bool done=j.State=="Completed";
+            long bytes=media?j.Written[i]:done?n:j.Written[i];
+            bar.Width=rail.ActualWidth*(media?(done||bytes>0?1:0):n>0?Math.Min(1,(double)bytes/n):0);
+            rail.ToolTip=media?"Segment "+(i+1)+"   •   "+Size(bytes)+" received":"Range "+(i+1)+"   •   "+Size(bytes)+" of "+Size(n);
         }
     }
     void Mini(){
@@ -115,7 +121,10 @@ public partial class Desktop {
             var job=engine.Data.Items.FirstOrDefault(x=>x.Busy);
             speed.Text=rate.Text;
             label.Text=job==null?"No active transfers":job.Name;
-            pause.Content=T(toggleText.Text,12,ink,true);pause.IsEnabled=bulk.IsEnabled;
+            bool canPause=job!=null || engine.Data.Items.Any(x=>x.State=="Queued");
+            string command=canPause?"Pause all":"Resume all";
+            if((string)pause.Tag!=command){pause.Tag=command;pause.Content=T(command,12,ink,true);Accessible(pause,command);}
+            pause.IsEnabled=canPause || engine.Data.Items.Any(x=>x.State=="Paused");
             progress.Width=job==null||job.Total<=0?0:rail.ActualWidth*Math.Min(1,(double)job.Done/job.Total);
         };
         timer.Tick+=(s,e)=>tick();w.Closed+=(s,e)=>{timer.Stop();mini=null;};

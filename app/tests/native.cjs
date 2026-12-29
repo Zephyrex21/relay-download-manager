@@ -295,6 +295,15 @@ const [root,origin,arch,denied]=process.argv.slice(2);
         requestId:"capture:stream:source:"+crypto.randomUUID()
       }),{stream,tabId});
       assert.equal(disallowed.code,'invalid');
+      await page.evaluate(receipt=>{
+        const sendNative=chrome.runtime.sendNativeMessage.bind(chrome.runtime);
+        chrome.runtime.sendNativeMessage=(host,message)=>message.action==='queueStatus' && message.requestId===receipt.requestId
+          ? Promise.resolve({ok:true,requestId:receipt.requestId,state:'Processing',done:32768,total:32768})
+          : sendNative(host,message);
+        renderReceipt({...receipt,at:Date.now()});
+      },result);
+      await page.waitForFunction(()=>document.querySelector('#queueAnnouncement').textContent==='Processing local media');
+      assert.equal(await page.locator('#liveProgress').getAttribute('value'),null);
     } finally {server.closeAllConnections();server.close();}
     console.log('PASS',arch,'origin authorization, lost receipt recovery, dynamic attachment, safe redirect, worker restart, fallback, offline and media overlay');
   } finally { await browser.close(); }

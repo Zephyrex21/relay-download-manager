@@ -163,6 +163,7 @@ function renderReceipt(receipt) {
     pendingControl=undefined;
     retriedStatus=false;
     $('liveQueue').hidden=true;
+    $('queueAnnouncement').textContent='';
     trackQueue();
   }
   $('receipt').hidden = !receipt?.name;
@@ -194,16 +195,21 @@ async function refreshQueue(action='queueStatus') {
     }
     retriedStatus=false;
     $('liveQueue').hidden=false;
-    const label=[data.state,Number.isSafeInteger(data.done)?bytes(data.done):null,
+    const media=requestId.startsWith('capture:stream:');
+    const processing=media && ['Processing','Assembling','Scanning'].includes(data.state);
+    const stage=processing?'Processing local media':media && data.state==='Failed'?'Media failed · see Relay Desktop':data.state;
+    const label=[stage,Number.isSafeInteger(data.done)?bytes(data.done):null,
       data.speed>0 ? bytes(data.speed)+'/s' : null].filter(Boolean).join(' · ');
     if ($('queueState').textContent!==label) $('queueState').textContent=label;
+    if ($('queueAnnouncement').textContent!==stage) $('queueAnnouncement').textContent=stage;
     const bar=$('liveProgress');
     bar.hidden=['Canceled','Failed'].includes(data.state);
-    if (data.total>0) bar.value=Math.min(100,data.done/data.total*100);
+    if (processing) bar.removeAttribute('value');
+    else if (data.total>0) bar.value=Math.min(100,data.done/data.total*100);
     else if (data.state==='Completed') bar.value=100;
     else bar.removeAttribute('value');
     for (const id of Object.keys(controls)) $(id).hidden=!data[id.replace('Job','')];
-    if (!['Completed','Canceled'].includes(data.state)) trackQueue(action==='queueStatus'?2400:150);
+    if (!['Completed','Canceled'].includes(data.state)) trackQueue(action!=='queueStatus'?150:['Paused','Failed','Scheduled'].includes(data.state)?5000:2400);
   } catch {
     if (requestId !== queueId) {trackQueue();return;}
     if (action === 'queueStatus' && !retriedStatus) {

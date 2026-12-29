@@ -87,6 +87,7 @@ public partial class Desktop {
             case "Active":return j.Busy;
             case "Waiting":return !j.Busy && (j.State=="Queued"||j.State=="Paused"||j.State=="Scheduled");
             case "From browser":return !String.IsNullOrEmpty(j.BrowserRequestId);
+            case "VOD downloads":return j.SegmentedMedia;
             case "Missing":return Gone(j);
             case "Unfinished":return j.State!="Completed";
             case "Finished":return j.State=="Completed";
@@ -213,8 +214,11 @@ public partial class Desktop {
         var tile=Box(Icon(type,dark?muted:hue,21),"#19"+hue.Substring(1),11);
         tile.Width=tile.Height=37;tile.HorizontalAlignment=HorizontalAlignment.Left;Put(nameGrid,tile);
         var name=Stack();name.VerticalAlignment=VerticalAlignment.Center;
-        var filename=T("",14.5,ink,true);filename.Cursor=Cursors.Hand;filename.MouseLeftButtonUp+=(s,e)=>{e.Handled=true;Guard(()=>Details(j));};
-        var sub=T("",12.5,muted);sub.Margin=M(0,4);name.Children.Add(filename);name.Children.Add(sub);Put(nameGrid,name,1);
+        var filename=T("",14.5,ink,true);
+        var detailsButton=Btn("",null,()=>Details(j),false,true);
+        detailsButton.Padding=M(0);detailsButton.Height=Double.NaN;detailsButton.BorderThickness=M(0);
+        detailsButton.HorizontalContentAlignment=HorizontalAlignment.Left;detailsButton.Content=filename;
+        var sub=T("",12.5,muted);sub.Margin=M(0,4);name.Children.Add(detailsButton);name.Children.Add(sub);Put(nameGrid,name,1);
         Put(g,nameGrid,1);if(card)Grid.SetColumnSpan(nameGrid,2);
         var total=T("",13.5,ink);total.TextAlignment=TextAlignment.Right;total.Margin=M(0,0,11);
         if(!card)Put(g,total,2);
@@ -256,23 +260,29 @@ public partial class Desktop {
         };
         string old=null;
         string host=new Uri(j.Url).Host;
+        bool media=j.SegmentedMedia;
         updates[j]=()=>{
             string state=j.Busy && j.Stop && j.State!="Completed"?"Pausing":j.State;
             bool done=state=="Completed",busy=j.Busy||state=="Queued",gone=Gone(j);
             double pct=done?1:j.Total>0?Math.Min(1,(double)j.Done/j.Total):0;
             filename.Text=engine.Data.ShowExtensions||Path.GetFileNameWithoutExtension(j.Name)==""?j.Name:Path.GetFileNameWithoutExtension(j.Name);
             filename.ToolTip=j.Name+"  •  "+j.Group+"  •  "+new[]{"Low","Normal","High"}[j.Priority]+" priority  "+j.Note;
+            if(!Equals(detailsButton.Tag,j.Name)){
+                detailsButton.Tag=j.Name;
+                AutomationProperties.SetName(detailsButton,"Transfer details for "+j.Name);
+            }
             total.Text=j.Total<0?"—":Size(j.Total);
-            sub.Text=(gone?"File missing  ·  ":"")+(engine.Data.ShowHost?host+"  ·  ":"")+(card||narrow||engine.Data.HideSize?total.Text:type)+(j.Group=="Main"?"":"  ·  "+j.Group);
+            sub.Text=(gone?"File missing  ·  ":"")+(engine.Data.ShowHost?host+"  ·  ":"")+(media?"VOD":card||narrow||engine.Data.HideSize?total.Text:type)+(j.Group=="Main"?"":"  ·  "+j.Group);
             if(state=="Scheduled")sub.Text="Starts "+j.StartUtc.ToLocalTime().ToString("MMM d, HH:mm");
+            if(state=="Processing" && media)sub.Text="Assembling or converting the saved media";
             if(state=="Failed")sub.Text=Size(j.Done)+" saved  ·  "+j.Error;
             if(busy && j.RetryMessage!="")sub.Text=j.RetryMessage;
             sub.ToolTip=sub.Text;
             sub.Foreground=B(gone?(dark?"#F4B861":"#AE620F"):state=="Failed"?"#C04150":muted);
-            sub.Visibility=compact&&!card&&!gone&&state!="Failed"&&state!="Scheduled"?Visibility.Collapsed:Visibility.Visible;
+            sub.Visibility=compact&&!card&&!gone&&state!="Failed"&&state!="Scheduled"&&state!="Processing"?Visibility.Collapsed:Visibility.Visible;
             details.Text=j.Total<0&&!done?"—":pct.ToString("0.#%");
             bytes.Text=card&&j.Busy?Size(j.Speed)+"/s":Size(j.Done);
-            speed.Text=state=="Downloading"?Size(j.Speed)+"/s":"—";time.Text=Eta(j).Replace(" left","");if(time.Text=="")time.Text="—";
+            speed.Text=state=="Downloading"&&j.Speed>0?Size(j.Speed)+"/s":"—";time.Text=Eta(j).Replace(" left","");if(time.Text=="")time.Text="—";
             wrap.Background=B(selected.Contains(j)?Tint():pinned&&j==focus?Highlight():card?white:"Transparent");
             track.ToolTip=j.Error??Eta(j);fill.Width=rail.ActualWidth*pct;
             if(old==state+gone)return;old=state+gone;status.Text=state;
@@ -300,7 +310,9 @@ public partial class Desktop {
         if(filter=="All downloads")categoryButton.BorderBrush=B(line);
         if(groupFilter=="All queues")queueButton.BorderBrush=B(line);
         string query=search.Text.Trim();
-        var scoped=Order(all.Where(j=>Matches(j,filter) && (query.Length==0 || j.Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0 || new Uri(j.Url).Host.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0 || (j.Note??"").IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0)));
+        Func<string,bool> contains=value=>value!=null && value.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0;
+        var scoped=all.Where(j=>(groupFilter=="All queues"||j.Group==groupFilter) && Matches(j,filter) &&
+            (query.Length==0 || contains(j.Name) || contains(j.Group) || contains(j.Note) || contains(new Uri(j.Url).Host))).ToArray();
         foreach(var pair in segments){
             string key=pair.Key;
             var b=pair.Value;bool on=key==statusTab;
@@ -310,7 +322,7 @@ public partial class Desktop {
                 b.Background=B(on?Tint():"Transparent");b.BorderBrush=Brushes.Transparent;
             }
         }
-        var visible=scoped.Where(j=>IsStatus(j,statusTab)).ToArray();
+        var visible=Order(scoped.Where(j=>IsStatus(j,statusTab)));
         if(shown==null || !visible.SequenceEqual(shown) || firstBlank!=(all.Count==0)){
             firstBlank=all.Count==0;shown=visible;selected.IntersectWith(visible);
             rows.Children.Clear();updates.Clear();ticks.Clear();

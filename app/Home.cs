@@ -76,8 +76,9 @@ public partial class Desktop {
         var right=Stack(true);right.VerticalAlignment=VerticalAlignment.Center;Put(bar,right,1);
         var input=GridOf(26,0,46);input.Margin=M(12,0,7);Put(input,Icon("search",muted,18));
         search=Input("");search.Height=34;search.Padding=M(2);search.BorderThickness=M(0);
-        AutomationProperties.SetName(search,"Search downloads");Put(input,search,1);
-        var hint=T("Search files and sites",13.5,muted);hint.Margin=M(3);hint.IsHitTestVisible=false;Put(input,hint,1);
+        AutomationProperties.SetName(search,"Search downloads");
+        AutomationProperties.SetHelpText(search,"Search by file name, site, queue, or note.");Put(input,search,1);
+        var hint=T("Files, sites and queues",13.5,muted);hint.Margin=M(3);hint.IsHitTestVisible=false;Put(input,hint,1);
         var key=Box(T("Ctrl K",11.5,muted),MutedFill(),5,line);key.Padding=M(6,2,6,3);key.VerticalAlignment=VerticalAlignment.Center;Put(input,key,2);
         search.TextChanged+=(s,e)=>{hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;Refresh();};
         var field=Box(input,white,11,Edge());field.Height=40;field.Width=mid?231:282;field.Margin=M(0,0,12);right.Children.Add(field);
@@ -193,7 +194,7 @@ public partial class Desktop {
     }
     void ScopeMenu(bool queue){
         var menu=Flyout(queue?queueButton:categoryButton);
-        var items=queue?new[]{"All queues"}.Concat(Groups()):new[]{"All downloads","Unfinished","Finished","From browser"}.Concat(engine.Data.Categories.Select(c=>c.Name));
+        var items=queue?new[]{"All queues"}.Concat(Groups()):new[]{"All downloads","Unfinished","Finished","From browser","VOD downloads"}.Concat(engine.Data.Categories.Select(c=>c.Name));
         foreach(string name in items){
             int count=engine.Data.Items.Count(j=>queue?(name=="All queues"||j.Group==name):Matches(j,name));
             var item=new MenuItem{Header=(name=="All downloads"?"All types":name)+"     "+count,IsChecked=name==(queue?groupFilter:filter),Padding=M(10,6,15,6)};
@@ -234,8 +235,8 @@ public partial class Desktop {
         };
         outer.Children.Add(g);
         selectionDock=GridOf(0,34);selectionDock.Margin=M(14,0,14,10);
-        var actions=Stack(true);
-        startSet=Btn("Resume","play",()=>Multi("Queued"));
+        var actions=new WrapPanel();
+        startSet=Btn("Resume or retry","play",()=>Multi("Queued"));
         pauseSet=Btn("Pause","pause",()=>Multi("Paused"));
         archiveSet=Btn("Archive","delete-completed",()=>Multi("Archive"));
         sendSet=Btn("Move to queue","move",()=>Pop(sendSet,Groups(),MoveSelection));
