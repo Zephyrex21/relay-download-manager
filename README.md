@@ -20,6 +20,8 @@
 | Version | Use it for |
 | --- | --- |
 | **Relay 9.2.0 Hyperion Stable with Companion** | Daily downloads on Windows with optional Companion capture in Chrome, Edge, or Brave. See the [installation, migration and rollback guide](docs/9.2.0.md). |
+| **Windows ARM64 Preview 1** | Published native preview for Windows 11 on ARM. See the [preview guide](docs/windows-arm64.md). |
+| **Relay 9.3 Dev 6** | Development testing in an isolated profile. See the [development status and validation](#relay-93-development). |
 | **Relay 9.1.0, 9.0.0 and 9.1 RC 1** | Previous versions available for rollback. [9.1.0 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0) · [9.0.0 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0) · [9.1 RC 1 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1) |
 
 Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, scheduling and a local download library.
@@ -73,6 +75,14 @@ Hyperion is the default for new single HTTPS links added in the desktop and hand
 - **9.0.0-dev.7** · [x64 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.7/Relay-9.0.0-dev.7-x64-Setup.exe) · [x86 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.0.0-dev.7/Relay-9.0.0-dev.7-x86-Setup.exe) · [Release notes](docs/9.0.0-dev.7.md)
 
 [Release history](https://relay-download-manager.vercel.app/#releases) · [Hyperion test log](docs/hyperion/PHASES.md) · [Benchmarks](BENCHMARKS.md)
+
+## Relay 9.3 development
+
+Dev 6 keeps the browser copy recoverable if a repeated handoff conflicts with an existing request. For supported video-on-demand (VOD) downloads, it revalidates the source and checks saved segments before reuse. Relay 9.3 also includes faster queue scheduling under load, queue-aware search and clearer media processing states.
+
+Native Windows ARM64 Dev 6 passed checks for installation, desktop startup, Hyperion recovery, browser handoff, profile migration and rollback. The ARM64 CI run lists the matching development installer, Companion ZIP and checksums under **Artifacts** while retained. GitHub sign-in is required to download them. [Windows ARM64 CI](https://github.com/Zephyrex21/relay-download-manager/actions/runs/52569541076) · [Windows x64/x86 CI](https://github.com/Zephyrex21/relay-download-manager/actions/runs/52569541026)
+
+Dev builds support selected, explicitly authorized, unencrypted HLS and DASH VOD formats. ARM64 and x86 support original single-track output. Optional FFmpeg processing is x64-only. The next milestone is RC1, including candidate installer validation, migration and rollback. [Dev 6 notes and RC1 checklist](docs/9.3.0-dev.6.md) · [Supported media formats](docs/9.3.0-dev.2.md)
 
 ## Build from source
 
