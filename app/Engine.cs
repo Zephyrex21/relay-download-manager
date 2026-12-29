@@ -399,6 +399,7 @@ public partial class Engine {
     }
     // Persist the request ID with the job, so a lost acknowledgement can be
     // retried after an app restart without creating another file.
+    public sealed class BrowserHandoffConflict : InvalidOperationException { }
     public static bool IsSegmentedMediaId(string requestId){return MediaPlan.Output(requestId)!=null;}
     public static bool IsSegmentedMediaSource(Uri url){return MediaPlan.IsSource(url);}
     public Job AcceptBrowserLink(string text,string requestId,bool automatic=false,string name=null,long length=-1){
@@ -413,8 +414,10 @@ public partial class Engine {
             if(requestId!=null){
                 var prior=Data.Items.Concat(Data.History).FirstOrDefault(j=>j.BrowserRequestId==requestId);
                 if(prior!=null){
-                    if(prior.Url!=url.AbsoluteUri || prior.State=="Failed" || (prior.State=="Completed" && !File.Exists(prior.Output)))
-                        throw new InvalidOperationException("Check the existing download in Relay.");
+                    if(prior.Url!=url.AbsoluteUri || prior.BrowserObserved!=automatic ||
+                       automatic && prior.BrowserLength!=length || prior.State=="Failed" ||
+                       prior.State=="Completed" && !File.Exists(prior.Output))
+                        throw new BrowserHandoffConflict();
                     return prior;
                 }
             }
@@ -935,6 +938,7 @@ public partial class Engine {
         }
     }
     static string VerifyWave(Job job,string source,string decoder){
+        RegularMediaFile(decoder);
         using(var locked=File.Open(decoder,FileMode.Open,FileAccess.Read,FileShare.Read)){
             VerifyFFmpeg(locked);
             job.Check();

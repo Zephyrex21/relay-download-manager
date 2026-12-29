@@ -30,6 +30,7 @@ global.chrome = {
         : {ok:false,requestId:msg.requestId,code:'missing'};
       if(msg.action==="capture" && !running)return {ok:false,code:"unavailable"};
       if (outcome.startsWith('lost')) throw Error('Lost response');
+      if (outcome === 'conflict') return {ok: false, code: 'conflict', requestId: msg.requestId};
       if (outcome === 'duplicate') return {ok: false, code: 'duplicate', requestId: msg.requestId};
       if (outcome === 'unavailable') return {ok: false, code: 'unavailable'};
       return {ok: true, requestId: msg.requestId, name: 'test.zip', state: 'Queued'};
@@ -154,6 +155,10 @@ require('../Browser/worker.js');
     await create();expect(['pause','capture','resume']);
     assert(!session['capture.1']);
   }
+  reset();outcome='conflict';
+  await create();expect(['pause','capture']);
+  assert(downloads.get(1).paused && session['capture.1']);
+  assert.match(session.captureDiagnostic.reason,/conflicting/);
   reset();outcome='lost';
   await create();expect(['pause','capture','queueStatus']);
   assert(downloads.get(1).paused && session['capture.1']);

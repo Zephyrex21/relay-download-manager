@@ -22,7 +22,9 @@ mpd = '''<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static">
 </Representation></AdaptationSet></Period></MPD>'''
 hits = dict(revalidated=0, segment2=0)
 payloads = {
-    '/vod.m3u8': playlist, '/item.mpd': mpd, '/encrypted.m3u8': playlist.replace('#EXTINF:1,', '#EXT-X-KEY:METHOD=AES-128,URI="key"\n#EXTINF:1,', 1),
+    '/vod.m3u8': playlist, '/space.m3u8': playlist, '/item.mpd': mpd,
+    '/revision.m3u8': playlist.replace('s1.ts','revision.ts').replace('s2.ts','revision-tail.ts'),
+    '/revision.ts': ts, '/revision-tail.ts': ts, '/encrypted.m3u8': playlist.replace('#EXTINF:1,', '#EXT-X-KEY:METHOD=AES-128,URI="key"\n#EXTINF:1,', 1),
     '/external.m3u8': playlist.replace('s1.ts','http://127.0.0.1:1/forbidden.ts'),
     '/live.m3u8': playlist.replace('#EXT-X-ENDLIST\n',''),
     '/coded.mpd': mpd.replace('<Representation','<ContentProtection/><Representation'),
@@ -30,11 +32,15 @@ payloads = {
     '/s1.ts': ts, '/s2.ts': ts, '/init.mp4': init, '/segment.m4s': fragment, '/bad.m4s': fragment[:-1],
 }
 class Fixture(BaseHTTPRequestHandler):
+    root = None
     def log_message(self,*args):
         pass
     def do_GET(self):
         if self.path == '/redirect.m3u8':
             self.send_response(302); self.send_header('Location','/vod.m3u8'); self.end_headers()
+            return
+        if self.path == '/expired.m3u8':
+            self.send_error(403)
             return
         if self.path not in payloads:
             self.send_error(404)
@@ -50,6 +56,14 @@ class Fixture(BaseHTTPRequestHandler):
                 self.send_response(503); self.end_headers()
                 return
         data = payloads[self.path]
+        marker = self.root/'change-segment'
+        revision = marker.read_text() if self.path == '/revision.ts' and marker.exists() else ''
+        if self.path == '/revision-tail.ts':
+            time.sleep(1.0)
+        if revision == 'new version':
+            data = ts[::-1]
+        if revision == 'wrong checksum':
+            data = ts[:-1] + b'\x08'
         if isinstance(data,str):
             data = data.encode('utf-8')
         self.send_response(200)
@@ -57,6 +71,8 @@ class Fixture(BaseHTTPRequestHandler):
         self.send_header('Content-Length',str(len(data)))
         if self.path == '/s1.ts':
             self.send_header('ETag','"first-v1"')
+        if self.path == '/revision.ts':
+            self.send_header('ETag','"revision-2"' if revision == 'new version' else '"revision-1"')
         self.end_headers()
         try:
             self.wfile.write(data)
@@ -65,6 +81,7 @@ class Fixture(BaseHTTPRequestHandler):
 
 with tempfile.TemporaryDirectory() as work, ThreadingHTTPServer(('127.0.0.1',0),Fixture) as server:
     root = Path(work).resolve()
+    Fixture.root = root
     shutil.copyfile(binary/'Relay.exe',root/'Relay.exe')
     (root/'expected.ts').write_bytes(ts*2)
     (root/'expected.mp4').write_bytes(init+fragment)

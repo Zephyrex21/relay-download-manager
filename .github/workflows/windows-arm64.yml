@@ -52,7 +52,7 @@ jobs:
       - name: Verify migration and rollback from published Windows profiles
         shell: pwsh
         run: |
-          $variant = if ($env:RELAY_ARM64_DEV -eq "true") { @('--dev') } else { @() }
+          [string[]]$variant = if ($env:RELAY_ARM64_DEV -eq "true") { @('--dev') } else { @() }
           python app/tests/direct.py --arm64 --migration @variant
       - name: Verify the Companion handoff in native Edge
         shell: pwsh
@@ -67,7 +67,7 @@ jobs:
           $machine = [BitConverter]::ToUInt16($pe,[BitConverter]::ToInt32($pe,60)+4)
           if ($machine -notin 0xaa64,0xa641,0xa64e) { throw "Edge is not an ARM64 image ($machine)" }
           $env:RELAY_TEST_CHROMIUM = $edge
-          $variant = if ($env:RELAY_ARM64_DEV -eq "true") { @('--dev', '--startup') } else { @() }
+          [string[]]$variant = if ($env:RELAY_ARM64_DEV -eq "true") { @('--dev', '--startup') } else { @() }
           python app/tests/native.py --arm64 @variant
       - name: Stage validated distribution and checksums
         shell: pwsh

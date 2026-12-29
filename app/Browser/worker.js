@@ -54,7 +54,7 @@ async function send(raw, requestId = crypto.randomUUID(), action = "send", metad
   const result = await chrome.runtime.sendNativeMessage(native, {
     action, protocol:"2", url: policy.direct(raw).href, requestId, ...metadata
   });
-  if (result?.requestId === requestId && (result.ok === true || result.code === "duplicate")) return result;
+  if (result?.requestId === requestId && (result.ok === true || result.code === "duplicate" || result.code === "conflict")) return result;
   const code = ["unavailable", "invalid"].includes(result?.code) ? result.code : "unconfirmed";
   return {ok: false, code};
 }
@@ -199,6 +199,10 @@ async function capture(item, retries) {
     if (queued?.ok === true && queued.requestId === copy.key && typeof queued.state === "string") {
       receipt = {ok:true, requestId:copy.key, state:queued.state, name:final.name || "Browser download"};
     }
+  }
+  if (receipt.code === "conflict") {
+    await diagnostic("Relay has a conflicting handoff; browser copy retained");
+    return status("Check the existing job in Relay. Your recoverable browser copy is still available.");
   }
   const retained = await browserCopy(copy);
   if ((receipt.ok || receipt.code === "unconfirmed") && (!retained || retained.danger !== "safe")) {

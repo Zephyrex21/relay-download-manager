@@ -163,7 +163,7 @@ public partial class Engine {
     string DownloadMedia(Job job){
         var origin=Parse(job.Url);
         var format=MediaPlan.Output(job.BrowserRequestId);
-        if(!MediaPlan.IsSource(origin) || job.PendingUrl!=null)throw new InvalidDataException("Use the original authorized media link.");
+        if(!job.BrowserObserved || !MediaPlan.IsSource(origin) || job.PendingUrl!=null)throw new InvalidDataException("Use the original authorized media link.");
         byte[] manifest=null;
         job.Total=-1;
         Retry(job,()=>Fetch(job,-1,-1,null,response=>{
@@ -196,51 +196,8 @@ public partial class Engine {
         foreach(var output in new[]{staging,first,audio}){RegularMediaFile(output);File.Delete(output);}
         job.Validator=identity;job.Parts=plan.Parts.Count;job.Done=job.Reused=0;
         Save(true);
-        for(int index=0;index<plan.Parts.Count;index++){
-            var path=job.Piece(index);
-            var proof=PartProof(job,index);
-            RegularMediaFile(path);RegularMediaFile(proof);RegularMediaFile(proof+".tmp");
-            string tag=null;
-            if(File.Exists(path) && File.Exists(proof) && new FileInfo(proof).Length<=1024){
-                var saved=File.ReadAllLines(proof);
-                if(saved.Length==2 && StrongMediaTag(saved[0]) && Tools.Digest(path)==saved[1])tag=saved[0];
-            }
-            long before=job.Done;
-            Retry(job,()=>Fetch(job,-1,-1,null,response=>{
-                if((int)response.StatusCode==304 && tag!=null){
-                    if(response.Headers["ETag"]!=tag){tag=null;throw new IOException("Segment identity was not confirmed.");}
-                    if(!TakeMediaBytes(before,new FileInfo(path).Length))throw new InvalidDataException("VOD exceeds 1 GiB.");
-                    job.Written[index]=new FileInfo(path).Length;
-                    job.Done=before+job.Written[index];job.Reused+=job.Written[index];
-                    return;
-                }
-                if((int)response.StatusCode!=200 || IsPage(response) || !TakeMediaBytes(before,response.ContentLength))
-                    throw new InvalidDataException("Expected a complete media segment within the 32 MiB segment and 1 GiB job limits.");
-                // Invalidate the old receipt before replacing any bytes.
-                File.Delete(proof);File.Delete(path);File.Delete(proof+".tmp");tag=null;
-                job.Done=before;job.Written[index]=0;
-                Reserve(job,response.ContentLength);
-                bool complete=false;
-                try{
-                    using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Read)){
-                        Copy(job,response.GetResponseStream(),output,response.ContentLength,true,index);
-                        output.Flush(true);
-                    }
-                    MediaPlan.VerifyPart(path,plan.Hls,plan.Init(index));
-                    string etag=response.Headers["ETag"];
-                    if(StrongMediaTag(etag)){
-                        byte[] bytes=Encoding.UTF8.GetBytes(etag+"\n"+Tools.Digest(path)+"\n");
-                        using(var record=new FileStream(proof+".tmp",FileMode.CreateNew,FileAccess.Write,FileShare.None)){
-                            record.Write(bytes,0,bytes.Length);record.Flush(true);
-                        }
-                        File.Move(proof+".tmp",proof);
-                    }
-                    complete=true;
-                }finally{
-                    if(!complete){File.Delete(path);File.Delete(proof+".tmp");job.Done=before;job.Written[index]=0;}
-                }
-            },plan.Parts[index],tag));
-        }
+        for(int index=0;index<plan.Parts.Count;index++)
+            DownloadMediaPart(job,plan,index);
         job.Check();
         job.State="Processing";
         job.Record("Verified segments · assembling media");
@@ -252,6 +209,73 @@ public partial class Engine {
         job.Done=job.Total=new FileInfo(staging).Length;
         if(job.Total<=0)throw new InvalidDataException("Media output is empty.");
         return staging;
+    }
+    void DownloadMediaPart(Job job,MediaPlan plan,int index){
+        string path=job.Piece(index), proof=PartProof(job,index);
+        RegularMediaFile(path);RegularMediaFile(proof);RegularMediaFile(proof+".tmp");
+        long before=job.Done, savedLength=0;
+        string expectedTag=null, expectedDigest=null, conditionalTag=null;
+        if(File.Exists(proof)){
+            if(new FileInfo(proof).Length>1024)throw new InvalidDataException("Invalid segment checkpoint.");
+            var saved=File.ReadAllLines(proof);
+            if(saved.Length!=2 || !StrongMediaTag(saved[0]) || !Regex.IsMatch(saved[1],@"\A[0-9a-fA-F]{64}\z"))
+                throw new InvalidDataException("Invalid segment checkpoint.");
+            expectedTag=saved[0];expectedDigest=saved[1];
+            if(File.Exists(path)){
+                savedLength=new FileInfo(path).Length;
+                if(TakeMediaBytes(before,savedLength) && Tools.Digest(path)==expectedDigest)
+                    conditionalTag=expectedTag;
+            }
+        }
+        bool requireBody=false;
+        Action<HttpWebResponse> receive=response=>{
+            var etag=response.Headers["ETag"];
+            if((int)response.StatusCode==304 && conditionalTag!=null){
+                if(etag!=conditionalTag){requireBody=true;return;}
+                job.Written[index]=savedLength;
+                job.Done=before+savedLength;job.Reused+=savedLength;
+                return;
+            }
+            if((int)response.StatusCode!=200 || IsPage(response) || !TakeMediaBytes(before,response.ContentLength))
+                throw new InvalidDataException("Expected a complete media segment within the 32 MiB segment and 1 GiB job limits.");
+            if(expectedTag!=null && !String.Equals(expectedTag,etag,StringComparison.Ordinal))
+                throw new InvalidDataException("A saved segment changed. Start a separate VOD job from a fresh authorized manifest.");
+
+            // Preserve the old proof when rewriting damaged bytes. A crash here
+            // must not drop the commitment to the original representation.
+            Reserve(job,response.ContentLength);
+            File.Delete(path);File.Delete(proof+".tmp");conditionalTag=null;
+            job.Done=before;job.Written[index]=0;
+            bool complete=false;
+            try{
+                using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Read)){
+                    Copy(job,response.GetResponseStream(),output,response.ContentLength,true,index);
+                    output.Flush(true);
+                }
+                MediaPlan.VerifyPart(path,plan.Hls,plan.Init(index));
+                if(expectedDigest!=null){
+                    if(Tools.Digest(path)!=expectedDigest)
+                        throw new InvalidDataException("A saved segment no longer matches its checksum.");
+                }else if(StrongMediaTag(etag)){
+                    byte[] bytes=Encoding.UTF8.GetBytes(etag+"\n"+Tools.Digest(path)+"\n");
+                    using(var record=new FileStream(proof+".tmp",FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                        record.Write(bytes,0,bytes.Length);record.Flush(true);
+                    }
+                    File.Move(proof+".tmp",proof);
+                }
+                complete=true;
+            }finally{
+                if(!complete){File.Delete(path);File.Delete(proof+".tmp");job.Done=before;job.Written[index]=0;}
+            }
+        };
+        Retry(job,()=>{
+            requireBody=false;
+            Fetch(job,-1,-1,null,receive,plan.Parts[index],conditionalTag);
+            if(requireBody){
+                conditionalTag=null;
+                Fetch(job,-1,-1,null,receive,plan.Parts[index]);
+            }
+        });
     }
     static bool StrongMediaTag(string tag){
         return tag!=null && tag.Length<=512 && tag.StartsWith("\"",StringComparison.Ordinal) &&
@@ -289,6 +313,7 @@ public partial class Engine {
             (audio==null?"-map 0:v:0? -map 0:a:0?":"-map 0:v:0 -map 1:a:0")+" -c copy";
         string args="-nostdin -n -v error -xerror -threads 1 -protocol_whitelist file "+demux+" -i \""+first+"\""+second+
             " "+maps+" -map_metadata -1 -map_chapters -1 -fs "+limit.ToString(CultureInfo.InvariantCulture)+" -f "+mux+" \""+output+"\"";
+        RegularMediaFile(decoder);
         using(var locked=File.Open(decoder,FileMode.Open,FileAccess.Read,FileShare.Read)){
             VerifyFFmpeg(locked);
             job.Check();
