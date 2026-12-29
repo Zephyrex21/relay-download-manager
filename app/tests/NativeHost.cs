@@ -2,28 +2,38 @@
 // without registering the production host, touching preferences or starting downloads.
 using System;
 using System.IO;
+using System.Diagnostics;
+using System.Text;
+using System.Threading;
 using System.Reflection;
 using Microsoft.Win32;
 using Relay;
 class NativeHost {
     static int Main(string[] args){
         var bridge=typeof(Engine).Assembly.GetType("Relay.BrowserBridge",true);
-        if(args.Length==1 && args[0]=="--arm64-registration"){
+        if(args.Length==1 && (args[0]=="--arm64-registration" || args[0]=="--arm64-startup")){
+            bool startup=args[0]=="--arm64-startup";
+            var name=(string)bridge.GetField("Host",BindingFlags.NonPublic|BindingFlags.Static).GetRawConstantValue();
+            string manifest=(string)bridge.GetField("Manifest").GetValue(null);
+            if(startup && Directory.Exists(Path.GetDirectoryName(manifest)))
+                throw new InvalidOperationException("ARM64 desktop startup requires a disposable clean Dev profile.");
             var keys=new[]{@"Google\Chrome",@"Microsoft\Edge",@"BraveSoftware\Brave-Browser"};
             foreach(string browser in keys)
-                using(var key=Registry.CurrentUser.OpenSubKey(@"Software\"+browser+@"\NativeMessagingHosts\com.relaydownloads.companion92arm"))
-                    if(key!=null)throw new InvalidOperationException("ARM64 preview registration fixture requires a clean profile.");
+                using(var key=Registry.CurrentUser.OpenSubKey(@"Software\"+browser+@"\NativeMessagingHosts\"+name))
+                    if(key!=null)throw new InvalidOperationException("ARM64 registration fixture requires a clean profile.");
             try{
                 bridge.GetMethod("Enable").Invoke(null,null);
-                if(!(bool)bridge.GetProperty("Enabled").GetValue(null,null))throw new InvalidOperationException("Preview host registration failed.");
+                if(!(bool)bridge.GetProperty("Enabled").GetValue(null,null))throw new InvalidOperationException("ARM64 host registration failed.");
                 string extension=(string)bridge.GetField("Extension").GetValue(null);
-                if(!File.ReadAllText(Path.Combine(extension,"worker.js")).Contains("com.relaydownloads.companion92arm"))
-                    throw new InvalidDataException("Bundled Companion targets the wrong native host.");
+                foreach(string script in new[]{"worker.js","popup.js"})
+                    if(!File.ReadAllText(Path.Combine(extension,script)).Contains(name))
+                        throw new InvalidDataException("Bundled Companion targets the wrong native host.");
+                if(startup)StartDesktop(bridge);
             }finally{
                 bridge.GetMethod("Disable").Invoke(null,null);
             }
-            if((bool)bridge.GetProperty("Enabled").GetValue(null,null))throw new InvalidOperationException("Preview host was not disconnected.");
-            Console.WriteLine("PASS isolated ARM64 preview registration, bundled extension and disconnect");
+            if((bool)bridge.GetProperty("Enabled").GetValue(null,null))throw new InvalidOperationException("ARM64 host was not disconnected.");
+            Console.WriteLine("PASS isolated ARM64 registration, bundled extension and disconnect");
             return 0;
         }
         var channel="relay-fixture-"+Guid.NewGuid().ToString("N");
@@ -38,4 +48,31 @@ class NativeHost {
         bridge.GetMethod("Receive").Invoke(null,new object[]{Console.OpenStandardInput(),Console.OpenStandardOutput(),channel,false});
         return 0;
     }
+    static void StartDesktop(Type bridge){
+        string exe=typeof(Engine).Assembly.Location;
+        using(var desktop=Process.Start(new ProcessStartInfo(exe,"--from-browser"){UseShellExecute=false})){
+            try{
+                var clock=Stopwatch.StartNew();
+                while(desktop.MainWindowHandle==IntPtr.Zero && !desktop.HasExited && clock.ElapsedMilliseconds<18000){
+                    Thread.Sleep(100);
+                    desktop.Refresh();
+                }
+                if(desktop.HasExited || desktop.MainWindowHandle==IntPtr.Zero)
+                    throw new InvalidOperationException("Native ARM64 desktop window did not open.");
+                byte[] frame=Encoding.UTF8.GetBytes(@"{""action"":""open""}");
+                using(var input=new MemoryStream())
+                using(var output=new MemoryStream()){
+                    var writer=new BinaryWriter(input);
+                    writer.Write(frame.Length);writer.Write(frame);input.Position=0;
+                    var channel=(string)bridge.GetProperty("Channel",BindingFlags.NonPublic|BindingFlags.Static).GetValue(null,null);
+                    if(!(bool)bridge.GetMethod("Receive").Invoke(null,new object[]{input,output,channel,true}))
+                        throw new InvalidOperationException("The running ARM64 desktop did not answer the real native pipe.");
+                }
+                if(!desktop.CloseMainWindow() || !desktop.WaitForExit(10000) || desktop.ExitCode!=0)
+                    throw new InvalidOperationException("The ARM64 desktop did not exit cleanly.");
+                Console.WriteLine("PASS native Dev desktop startup, real pipe activation and clean exit");
+            }finally{if(!desktop.HasExited){desktop.Kill();desktop.WaitForExit(5000);}}
+        }
+    }
+
 }

@@ -12,8 +12,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     shutil.copyfile(root/'bin/sample'/arch/'Relay.Hyperion.exe',folder/'Relay.Hyperion.exe')
     shutil.copyfile(binary/'Relay.exe',folder/'Relay.exe')
     subprocess.run([*compiler(root,arch=='arm64'),'/nologo','/platform:'+arch,'/out:fixture.exe','/r:Relay.exe',root/'tests/NativeHost.cs'],cwd=folder,check=True)
-    if arch=='arm64' and not dev:
-        subprocess.run([exe,'--arm64-registration'],cwd=folder,check=True,timeout=15)
+    if arch=='arm64' and (not dev or '--startup' in sys.argv):
+        mode='--arm64-startup' if '--startup' in sys.argv else '--arm64-registration'
+        subprocess.run([exe,mode],cwd=folder,check=True,timeout=55)
     ext=folder/'Browser'
     source=binary if arch=='arm64' else root/'bin/dev' if dev else root
     shutil.copytree(source/'Browser',ext)

@@ -183,7 +183,7 @@ public partial class Engine {
         var plan=MediaPlan.Read(origin,manifest);
         bool mux=format!="source" || plan.AudioStart>=0;
         string decoder=mux?OptionalFFmpeg():null;
-        if(mux && (!Environment.Is64BitOperatingSystem || Release.Architecture=="arm64" || !File.Exists(decoder)))
+        if(mux && !MediaProcessingAvailable)
             throw new InvalidDataException("This output requires the documented FFmpeg on x64 Windows. Choose original format for a single track.");
         string identity;
         using(var hash=System.Security.Cryptography.SHA256.Create())identity=Convert.ToBase64String(hash.ComputeHash(manifest));
@@ -267,6 +267,9 @@ public partial class Engine {
             }
             target.Flush(true);
         }
+    }
+    public static bool MediaProcessingAvailable {
+        get {return Environment.Is64BitOperatingSystem && Release.Architecture!="arm64" && File.Exists(OptionalFFmpeg());}
     }
     static string OptionalFFmpeg(){
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

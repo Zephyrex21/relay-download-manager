@@ -33,6 +33,10 @@ const [root,origin,arch,denied]=process.argv.slice(2);
     await page.goto(origin+'popup.html');
     await page.waitForFunction(()=>document.querySelector('#connection').dataset.ready==='true',null,{timeout:8000});
     assert((await page.textContent('#connection')).includes(arch));
+    if(arch==='arm64'){
+      assert(await page.locator('#streamFormat option[value=mp4]').isDisabled());
+      assert.match(await page.textContent('#streamAvailability'),/Original format only/);
+    }
     await page.getByRole('button',{name:'Open Relay'}).click();
     await page.waitForFunction(()=>document.querySelector('#connection').dataset.ready==='true');
     await page.emulateMedia({colorScheme:'dark'});

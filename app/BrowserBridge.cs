@@ -212,7 +212,7 @@ internal static class BrowserBridge {
             bool ready=!launch || Enabled;
             bool running=ready && (!launch || Running());
             if(request.Action=="ping"){
-                Write(output,serializer.Serialize(new {ok=ready,running,protocol=2,queue=true,version=Release.Label,arch=Release.Architecture}));
+                Write(output,serializer.Serialize(new {ok=ready,running,protocol=2,queue=true,mediaProcessing=Engine.MediaProcessingAvailable,version=Release.Label,arch=Release.Architecture}));
                 return ready;
             }
             if(!ready)throw new InvalidOperationException();
