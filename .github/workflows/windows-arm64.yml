@@ -39,6 +39,8 @@ jobs:
           if ($setup.ExitCode) { throw "Installer test failed with exit code $($setup.ExitCode)" }
       - name: Verify transfer integrity, retry, pause and checkpoint recovery
         run: python app/tests/direct.py --arm64
+      - name: Validate bounded HLS and DASH on native ARM64
+        run: python app/tests/media.py --arm64
       - name: Verify copying and rolling back a published x64 9.2 profile
         run: python app/tests/direct.py --arm64 --migration
       - name: Verify the Companion handoff in native Edge

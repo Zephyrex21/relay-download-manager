@@ -195,6 +195,11 @@ public partial class Desktop {
     }
     void RecoveryPanel(Job j){
         if(j.Busy || j.State=="Completed")return;
+        if(j.SegmentedMedia){
+            MessageBox.Show(j.Error??"Resume this download from its original VOD link. Relay verifies the manifest and saved segments before reusing them.",
+                "Media recovery",MessageBoxButton.OK,MessageBoxImage.Information);
+            return;
+        }
         var w=Popup("Recover download",635);
         var p=Stack();
         var card=Stack();

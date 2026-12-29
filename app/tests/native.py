@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     extension=json.loads(manifest_file.read_text(encoding='utf-8-sig'))
     assert not extension.get('host_permissions')
     # Grant the disposable browser only the controlled fixture origin.
-    extension['host_permissions']=['http://127.0.0.1/*']
+    extension['host_permissions']=['http://127.0.0.1/*','http://localhost/*']
     manifest_file.write_text(json.dumps(extension),encoding='utf8')
     key=extension['key']
     digest=hashlib.sha256(base64.b64decode(key)).hexdigest()[:32]

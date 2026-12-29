@@ -269,6 +269,32 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       assert(videos.files.some(x=>x.kind==='video') && videos.files.some(x=>x.kind==='audio'));
       assert(videos.files.some(x=>x.url.endsWith('?width=120') && x.kind==='images'));
       assert(!videos.files.some(x=>x.url.endsWith('/stream')));
+      await tab.route('**/other-origin.html', route=>route.fulfill({
+        contentType:'text/html',body:'<a download="clip" href="/sample.m3u8">Authorized fixture VOD</a> <a type="application/pdf" href="/manual.pdf">Manual</a>'
+      }));
+      const frameAddress='http://localhost:'+server.address().port+'/other-origin.html';
+      await tab.evaluate(address=>new Promise(resolve=>{
+        const frame=document.createElement('iframe');
+        frame.onload=resolve;frame.src=address;document.body.append(frame);
+      }),frameAddress);
+      const tabId=await worker.evaluate(async()=>(await chrome.tabs.query({})).find(t=>t.url?.startsWith('http://127.0.0.1:')).id);
+      const showFrames=()=>page.evaluate(id=>chrome.runtime.sendMessage({type:"relay.scanFrames",tabId:id}),tabId);
+      let stream;
+      for(let i=0;i<10;i++){
+        const result=await showFrames();
+        stream=result.files.find(file=>file.stream && file.name==='clip');
+        if(stream)break;
+      }
+      assert(stream && stream.page===frameAddress);
+      const result=await page.evaluate(({stream,tabId})=>chrome.runtime.sendMessage({
+        type:"relay.sendStream",tabId,...stream,requestId:"capture:stream:source:"+crypto.randomUUID()
+      }),{stream,tabId});
+      assert(result.ok && result.name==='clip.ts' && result.engine==='Media VOD');
+      const disallowed=await page.evaluate(({stream,tabId})=>chrome.runtime.sendMessage({
+        type:"relay.sendStream",tabId,...stream,url:stream.url+'?token=private',
+        requestId:"capture:stream:source:"+crypto.randomUUID()
+      }),{stream,tabId});
+      assert.equal(disallowed.code,'invalid');
     } finally {server.closeAllConnections();server.close();}
     console.log('PASS',arch,'origin authorization, lost receipt recovery, dynamic attachment, safe redirect, worker restart, fallback, offline and media overlay');
   } finally { await browser.close(); }

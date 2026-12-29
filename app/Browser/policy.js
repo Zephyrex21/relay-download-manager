@@ -70,6 +70,15 @@ globalThis.RelayPolicy = (() => {
         streamType(type) || /\.(m3u8|mpd|ism|m4s)(?:$|\/)/i.test(url.pathname)) return null;
     return url;
   }
+  function streamSource(raw, page, ignored) {
+    let url, origin;
+    try { url=direct(raw); origin=direct(page); } catch { return null; }
+    const local=["127.0.0.1","localhost","[::1]"].includes(url.hostname);
+    if (url.origin!==origin.origin || url.protocol!=="https:" && !local || url.search ||
+        protectedPlayer(page) || excluded(ignored,page,url.href) ||
+        !/\.(m3u8|mpd)$/i.test(url.pathname)) return null;
+    return url;
+  }
   function classify(item, settings) {
     if (item.danger !== "safe") return {reason: "Browser safety check"};
     let first, last;
@@ -117,5 +126,5 @@ globalThis.RelayPolicy = (() => {
     return /[a-z]\.[a-z]/i.test(name) && !name.endsWith(".local") && !name.endsWith(".localhost") &&
       !name.endsWith(".internal") && !name.endsWith(".lan") && !name.endsWith(".home");
   }
-  return {direct,directResource,queryAllowed,excluded,sitePattern,protectedPlayer,streamType,kind,leaf,classify};
+  return {direct,directResource,queryAllowed,excluded,sitePattern,protectedPlayer,streamType,streamSource,kind,leaf,classify};
 })();
