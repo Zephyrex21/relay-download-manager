@@ -33,7 +33,7 @@ const [root,origin,arch,denied]=process.argv.slice(2);
     await page.goto(origin+'popup.html');
     await page.waitForFunction(()=>document.querySelector('#connection').dataset.ready==='true',null,{timeout:8000});
     assert((await page.textContent('#connection')).includes(arch));
-    if(arch==='arm64'){
+    if(arch!=='x64'){
       assert(await page.locator('#streamFormat option[value=mp4]').isDisabled());
       assert.match(await page.textContent('#streamAvailability'),/Original format only/);
     }

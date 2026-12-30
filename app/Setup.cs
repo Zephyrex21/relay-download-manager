@@ -299,7 +299,11 @@ class RelaySetup {
                 f.AutoScaleDimensions=new SizeF(96,96); f.AutoScaleMode=AutoScaleMode.Dpi;
                 var mark=new PictureBox{Image=f.Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(30,23,44,44)};
                 var title=new Label{Text="Install Relay",Font=new Font("Segoe UI",17,FontStyle.Bold),ForeColor=Color.FromArgb(23,33,58),Bounds=new Rectangle(83,26,423,44)};
+#if RELAY_RC
+                var info=new Label{Text="Installs alongside Relay Stable. On first launch, you can copy your existing library into the separate RC1 profile.",Bounds=new Rectangle(29,87,471,51)};
+#else
                 var info=new Label{Text="Installs alongside Relay 8. New single HTTPS downloads use Hyperion. Relay can copy your 8.2 library on first launch.",Bounds=new Rectangle(29,87,471,51)};
+#endif
                 var path=new Label{Text=root,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(10,0,8,0),Bounds=new Rectangle(31,141,467,44),AutoEllipsis=true,ForeColor=Color.FromArgb(68,87,115),BackColor=Color.FromArgb(243,247,254),Font=new Font("Segoe UI",9)};
                 var box=new CheckBox{Text="Create a desktop shortcut",Checked=true,Bounds=new Rectangle(32,198,430,30)};
                 var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Bounds=new Rectangle(253,259,104,40)};

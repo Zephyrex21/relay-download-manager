@@ -1,6 +1,7 @@
 # Publish the Hyperion worker and offline sample and build the side-by-side developer setups.
-param([string]$Dotnet = 'dotnet', [switch]$Arm64, [switch]$Dev)
+param([string]$Dotnet = 'dotnet', [switch]$Arm64, [switch]$Dev, [switch]$RC)
 $ErrorActionPreference='Stop'
+if($RC -and $Dev){throw 'Select either the release candidate or the development build.'}
 Push-Location $PSScriptRoot
 try {
     $architectures=if($Arm64){@('arm64')}else{@('x64','x86')}
@@ -15,6 +16,6 @@ try {
         $files=@("$pack/LICENSE.TXT","$pack/THIRD-PARTY-NOTICES.TXT")
         Get-Content -LiteralPath $files | Set-Content -LiteralPath "$output/RuntimeNotices.txt" -Encoding utf8
     }
-    ./app/build.ps1 -Hyperion -Arm64:$Arm64 -Dev:$Dev -Dotnet $Dotnet
+    ./app/build.ps1 -Hyperion -Arm64:$Arm64 -Dev:$Dev -RC:$RC -Dotnet $Dotnet
     if ($LASTEXITCODE) { throw 'Desktop compilation failed' }
 } finally { Pop-Location }

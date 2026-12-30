@@ -11,12 +11,13 @@ using Relay;
 class NativeHost {
     static int Main(string[] args){
         var bridge=typeof(Engine).Assembly.GetType("Relay.BrowserBridge",true);
-        if(args.Length==1 && (args[0]=="--arm64-registration" || args[0]=="--arm64-startup")){
-            bool startup=args[0]=="--arm64-startup";
+        if(args.Length==1 && (args[0]=="--arm64-registration" || args[0]=="--desktop-startup")){
+            bool startup=args[0]=="--desktop-startup";
             var name=(string)bridge.GetField("Host",BindingFlags.NonPublic|BindingFlags.Static).GetRawConstantValue();
             string manifest=(string)bridge.GetField("Manifest",BindingFlags.NonPublic|BindingFlags.Static).GetValue(null);
-            if(startup && Directory.Exists(Path.GetDirectoryName(manifest)))
-                throw new InvalidOperationException("ARM64 desktop startup requires a disposable clean Dev profile.");
+            string profile=Path.GetDirectoryName(manifest);
+            if(startup && Directory.Exists(profile))
+                throw new InvalidOperationException("Desktop startup requires a disposable clean profile.");
             var keys=new[]{@"Google\Chrome",@"Microsoft\Edge",@"BraveSoftware\Brave-Browser"};
             foreach(string browser in keys)
                 using(var key=Registry.CurrentUser.OpenSubKey(@"Software\"+browser+@"\NativeMessagingHosts\"+name))
@@ -31,9 +32,11 @@ class NativeHost {
                 if(startup)StartDesktop(bridge);
             }finally{
                 bridge.GetMethod("Disable").Invoke(null,null);
+                if(startup && Directory.Exists(profile))
+                    Directory.Move(profile,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"startup-profile"));
             }
             if((bool)bridge.GetProperty("Enabled").GetValue(null,null))throw new InvalidOperationException("ARM64 host was not disconnected.");
-            Console.WriteLine("PASS isolated ARM64 registration, bundled extension and disconnect");
+            Console.WriteLine("PASS isolated native registration, bundled extension and disconnect");
             return 0;
         }
         var channel="relay-fixture-"+Guid.NewGuid().ToString("N");
@@ -58,7 +61,7 @@ class NativeHost {
                     desktop.Refresh();
                 }
                 if(desktop.HasExited || desktop.MainWindowHandle==IntPtr.Zero)
-                    throw new InvalidOperationException("Native ARM64 desktop window did not open.");
+                    throw new InvalidOperationException("Desktop window did not open.");
                 byte[] frame=Encoding.UTF8.GetBytes(@"{""action"":""open""}");
                 using(var input=new MemoryStream())
                 using(var output=new MemoryStream()){
@@ -66,11 +69,11 @@ class NativeHost {
                     writer.Write(frame.Length);writer.Write(frame);input.Position=0;
                     var channel=(string)bridge.GetProperty("Channel",BindingFlags.NonPublic|BindingFlags.Static).GetValue(null,null);
                     if(!(bool)bridge.GetMethod("Receive").Invoke(null,new object[]{input,output,channel,true}))
-                        throw new InvalidOperationException("The running ARM64 desktop did not answer the real native pipe.");
+                        throw new InvalidOperationException("The running desktop did not answer the real native pipe.");
                 }
                 if(!desktop.CloseMainWindow() || !desktop.WaitForExit(10000) || desktop.ExitCode!=0)
-                    throw new InvalidOperationException("The ARM64 desktop did not exit cleanly.");
-                Console.WriteLine("PASS native Dev desktop startup, real pipe activation and clean exit");
+                    throw new InvalidOperationException("The desktop did not exit cleanly.");
+                Console.WriteLine("PASS desktop startup, real pipe activation and clean exit");
             }finally{if(!desktop.HasExited){desktop.Kill();desktop.WaitForExit(5000);}}
         }
     }

@@ -1,0 +1,98 @@
+name: Validate Windows release candidate
+on:
+  push:
+    branches: [release/9.3.0-rc.1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            target: x64-x86
+          - runner: windows-11-arm
+            target: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARM64: ${{ matrix.target == 'arm64' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify exact RC1 package payloads
+        shell: pwsh
+        run: |
+          $arm = $env:ARM64 -eq 'true'
+          if ($arm -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'Native Windows ARM64 required' }
+          ./build-hyperion.ps1 -RC -Arm64:$arm
+          [string[]]$variant = if ($arm) { @('--arm64') } else { @() }
+          python app/tests/packages.py --rc @variant
+      - name: Verify setup, direct and VOD transfers, migration and recovery
+        shell: pwsh
+        run: |
+          $targets = if ($env:ARM64 -eq 'true') { @('arm64') } else { @('x64','x86') }
+          foreach ($arch in $targets) {
+            [string[]]$variant = if ($arch -eq 'x64') { @() } else { @("--$arch") }
+            $folder = if ($arch -eq 'x64') { 'app' } else { "app/bin/$arch" }
+            $setup = Start-Process (Resolve-Path "$folder/Relay-Setup.exe") -ArgumentList '/test' -Wait -PassThru
+            if ($setup.ExitCode) { throw "$arch setup regression ($($setup.ExitCode))" }
+            python app/tests/direct.py @variant
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            python app/tests/direct.py --migration --dev @variant
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            python app/tests/media.py @variant
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Verify Companion and the real desktop connection
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/relay-edge" --no-audit --no-fund playwright-core@1.66.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:NODE_PATH = "$env:RUNNER_TEMP/relay-edge/node_modules"
+          $edge = @("${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe", "$env:ProgramFiles/Microsoft/Edge/Application/msedge.exe") |
+            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (!$edge) { throw 'Microsoft Edge is missing from the runner' }
+          if ($env:ARM64 -eq 'true') {
+            $pe = [IO.File]::ReadAllBytes($edge)
+            $machine = [BitConverter]::ToUInt16($pe,[BitConverter]::ToInt32($pe,60)+4)
+            if ($machine -notin 0xaa64,0xa641,0xa64e) { throw "Edge is not an ARM64 image ($machine)" }
+          }
+          $env:RELAY_TEST_CHROMIUM = $edge
+          $targets = if ($env:ARM64 -eq 'true') { @('arm64') } else { @('x64','x86') }
+          foreach ($arch in $targets) {
+            [string[]]$variant = if ($arch -eq 'x64') { @() } else { @("--$arch") }
+            python app/tests/native.py --rc @variant
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Collect verified setups, matching Companion and checksums
+        shell: pwsh
+        run: |
+          $version = '9.3.0-rc.1'
+          $source = if ($env:ARM64 -eq 'true') { "app/bin/releases/$version-arm64" } else { "app/bin/releases/$version" }
+          New-Item -ItemType Directory -Path candidate | Out-Null
+          $checksums = foreach ($line in Get-Content "$source/SHA256SUMS.txt") {
+            $hash,$name = $line -split '\s+',2
+            if ($name -like '*-Standalone.exe') { continue }
+            $file = Join-Path $source $name
+            if ((Get-FileHash -LiteralPath $file).Hash -cne $hash) { throw "Checksum mismatch: $name" }
+            Copy-Item -LiteralPath $file -Destination candidate
+            $line
+          }
+          $checksums | Set-Content candidate/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-9.3.0-rc.1-${{ matrix.target }}
+          path: candidate/
+          if-no-files-found: error

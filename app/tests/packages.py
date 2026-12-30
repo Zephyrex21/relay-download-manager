@@ -4,10 +4,15 @@ import gzip, hashlib, json, struct, sys, zipfile
 
 root = Path(__file__).resolve().parents[1]
 arm64 = '--arm64' in sys.argv
-browser = root/('bin/arm64/Browser' if arm64 else 'bin/dev/Browser' if '--dev' in sys.argv else 'Browser')
+rc = '--rc' in sys.argv
+browser = root/('bin/arm64/Browser' if arm64 else 'bin/rc/Browser' if rc else 'bin/dev/Browser' if '--dev' in sys.argv else 'Browser')
 version = json.loads((browser/'manifest.json').read_text(encoding='utf-8-sig'))['version_name']
-release = root/'bin/releases'/version
-with zipfile.ZipFile(release/f'Relay-Companion-{version}.zip') as extension:
+package = version+'-arm64' if rc and arm64 else version
+release = root/'bin/releases'/package
+if rc:
+    assert version == '9.3.0-rc.1'
+name=f'Relay-Companion-{package}.zip'
+with zipfile.ZipFile(release/name) as extension:
     files = {file.name: file.read_bytes() for file in browser.iterdir() if file.is_file()}
     assert set(extension.namelist()) == set(files)
     assert all(extension.read(name) == data for name, data in files.items())
@@ -15,7 +20,6 @@ with zipfile.ZipFile(release/f'Relay-Companion-{version}.zip') as extension:
 manifest = {name:digest for digest,name in (line.split() for line in
             (release/'SHA256SUMS.txt').read_text('ascii').splitlines())}
 assert len(manifest)==(3 if arm64 else 5)
-name=f'Relay-Companion-{version}.zip'
 assert hashlib.sha256((release/name).read_bytes()).hexdigest().upper()==manifest[name]
 assert json.loads(files['manifest.json'].decode('utf-8-sig'))['key'] == json.loads((root/'Browser/manifest.json').read_text(encoding='utf8'))['key']
 targets = [('arm64',0xaa64,root/'bin/arm64')] if arm64 else [('x86',0x14c,root/'bin/x86'),('x64',0x8664,root)]

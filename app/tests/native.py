@@ -5,6 +5,7 @@ root=pathlib.Path(__file__).resolve().parents[1]
 arch='arm64' if '--arm64' in sys.argv else 'x86' if '--x86' in sys.argv else 'x64'
 binary=root if arch=='x64' else root/'bin'/arch
 dev='--dev' in sys.argv
+rc='--rc' in sys.argv
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     folder=pathlib.Path(tmp).resolve()
     host="com.relaytests.h"+uuid.uuid4().hex
@@ -12,15 +13,17 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     shutil.copyfile(root/'bin/sample'/arch/'Relay.Hyperion.exe',folder/'Relay.Hyperion.exe')
     shutil.copyfile(binary/'Relay.exe',folder/'Relay.exe')
     subprocess.run([*compiler(root,arch=='arm64'),'/nologo','/platform:'+arch,'/out:fixture.exe','/r:Relay.exe',root/'tests/NativeHost.cs'],cwd=folder,check=True)
-    if arch=='arm64' and (not dev or '--startup' in sys.argv):
-        mode='--arm64-startup' if '--startup' in sys.argv else '--arm64-registration'
+    if rc or (arch=='arm64' and (not dev or '--startup' in sys.argv)):
+        mode='--desktop-startup' if rc or '--startup' in sys.argv else '--arm64-registration'
         subprocess.run([exe,mode],cwd=folder,check=True,timeout=55)
     ext=folder/'Browser'
-    source=binary if arch=='arm64' else root/'bin/dev' if dev else root
+    source=binary if arch=='arm64' else root/'bin/rc' if rc else root/'bin/dev' if dev else root
     shutil.copytree(source/'Browser',ext)
-    host_suffix=('companion93dev' if dev else 'companion92')+('arm' if arch=='arm64' else '')
+    host_suffix=('companion93rc' if rc else 'companion93dev' if dev else 'companion92')+('arm' if arch=='arm64' else '')
     for script in [ext/'worker.js',ext/'popup.js']:
-        script.write_text(script.read_text(encoding='utf-8-sig').replace('com.relaydownloads.'+host_suffix,host),encoding='utf8')
+        content=script.read_text(encoding='utf-8-sig')
+        assert 'com.relaydownloads.'+host_suffix in content
+        script.write_text(content.replace('com.relaydownloads.'+host_suffix,host),encoding='utf8')
     manifest_file=ext/'manifest.json'
     extension=json.loads(manifest_file.read_text(encoding='utf-8-sig'))
     assert not extension.get('host_permissions')
