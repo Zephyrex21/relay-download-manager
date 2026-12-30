@@ -10,6 +10,7 @@ parser.add_argument('--public',action='store_true')
 parser.add_argument('--x86',action='store_true')
 parser.add_argument('--arm64',action='store_true')
 parser.add_argument('--dev',action='store_true',help='Migrate from the published 9.2 Stable profile and ARM64 Preview where supported.')
+parser.add_argument('--stable93',action='store_true',help='Validate migration from the published 9.2 profiles and 9.3 RC1.')
 parser.add_argument('--migration',action='store_true',help='Resume copies made from both published Relay 9 profiles.')
 parser.add_argument('--worker-checks',action='store_true',
                     help='Run worker launch and missing-part recovery checks only.')
@@ -61,13 +62,19 @@ class Extract {
             '9.1.0-rc.1':{'x64':'6C43620FC1D95ACCBBC4E9C72F16364C2711FA977CA15EE322097D45BDBC5C96',
                           'x86':'14620C2AECD23086FBFB335AB0D131ED8EFE35F80B00DBE006A8B4C422F375CF'}
         }
-        if args.arm64 or args.dev:
+        if args.arm64 or args.dev or args.stable93:
             versions={'9.2.0':{
                 'x64':'E88AA156C75361D934392FF2709C841DCC10C0E3FF3B33C14B306CAD017E7D91',
                 'x86':'6BABE0703CD7989101028EDD53243F951210E09F341F4CC2735317B35A28B510'}}
-        if args.arm64 and args.dev:
+        if args.arm64 and (args.dev or args.stable93):
             versions['9.2.1-arm64.1']={
                 'arm64':'377BB4A1A4A6349D7B2A8E2BC57875A0BD87EB26327823217278F50C0A02B369'}
+        if args.stable93:
+            versions['9.3.0-rc.1']={
+                'x64':'373FAB3CAC634DFE31C1D15F8D2F6D6F4DD49E74858A4615278A8C9FF7A929F8',
+                'x86':'F329D2F84B10973C5710B11B96AFF822D190FFC148F91CE6DE55DFEA6AF35F82'}
+            if args.arm64:
+                versions['9.3.0-rc.1-native']=dict(arm64='7D36217A41D181A6A19478D9A49742DCB49E6416ABCCDB272D21B39F8E277972')
         if args.rc1_fixture:
             versions['9.2.0-rc.1']={
                 'x64':'068FB17EF2821A015AA96D683CDE9877493B8719870CC1CFCC957F533EA242BB',
@@ -81,7 +88,8 @@ class Extract {
                     extractors[fixture_arch]=extractor
                 fixture=root/version
                 fixture.mkdir()
-                name=f'Relay-{version}-{fixture_arch}-Setup.exe'
+                release_version=version.removesuffix('-native')
+                name=f'Relay-{release_version}-{fixture_arch}-Setup.exe'
                 published=app/'bin'/('published' if version=='9.0.0' else 'distribution')/version/name
                 if version=='9.2.1-arm64.1':
                     published=app/'bin'/'arm64-preview-public'/name
@@ -95,7 +103,7 @@ class Extract {
                     setup=published
                 else:
                     setup=fixture/name
-                    url=f'https://github.com/Zephyrex21/relay-download-manager/releases/download/v{version}/{name}'
+                    url=f'https://github.com/Zephyrex21/relay-download-manager/releases/download/v{release_version}/{name}'
                     with urllib.request.urlopen(url,timeout=90) as response, setup.open('wb') as output:
                         shutil.copyfileobj(response,output)
                 assert hashlib.sha256(setup.read_bytes()).hexdigest().upper()==checksums[fixture_arch], (version,fixture_arch,'unexpected installer digest')

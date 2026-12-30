@@ -183,6 +183,7 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       assert(download && !download.paused);
       const restarted=browser.serviceWorkers()[0] || worker;
       assert.equal(await restarted.evaluate(()=>globalThis.fixtureBeforeStop),undefined);
+      assert.deepEqual(await restarted.evaluate(()=>chrome.storage.local.get(['auto','overlay'])),{auto:true,overlay:true});
       await worker.evaluate(id=>chrome.downloads.cancel(id),download.id);
       await tab.evaluate(()=>{
         const link=document.createElement('a');

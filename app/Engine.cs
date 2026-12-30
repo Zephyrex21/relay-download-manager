@@ -261,7 +261,10 @@ public partial class Engine {
                             throw new InvalidDataException("The staged output for "+j.Name+" cannot be verified.");
                         if(map)j.CheckpointOriginId=j.CheckpointOriginId??oldId;
                         leaves=new[]{"hyperion.bin.partial","hyperion.bin.partial.json","hyperion.bin"};
-                    }else leaves=Enumerable.Range(0,j.Parts).Select(i=>i.ToString()+".part").ToArray();
+                    }else {
+                        var parts=Enumerable.Range(0,j.Parts).Select(i=>i.ToString()+".part");
+                        leaves=(j.SegmentedMedia?parts.SelectMany(part=>new[]{part,part+".verified"}):parts).ToArray();
+                    }
                     foreach(string leaf in leaves){
                         string part=Path.Combine(oldTemp,leaf);
                         if(!File.Exists(part))continue;

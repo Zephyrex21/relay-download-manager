@@ -1112,7 +1112,7 @@ public partial class Desktop:Window {
     }
 #endif
     static bool CopyPreviousLibrary(Engine engine,string local){
-#if ARM64_PREVIEW || RELAY_DEV || RELAY_RC
+#if ARM64_PREVIEW || RELAY_DEV || RELAY_RC || RELAY_STABLE93
         var profiles=new[]{"RelayHyperion92","RelayCompanion92RC","RelayCompanion2Dev","RelayHyperion91",Release.PreviewProfile,Release.Stable90Profile,"RelayDownloads"};
         var labels=new[]{"Relay 9.2 Stable","Relay 9.2 RC1","the Relay 9.2 development build","Relay 9.1 Stable","the Relay 9.1 preview","Relay 9.0 Stable","Relay 8"};
         var mutexes=new[]{@"Local\Relay.Hyperion.92",@"Local\Relay.Companion92.RC",@"Local\Relay.Companion2.Dev",@"Local\Relay.Hyperion.91",Release.PreviewMutex,Release.Stable90Mutex,@"Local\Relay.Downloads.839650"};
@@ -1121,10 +1121,21 @@ public partial class Desktop:Window {
         var labels=new[]{"Relay 9.2 RC1","the Relay 9.2 development build","Relay 9.1 Stable","the Relay 9.1 preview","Relay 9.0 Stable","Relay 8"};
         var mutexes=new[]{@"Local\Relay.Companion92.RC",@"Local\Relay.Companion2.Dev",@"Local\Relay.Hyperion.91",Release.PreviewMutex,Release.Stable90Mutex,@"Local\Relay.Downloads.839650"};
 #endif
-#if ARM64_PREVIEW && (RELAY_DEV || RELAY_RC)
+#if ARM64_PREVIEW && (RELAY_DEV || RELAY_RC || RELAY_STABLE93)
         profiles=new[]{"RelayHyperion92ArmPreview"}.Concat(profiles).ToArray();
         labels=new[]{"Relay 9.2 ARM64 Preview"}.Concat(labels).ToArray();
         mutexes=new[]{@"Local\Relay.Hyperion.92.ArmPreview"}.Concat(mutexes).ToArray();
+#endif
+#if RELAY_STABLE93
+#if ARM64_PREVIEW
+        profiles=new[]{"RelayHyperion93RCArm64","RelayHyperion93RC"}.Concat(profiles).ToArray();
+        labels=new[]{"Relay 9.3 ARM64 RC1","Relay 9.3 x64/x86 RC1"}.Concat(labels).ToArray();
+        mutexes=new[]{@"Local\Relay.Hyperion.93.RC.Arm64",@"Local\Relay.Hyperion.93.RC"}.Concat(mutexes).ToArray();
+#else
+        profiles=new[]{"RelayHyperion93RC"}.Concat(profiles).ToArray();
+        labels=new[]{"Relay 9.3 RC1"}.Concat(labels).ToArray();
+        mutexes=new[]{@"Local\Relay.Hyperion.93.RC"}.Concat(mutexes).ToArray();
+#endif
 #endif
         for(int i=0;i<profiles.Length;i++){
             string source=Path.Combine(local,profiles[i]);

@@ -27,14 +27,23 @@ class MediaCheck {
         Wait(engine,()=>!hls.Busy);
         Require(hls.State=="Paused" && File.Exists(hls.Piece(0)),"Paused segment was not kept");
         engine.Shutdown();
-        engine=new Engine(root);
+        var original=hls.Piece(0);
+        var originalProof=File.ReadAllBytes(original+".verified");
+        engine=new Engine(Path.Combine(root,"migrated"));
+        typeof(Engine).GetMethod("ImportStableLibrary",
+            System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)
+            .Invoke(engine,new object[]{root,true});
         hls=engine.Data.Items.Single();
+        Require(hls.Piece(0)!=original && File.ReadAllBytes(hls.Piece(0)+".verified").SequenceEqual(originalProof),
+            "Media migration lost the original validator or proof");
         engine.Resume(hls);
         Wait(engine,()=>!hls.Busy && (hls.State=="Completed" || hls.State=="Failed"));
         byte[] expected=File.ReadAllBytes(Path.Combine(root,"expected.ts"));
         Require(hls.State=="Completed" && hls.Reused==expected.Length/2 && !Directory.Exists(hls.Temp) &&
             hls.Name.EndsWith(".ts") && File.ReadAllBytes(hls.Output).SequenceEqual(expected),hls.Error??"Incorrect HLS output or checkpoint");
-        Console.WriteLine("PASS HLS VOD pause, restart, strong-validator reuse, retry and output");
+        Require(File.Exists(original) && File.ReadAllBytes(original+".verified").SequenceEqual(originalProof),
+            "Resuming the copy changed the source checkpoint");
+        Console.WriteLine("PASS HLS VOD pause, migration, rollback checkpoint, strong-validator reuse, retry and output");
         var dash=Add(engine,url+"/item.mpd");
         Wait(engine,()=>!dash.Busy && (dash.State=="Completed" || dash.State=="Failed"));
         Require(dash.State=="Completed" && !Directory.Exists(dash.Temp) &&

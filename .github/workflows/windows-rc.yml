@@ -1,7 +1,7 @@
-name: Validate Windows release candidate
+name: Validate Windows distribution
 on:
   push:
-    branches: [release/9.3.0-rc.1]
+    branches: [release/9.3.0-rc.1, release/9.3.0]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +20,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       ARM64: ${{ matrix.target == 'arm64' }}
+      STABLE93: ${{ github.ref_name == 'release/9.3.0' }}
+      RELAY_VERSION: ${{ github.ref_name == 'release/9.3.0' && '9.3.0' || '9.3.0-rc.1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -31,18 +33,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build and verify exact RC1 package payloads
+      - name: Build and verify exact release package payloads
         shell: pwsh
         run: |
           $arm = $env:ARM64 -eq 'true'
+          $stable = $env:STABLE93 -eq 'true'
           if ($arm -and [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'Native Windows ARM64 required' }
-          ./build-hyperion.ps1 -RC -Arm64:$arm
+          ./build-hyperion.ps1 -Stable93:$stable -RC:(!$stable) -Arm64:$arm
           [string[]]$variant = if ($arm) { @('--arm64') } else { @() }
-          python app/tests/packages.py --rc @variant
+          $configuration = if ($stable) { '--stable93' } else { '--rc' }
+          python app/tests/packages.py $configuration @variant
       - name: Verify setup, direct and VOD transfers, migration and recovery
         shell: pwsh
         run: |
           $targets = if ($env:ARM64 -eq 'true') { @('arm64') } else { @('x64','x86') }
+          $migration = if ($env:STABLE93 -eq 'true') { '--stable93' } else { '--dev' }
           foreach ($arch in $targets) {
             [string[]]$variant = if ($arch -eq 'x64') { @() } else { @("--$arch") }
             $folder = if ($arch -eq 'x64') { 'app' } else { "app/bin/$arch" }
@@ -50,7 +55,7 @@ jobs:
             if ($setup.ExitCode) { throw "$arch setup regression ($($setup.ExitCode))" }
             python app/tests/direct.py @variant
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            python app/tests/direct.py --migration --dev @variant
+            python app/tests/direct.py --migration $migration @variant
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             python app/tests/media.py @variant
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -71,15 +76,18 @@ jobs:
           }
           $env:RELAY_TEST_CHROMIUM = $edge
           $targets = if ($env:ARM64 -eq 'true') { @('arm64') } else { @('x64','x86') }
+          $configuration = if ($env:STABLE93 -eq 'true') { '--stable93' } else { '--rc' }
+          node app/tests/browser.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           foreach ($arch in $targets) {
             [string[]]$variant = if ($arch -eq 'x64') { @() } else { @("--$arch") }
-            python app/tests/native.py --rc @variant
+            python app/tests/native.py $configuration @variant
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
       - name: Collect verified setups, matching Companion and checksums
         shell: pwsh
         run: |
-          $version = '9.3.0-rc.1'
+          $version = $env:RELAY_VERSION
           $source = if ($env:ARM64 -eq 'true') { "app/bin/releases/$version-arm64" } else { "app/bin/releases/$version" }
           New-Item -ItemType Directory -Path candidate | Out-Null
           $checksums = foreach ($line in Get-Content "$source/SHA256SUMS.txt") {
@@ -93,6 +101,6 @@ jobs:
           $checksums | Set-Content candidate/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: relay-9.3.0-rc.1-${{ matrix.target }}
+          name: relay-${{ env.RELAY_VERSION }}-${{ matrix.target }}
           path: candidate/
           if-no-files-found: error

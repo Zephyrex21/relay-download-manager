@@ -5,12 +5,16 @@ import gzip, hashlib, json, struct, sys, zipfile
 root = Path(__file__).resolve().parents[1]
 arm64 = '--arm64' in sys.argv
 rc = '--rc' in sys.argv
-browser = root/('bin/arm64/Browser' if arm64 else 'bin/rc/Browser' if rc else 'bin/dev/Browser' if '--dev' in sys.argv else 'Browser')
+stable = '--stable93' in sys.argv
+browser = root/('bin/arm64/Browser' if arm64 else 'bin/stable93/Browser' if stable else 'bin/rc/Browser' if rc else 'bin/dev/Browser' if '--dev' in sys.argv else 'Browser')
 version = json.loads((browser/'manifest.json').read_text(encoding='utf-8-sig'))['version_name']
-package = version+'-arm64' if rc and arm64 else version
+package = version+'-arm64' if (rc or stable) and arm64 else version
 release = root/'bin/releases'/package
 if rc:
     assert version == '9.3.0-rc.1'
+if stable:
+    assert version == '9.3.0'
+    assert json.loads((browser/'manifest.json').read_text(encoding='utf-8-sig'))['version'] == '9.3.0.102'
 name=f'Relay-Companion-{package}.zip'
 with zipfile.ZipFile(release/name) as extension:
     files = {file.name: file.read_bytes() for file in browser.iterdir() if file.is_file()}
