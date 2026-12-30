@@ -307,19 +307,12 @@
   <div class="history-copy">
     <div class="eyebrow">Version history</div>
     <h2 id="history-title">Previous releases</h2>
-    <p>Choose a Windows build to see its downloads and checksums. Back up your library before switching versions.</p>
-    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/releases">All GitHub releases</a>
+    <p>Find installers, checksums and release notes for the five most recent previous versions.</p>
+    <a class="text-action" id="view-releases" href="https://github.com/Zephyrex21/relay-download-manager/releases">View All Releases <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
   </div>
-  <div class="history-list">
-    <div class="history-filter" role="group" aria-label="Filter previous releases" hidden>
-      <button data-track="All" aria-pressed="true">All</button>
-            <button data-track="Stable" aria-pressed="false">Stable</button>
-      <button data-track="Release candidate" aria-pressed="false">Release candidate</button>
-      <button data-track="Preview and beta" aria-pressed="false">Preview and beta</button>
-      <button data-track="Development" aria-pressed="false">Development</button>
-    </div>
+  <div class="history-list" id="recent-releases">
     <details data-version-id="9.3.0-rc.1" data-track-name="Release candidate" id="development">
-      <summary><span class="version-tag">Release candidate</span><span>Relay 9.3 RC1<small>9.3.0-rc.1</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg><span class="release-meta">x64 / x86 / ARM64</span></summary>
+      <summary><span class="version-tag">Release candidate</span><span>Relay 9.3 RC1<small>9.3.0-rc.1</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg><span class="release-meta">x64 / x86 / ARM64 · <time datetime="2026-12-30">2026-12-30</time></span></summary>
       <div class="old-files"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-x64-Setup.exe">x64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-x86-Setup.exe">x86 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-arm64-Setup.exe">arm64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-Companion-9.3.0-rc.1.zip">Companion ZIP (x64/x86)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-Companion-9.3.0-rc.1-arm64.zip">Companion ZIP (ARM64)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/SHA256SUMS.txt">SHA-256 checksums</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.3.0-rc.1">Release notes</a></div>
     </details>
     <details data-version-id="9.2.1-arm64.1" data-track-name="Preview and beta" id="archive-arm64">
@@ -327,7 +320,7 @@
       <div class="old-files"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.1-arm64.1/Relay-9.2.1-arm64.1-arm64-Setup.exe">ARM64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.1-arm64.1/Relay-Companion-9.2.1-arm64.1.zip">Companion ZIP</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.1-arm64.1/SHA256SUMS.txt">Checksums</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.2.1-arm64.1">Release notes</a></div>
     </details>
     <details data-version-id="9.2.0" data-track-name="Stable">
-      <summary><span class="version-tag">Stable</span><span>Relay 9.2 Hyperion<small>9.2.0</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg><span class="release-meta">x64 / x86</span></summary>
+      <summary><span class="version-tag">Stable</span><span>Relay 9.2 Hyperion<small>9.2.0</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg><span class="release-meta">x64 / x86 · <time datetime="2026-12-28">2026-12-28</time></span></summary>
       <div class="old-files"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.0/Relay-9.2.0-x64-Setup.exe">x64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.0/Relay-9.2.0-x86-Setup.exe">x86 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.0/Relay-Companion-9.2.0.zip">Companion ZIP (x64/x86)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.0/SHA256SUMS.txt">SHA-256 checksums</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.2.0">Release notes</a></div>
     </details>
     <details data-version-id="9.1.0" data-track-name="Stable" open>
@@ -469,6 +462,24 @@
   <div class="footer-links" aria-label="Product"><a href="#companion">Companion setup</a><a href="#releases">Release archive</a><a href="companion-privacy.html">Privacy</a></div>
   <div class="footer-links" aria-label="Project"><a href="https://github.com/Zephyrex21/relay-download-manager">GitHub repository</a><a href="https://github.com/Zephyrex21/relay-download-manager/issues">Report an issue</a><a href="https://github.com/Zephyrex21">Created by Zephyrex21</a></div>
 </footer>
+<dialog class="release-archive" id="release-archive" aria-labelledby="archive-title">
+  <div class="archive-header">
+    <button class="round close" aria-label="Close release archive" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button>
+    <h2 id="archive-title">All releases</h2>
+    <label for="release-search">Search releases</label>
+    <input id="release-search" type="search" placeholder="Version, architecture or date" autocomplete="off" autofocus>
+    <div class="history-filter" role="group" aria-label="Release categories">
+      <button type="button" data-track="All" aria-pressed="true">All</button>
+      <button type="button" data-track="Stable" aria-pressed="false">Stable</button>
+      <button type="button" data-track="Release candidate" aria-pressed="false">Release Candidates</button>
+      <button type="button" data-track="Preview and beta" aria-pressed="false">Preview/Beta</button>
+      <button type="button" data-track="Development" aria-pressed="false">Development</button>
+    </div>
+    <p id="release-results" role="status"></p>
+  </div>
+  <div id="archive-rows" class="history-list" tabindex="0" role="region" aria-label="Release results"></div>
+</dialog>
+
 <dialog id="downloads" aria-labelledby="dl-title">
 <button class="round close" aria-label="Close" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button><img src="assets/relay.svg" width="48" height="48" alt=""><h2 id="dl-title">Download Relay</h2>
 <p>Choose your Windows build. Installers are unsigned.</p>

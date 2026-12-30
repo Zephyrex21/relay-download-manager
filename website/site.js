@@ -53,10 +53,7 @@ onClick('[data-open]', (el,event) => {
 });
 function openDownloadLink() {
   if (location.hash === '#experimental') {
-    const archived = $('[data-version-id="9.0.0-dev.7"]');
-    $('[data-track="All"]').click();
-    archived.open = true;
-    archived.scrollIntoView({block:'center'});
+    openReleaseArchive('9.0.0-dev.7');
   }
   if (location.hash === '#arm64') {
     chooseChannel('stable', 'arm64');
@@ -71,11 +68,10 @@ function openDownloadLink() {
     show($('#downloads'));
   }
   if (['#beta', '#beta-x86', '#beta-x64'].includes(location.hash)) {
-    const beta = $('[data-version-id="8.2.0-beta.1"]');
-    $('[data-track="All"]').click();
-    beta.open = true;
-    beta.scrollIntoView({block:'center'});
+    openReleaseArchive('8.2.0-beta.1');
   }
+  if (location.hash === '#development') openReleaseArchive('9.3.0-rc.1');
+  if (location.hash === '#archive-arm64') openReleaseArchive('9.2.1-arm64.1');
 }
 window.addEventListener('hashchange',openDownloadLink);
 onClick('[data-close]', el => el.closest('dialog').close());
@@ -597,17 +593,61 @@ demoCancel.addEventListener('click',()=>{
   $('#companion-demo-note').textContent='The simulation kept the browser copy available.';
 });
 
-// Leave every release accessible when JavaScript is unavailable.
-const releaseFilters = all('.history-filter button');
-$('.history-filter').hidden = false;
-onClick('.history-filter button', button => {
-  const track = button.dataset.track;
-  releaseFilters.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-  all('[data-track-name]').forEach(row => {
-    row.hidden = track !== 'All' && row.dataset.trackName !== track;
+const releaseArchive = $('#release-archive');
+const archiveRows = $('#archive-rows');
+const recentReleases = $('#recent-releases');
+const archiveLink = $('#view-releases');
+const releaseSearch = $('#release-search');
+const releaseFilters = all('#release-archive [data-track]');
+const releaseEntries = [...recentReleases.querySelectorAll('details[data-version-id]')].map(row => ({
+  row, text: [row.dataset.versionId, row.dataset.trackName, row.querySelector('summary').textContent].join(' ').toLowerCase()
+}));
+releaseEntries.forEach(({row}, index) => {
+  if (index < 5) {
+    const recent = row.cloneNode(true);
+    recent.removeAttribute('id');
+    recent.removeAttribute('data-version-id');
+    recentReleases.insertBefore(recent, row);
+  }
+  archiveRows.append(row);
+});
+archiveLink.setAttribute('aria-haspopup', 'dialog');
+let releaseTrack = 'All';
+function filterReleases() {
+  const terms = releaseSearch.value.toLowerCase().trim().split(/\s+/);
+  let count = 0;
+  releaseEntries.forEach(({row, text}) => {
+    row.hidden = (releaseTrack !== 'All' && row.dataset.trackName !== releaseTrack) || !terms.every(term => text.includes(term));
+    if (!row.hidden) count += 1;
   });
-  const visible = all('[data-track-name]:not([hidden])');
-  if (visible.length === 1) visible[0].open = true;
+  $('#release-results').textContent = count === 0 ? 'No matching releases' : `${count} ${count === 1 ? 'release' : 'releases'}`;
+  archiveRows.scrollTop = 0;
+}
+releaseSearch.addEventListener('input', filterReleases);
+onClick('#release-archive [data-track]', button => {
+  releaseTrack = button.dataset.track;
+  releaseFilters.forEach(filter => filter.setAttribute('aria-pressed', String(filter === button)));
+  filterReleases();
+});
+function openReleaseArchive(version) {
+  if (version) {
+    releaseSearch.value = '';
+    releaseFilters[0].click();
+  } else filterReleases();
+  show(releaseArchive);
+  const row = version && releaseEntries.find(entry => entry.row.dataset.versionId === version)?.row;
+  if (row) {
+    row.open = true;
+    row.querySelector('summary').focus({preventScroll:true});
+    row.scrollIntoView({block:'nearest'});
+  } else releaseSearch.focus({preventScroll:true});
+}
+archiveLink.addEventListener('click', event => {
+  event.preventDefault();
+  openReleaseArchive();
+});
+releaseArchive.addEventListener('close', () => {
+  if (!$('dialog[open]')) archiveLink.focus({preventScroll:true});
 });
 onClick('.history-jump', el => el.closest('dialog').close());
 

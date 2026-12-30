@@ -344,6 +344,17 @@ dialog .btn{width:fit-content}
 .history-filter button{border-radius:99px;color:var(--sub)}
 .history-filter button[aria-pressed=true],.history-filter button:hover,.old-files a:hover{background:var(--wash);color:var(--blue);border-color:var(--blue)}
 .history-list details{border-bottom:1px solid var(--border)}
+#recent-releases > details:nth-of-type(n+6){display:none}
+.release-archive[open]{display:flex;flex-direction:column}
+.release-archive{width:min(94%,820px);max-height:min(90dvh,780px);border:1px solid var(--border);border-radius:20px;padding:0;overflow:hidden}
+.archive-header{flex:none;position:relative;padding:clamp(16px,3vw,28px);border-bottom:1px solid var(--border)}
+.archive-header h2{margin:0 45px 15px 0}
+.archive-header label{font-size:.875rem;font-weight:600}
+.archive-header input{display:block;width:100%;margin:6px 0 12px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--panel);color:var(--ink);font:inherit}
+.archive-header .history-filter{margin-bottom:8px}
+.archive-header p{margin:0;min-height:1.4em}
+#archive-rows{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 clamp(16px,3vw,28px) 12px;scroll-padding:10px}
+.history-list details>div:not(.old-build){padding:0 0 16px}
 .history-list summary{line-height:1.4;letter-spacing:-.02em;padding:20px 6px 20px 0}
 .history-list small{display:block;font-size:.87rem;font-weight:450;color:var(--sub);letter-spacing:0;margin-top:3px}
 .history-list summary:hover,.history-list details[open] summary .ic{color:var(--blue)}
@@ -364,7 +375,7 @@ dialog .btn{width:fit-content}
 @media(max-width:620px){
  .history-filter:not([hidden]){gap:5px}
  .history-filter button{font-size:.8rem;padding:8px 10px}
- .history-list details[data-version-id] summary{display:grid;grid-template-columns:1fr auto;gap:9px}
+ .history-list details summary{display:grid;grid-template-columns:1fr auto;gap:9px}
  .history-list .version-tag{width:fit-content;padding:4px 9px;grid-column:1}
  .history-list summary .ic{grid-column:2;grid-row:1/3}
  .old-build{padding-left:0}
