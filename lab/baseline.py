@@ -5,11 +5,16 @@ from fixture import serve
 
 here = Path(__file__).resolve().parent
 cli = argparse.ArgumentParser()
-cli.add_argument('--app',type=Path,required=True,help='8.x x64 Relay.exe')
+cli.add_argument('--app',type=Path,required=True,help='Windows x64 Relay.exe')
 cli.add_argument('--out',type=Path,required=True)
 cli.add_argument('--seed',type=int,default=903)
 cli.add_argument('--mib',type=int,choices=range(4,129),default=32)
 cli.add_argument('--reps',type=int,default=5)
+cli.add_argument('--adaptive',action='store_true',help='Enable standard-engine adaptive ranges')
+cli.add_argument('--latency-ms',type=int,default=0,help='Added delay per fixture response')
+cli.add_argument('--limit-kb',type=int,default=0,help='Relay download limit in KiB/s')
+cli.add_argument('--server-kib-per-second',type=int,default=0,help='Fixture throughput per HTTP connection')
+cli.add_argument('--case',choices=['range','ignore','uneven'],help='Run the selected fixture with four configured connections')
 cli.add_argument('--driver',type=Path,help='Add the experimental .NET x64 driver to the same run')
 cli.add_argument('--host',type=Path,help='Path to the matching x64 .NET host')
 cli.add_argument('--split',action='store_true',help='Run two four-worker prototype policies on normal and uneven inputs')
@@ -18,11 +23,15 @@ if opts.split and not opts.driver:
     cli.error('--split requires --driver and --host')
 if bool(opts.driver)!=bool(opts.host):
     cli.error('Supply both --driver and --host to compare engines')
+if opts.driver and opts.limit_kb:
+    cli.error('A configured desktop cap is supported for standard-engine measurements only')
 if not 1 <= opts.reps <= 50:
     cli.error('1 to 50 repetitions')
 opts.out.parent.mkdir(parents=True,exist_ok=True)
 compiler = Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 cases = [('ignore',1), ('range',1), ('range',4)]
+if opts.case:
+    cases = [(opts.case,4)]
 engines = ['legacy','prototype'] if opts.driver else ['legacy']
 if opts.split:
     cases = [('range',4),('uneven',4)]
@@ -38,17 +47,20 @@ with tempfile.TemporaryDirectory(dir=opts.app.resolve().parent) as tmp:
     print('app_sha256', hashlib.sha256(binary.read_bytes()).hexdigest())
     subprocess.run([compiler,'/nologo','/platform:x64','/optimize+','/r:Relay.exe',
                     '/out:measure.exe',here/'LegacyRun.cs'],cwd=root,check=True)
-    with serve(opts.mib) as (base,digest,requests), opts.out.open('w',newline='') as out:
+    with serve(opts.mib,latency_ms=opts.latency_ms,kib_per_second=opts.server_kib_per_second) as (base,digest,requests), opts.out.open('w',newline='') as out:
         print('fixture_sha256',digest)
         writer = csv.writer(out,lineterminator='\n')
         writer.writerow(['run','warmup','case','connections','MiB','status','wall_ms','cpu_ms',
-                         'sampled_peak_bytes','sampled_peak_handles','parts','requests','sha256_ok']
+                         'sampled_peak_bytes','sampled_peak_handles','parts']
+                         + (['sampled_peak_workers'] if opts.limit_kb else [])
+                         + ['requests','sha256_ok']
                          + (['engine'] if opts.driver else []))
         for i,(engine,case,count) in enumerate(cases+order):
             folder = root/str(i)
             warmup = int(i<len(cases))
             start = len(requests)
-            result = ['error','','','','','']
+            metrics = 7 if opts.limit_kb else 6
+            result = ['error']+['']*(metrics-1)
             try:
                 if engine=='legacy':
                     command=[root/'measure.exe',folder,base+'/'+case,str(count),digest]
@@ -56,10 +68,10 @@ with tempfile.TemporaryDirectory(dir=opts.app.resolve().parent) as tmp:
                     folder.mkdir()
                     command=[opts.host.resolve(),opts.driver.resolve(),'--measure-split' if engine=='split' else '--measure',base+'/'+case,
                              folder/'fixture.bin',digest,str(count)]
-                proc = subprocess.run(command,
-                                      cwd=root,capture_output=True,text=True,timeout=100)
+                env = dict(os.environ, RELAY_BENCH_ADAPTIVE=str(int(opts.adaptive)), RELAY_BENCH_LIMIT_KB=str(opts.limit_kb))
+                proc = subprocess.run(command,cwd=root,capture_output=True,text=True,timeout=100,env=env)
                 values = proc.stdout.strip().split(',')
-                if len(values)==6:
+                if len(values)==metrics:
                     result = values
                 ok = (proc.returncode==0 and result[0]=='Completed' and
                       hashlib.sha256((folder/'fixture.bin').read_bytes()).hexdigest()==digest)

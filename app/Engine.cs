@@ -715,15 +715,17 @@ public partial class Engine {
             catch(Exception e) {
                 j.Check();
                 var web=e as WebException;
+                int status=0;
                 if(web!=null && web.Response is HttpWebResponse){
-                    int status=(int)((HttpWebResponse)web.Response).StatusCode;
+                    status=(int)((HttpWebResponse)web.Response).StatusCode;
                     if(status>=400 && status<500 && status!=408 && status!=429)throw;
                 }
                 if(i>=Data.Retries || !(e is WebException || e is IOException)) throw;
-                long next=DateTime.UtcNow.AddMilliseconds(Math.Min(30000,500<<Math.Min(6,i))).Ticks;
+                int spread=(int)((uint)(j.Id??"").GetHashCode()%125);
+                long next=DateTime.UtcNow.AddMilliseconds(Math.Min(30000,(500<<Math.Min(6,i))+spread)).Ticks;
                 lock(j.RateLock)if(j.RetryTicks<next)Interlocked.Exchange(ref j.RetryTicks,next);
                 if(j.Done>0 && j.Validator==null)throw;
-                j.Record("Retry "+(i+1)+" of "+Data.Retries);
+                j.Record("Retry "+(i+1)+" of "+Data.Retries+(status==429 || status==503?" · Server requested backoff":""));
                 while(DateTime.UtcNow.Ticks<next){j.Check();Thread.Sleep(100);}
                 if(web!=null && web.Response==null){
                     // Avoid burning the entire retry budget during a short outage.
@@ -757,12 +759,19 @@ public partial class Engine {
         long target=Math.Max(1,bytes/1048576);
         return (int)Math.Max(lanes,Math.Min(Math.Min(Job.MaxPieces,lanes*8),target));
     }
+    int TransferLimitKB(Job job){
+        int limit=LimitAt(DateTime.Now);
+        int queue=job.ActiveQueue==null?0:job.ActiveQueue.LimitKB;
+        if(queue>0)limit=limit>0?Math.Min(limit,queue):queue;
+        if(job.LimitKB>0)limit=limit>0?Math.Min(limit,job.LimitKB):job.LimitKB;
+        return limit;
+    }
     void DownloadRanges(Job j) {
         int cursor=-1;
         Exception failure=null;
         var threads=new List<Thread>();
         int count=Math.Min(j.Parts,Math.Max(1,Math.Min(32,Data.Connections)));
-        for(int n=0;n<count;n++) {
+        Action start=()=>{
             var t=new Thread(()=>{
                 Interlocked.Increment(ref j.Workers);
                 try {
@@ -775,7 +784,24 @@ public partial class Engine {
                 finally { Interlocked.Decrement(ref j.Workers); }
             }){IsBackground=true};
             t.Start(); threads.Add(t);
+        };
+        // Let one lane satisfy a low configured ceiling when it can. A short
+        // observation window avoids waiting for a slow lane to finish a part.
+        int cap=TransferLimitKB(j);
+        if(Data.Adaptive && count>1 && j.Reused==0 && cap>0 && cap<=2048){
+            long before=Interlocked.Read(ref j.Done);
+            var sample=Stopwatch.StartNew();
+            start();
+            while(!threads[0].Join(200)){
+                long bytes=Interlocked.Read(ref j.Done);
+                cap=TransferLimitKB(j);
+                bool coolingDown=Interlocked.Read(ref j.RetryAfterTicks)>DateTime.UtcNow.Ticks;
+                if(cap<=0 || cap>2048 || (!coolingDown && bytes-before<sample.Elapsed.TotalSeconds*cap*1024*.70))break;
+                before=bytes;
+                sample.Restart();
+            }
         }
+        for(int n=threads.Count;n<count && !j.Stop && Volatile.Read(ref cursor)<j.Parts-1 && Volatile.Read(ref failure)==null;n++)start();
         foreach(var t in threads)t.Join();
         if(failure!=null)throw failure;
     }

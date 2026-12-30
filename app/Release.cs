@@ -36,20 +36,20 @@ internal static class Release {
     public static string Architecture { get {return System.Environment.Is64BitProcess?"x64":"x86";} }
 #endif
 #elif RELAY_DEV
-    public const string Version="9.3.0";
+    public const string Version="9.4.0";
 #if ARM64_PREVIEW
-    public const string Label=Version+"-dev.6-arm64";
-    public const string Profile="RelayHyperion93DevArm64";
-    public const string Product="Relay 9.3 Dev · ARM64";
-    public const string Host="com.relaydownloads.companion93devarm";
-    public const string MutexName=@"Local\Relay.Hyperion.93.Dev.Arm64";
+    public const string Label=Version+"-dev.2-arm64";
+    public const string Profile="RelayHyperion94DevArm64";
+    public const string Product="Relay 9.4 Dev · ARM64";
+    public const string Host="com.relaydownloads.companion94devarm";
+    public const string MutexName=@"Local\Relay.Hyperion.94.Dev.Arm64";
     public static string Architecture { get {return "arm64";} }
 #else
-    public const string Label=Version+"-dev.6";
-    public const string Profile="RelayHyperion93Dev";
-    public const string Product="Relay 9.3 Dev";
-    public const string Host="com.relaydownloads.companion93dev";
-    public const string MutexName=@"Local\Relay.Hyperion.93.Dev";
+    public const string Label=Version+"-dev.2";
+    public const string Profile="RelayHyperion94Dev";
+    public const string Product="Relay 9.4 Dev";
+    public const string Host="com.relaydownloads.companion94dev";
+    public const string MutexName=@"Local\Relay.Hyperion.94.Dev";
     public static string Architecture { get {return System.Environment.Is64BitProcess?"x64":"x86";} }
 #endif
 #elif ARM64_PREVIEW

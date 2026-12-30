@@ -16,6 +16,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
+    env:
+      RELAY_DEV94: ${{ github.head_ref == 'relay/9.4-dev.1-2' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,9 +32,12 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build both desktop setups with the Hyperion worker
         shell: pwsh
-        run: ./build-hyperion.ps1
+        run: ./build-hyperion.ps1 -Dev:($env:RELAY_DEV94 -eq 'true')
       - name: Verify both architectures and installer payloads
-        run: python app/tests/packages.py
+        shell: pwsh
+        run: |
+          [string[]]$variant = if ($env:RELAY_DEV94 -eq 'true') { @('--dev') } else { @() }
+          python app/tests/packages.py @variant
       - name: Test the sample through the desktop entry point and setup
         run: python app/tests/preview.py
       - name: Check opt-in transfers and restart recovery on x64
@@ -44,9 +49,10 @@ jobs:
       - name: Verify Relay 9 profile migration and rollback
         shell: pwsh
         run: |
-          python app/tests/direct.py --migration
+          [string[]]$variant = if ($env:RELAY_DEV94 -eq 'true') { @('--dev94') } else { @() }
+          python app/tests/direct.py --migration @variant
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python app/tests/direct.py --migration --x86
+          python app/tests/direct.py --migration --x86 @variant
       - name: Verify read-only WPF compatibility and rollback
         shell: pwsh
         run: |
@@ -85,6 +91,19 @@ jobs:
         run: python lab/baseline.py --app app/Relay.exe --out app/bin/lab-smoke.csv --reps 1 --mib 4
       - name: Run browser checks
         run: node app/tests/browser.cjs
+      - name: Check actual Dev 2 Companion and desktop connection on x64 and x86
+        if: env.RELAY_DEV94 == 'true'
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/relay-edge" --no-audit --no-fund playwright-core@1.66.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:NODE_PATH = "$env:RUNNER_TEMP/relay-edge/node_modules"
+          $env:RELAY_TEST_CHROMIUM = @("${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe", "$env:ProgramFiles/Microsoft/Edge/Application/msedge.exe") |
+            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (!$env:RELAY_TEST_CHROMIUM) { throw 'Microsoft Edge is missing from the runner' }
+          python app/tests/native.py --dev --startup
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python app/tests/native.py --dev --startup --x86
       - name: Check bounded HLS and DASH jobs on both architectures
         shell: pwsh
         run: |
@@ -108,10 +127,34 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python app/tests/upgrade.py --published-82 --x86
       - name: Prepare website
+        if: env.RELAY_DEV94 != 'true'
         shell: pwsh
         run: ./prepare-website.ps1
       - name: Upload Windows builds
+        if: env.RELAY_DEV94 != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: relay-windows
           path: app/bin/releases/
+      - name: Stage verified Dev 2 installers and Companion
+        if: env.RELAY_DEV94 == 'true'
+        shell: pwsh
+        run: |
+          $source = 'app/bin/releases/9.4.0-dev.2'
+          $output = New-Item -ItemType Directory -Path 'app/bin/dev94'
+          $checksums = foreach ($line in Get-Content "$source/SHA256SUMS.txt") {
+            $hash,$name = $line -split '\s+',2
+            if ($name -like '*-Standalone.exe') { continue }
+            $file = Join-Path $source $name
+            if ((Get-FileHash -LiteralPath $file).Hash -cne $hash) { throw "Checksum mismatch: $name" }
+            Copy-Item -LiteralPath $file -Destination $output.FullName
+            $line
+          }
+          $checksums | Set-Content -LiteralPath (Join-Path $output.FullName 'SHA256SUMS.txt') -Encoding ascii
+      - name: Upload Dev 2 Windows packages
+        if: env.RELAY_DEV94 == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: relay-9.4.0-dev.2-x64-x86
+          path: app/bin/dev94/
+          if-no-files-found: error

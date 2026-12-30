@@ -343,6 +343,13 @@ public partial class Desktop:Window {
         p.Name="LinkForm";
         var url=Input(paste??"");var name=Input("");var path=Input(repeat==null?(destination??engine.Data.Folder):repeat.Folder);
         var linkInfo=T("Check a single web link for its size and resume support.",12,muted);
+#if HYPERION
+        var useHyperion=Option("Use Hyperion for this download",true);
+        useHyperion.Name="ChooseHyperion";
+        useHyperion.Margin=M(0,12,0,0);
+        bool manualStrategy=false;
+        useHyperion.Click+=(s,e)=>manualStrategy=true;
+#endif
         linkInfo.TextWrapping=TextWrapping.Wrap;
         var checkRow=GridOf(0,12,119);checkRow.Margin=M(0,7,0,0);
         Button probe=null;
@@ -352,6 +359,9 @@ public partial class Desktop:Window {
                 probe.IsEnabled=false;linkInfo.Text="Checking…";
                 var details=await System.Threading.Tasks.Task.Run(()=>engine.AnalyzeLink(value));
                 if(url.Text.Trim()!=value)return;
+#if HYPERION
+                if(!manualStrategy)useHyperion.IsChecked=details.Hyperion;
+#endif
                 int parts=details.Resumable?Engine.PieceCount(details.Bytes,engine.Data.Connections,engine.Data.Adaptive):1;
                 linkInfo.Text=Size(details.Bytes)+"   ·   "+(details.Resumable?"Resume supported":"Single stream")+
                     (details.Bytes<0?"":"   ·   "+Size(Engine.PeakAdditional(details.Bytes,0,parts))+" peak disk")+
@@ -361,11 +371,6 @@ public partial class Desktop:Window {
         });probe.Height=31;Put(checkRow,linkInfo);Put(checkRow,probe,2);
         var chooseGroup=Pick(Groups(),repeat!=null?repeat.Group:groupFilter=="All queues"?engine.Data.DefaultQueue:groupFilter);
         var hold=Option("Add paused",engine.Data.DefaultPaused);
-#if HYPERION
-        var useHyperion=Option("Use Hyperion for this download",true);
-        useHyperion.Name="ChooseHyperion";
-        useHyperion.Margin=M(0,12,0,0);
-#endif
         hold.Margin=M();var later=Option("Schedule start",false);later.Margin=M();
         var when=Input(DateTime.Now.AddHours(1).ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture));
         when.IsEnabled=false;later.Checked+=(s,e)=>when.IsEnabled=true;later.Unchecked+=(s,e)=>when.IsEnabled=false;
@@ -374,6 +379,9 @@ public partial class Desktop:Window {
             Field(p,"Direct links   ·   one per line",url);p.Children.Add(checkRow);
             Field(p,"Save as",name);
             Action suggest=()=>{
+#if HYPERION
+                if(!manualStrategy)useHyperion.IsChecked=true;
+#endif
                 string[] lines=url.Text.Split(new[]{'\n','\r'},StringSplitOptions.RemoveEmptyEntries);
                 name.IsEnabled=lines.Length<=1;name.Text="";
                 checkRow.Visibility=lines.Length==1?Visibility.Visible:Visibility.Collapsed;linkInfo.Text="Check size and resume support before starting.";
@@ -1137,6 +1145,17 @@ public partial class Desktop:Window {
         profiles=new[]{"RelayHyperion93RC"}.Concat(profiles).ToArray();
         labels=new[]{"Relay 9.3 RC1"}.Concat(labels).ToArray();
         mutexes=new[]{@"Local\Relay.Hyperion.93.RC"}.Concat(mutexes).ToArray();
+#endif
+#endif
+#if RELAY_DEV
+#if ARM64_PREVIEW
+        profiles=new[]{"RelayHyperion93Arm64","RelayHyperion93"}.Concat(profiles).ToArray();
+        labels=new[]{"Relay 9.3 Stable for ARM64","Relay 9.3 Stable for x64/x86"}.Concat(labels).ToArray();
+        mutexes=new[]{@"Local\Relay.Hyperion.93.Arm64",@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
+#else
+        profiles=new[]{"RelayHyperion93"}.Concat(profiles).ToArray();
+        labels=new[]{"Relay 9.3 Stable"}.Concat(labels).ToArray();
+        mutexes=new[]{@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
 #endif
 #endif
         for(int i=0;i<profiles.Length;i++){

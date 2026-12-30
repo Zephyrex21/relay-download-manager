@@ -52,7 +52,7 @@ jobs:
       - name: Verify migration and rollback from published Windows profiles
         shell: pwsh
         run: |
-          [string[]]$variant = if ($env:RELAY_ARM64_DEV -eq "true") { @('--dev') } else { @() }
+          [string[]]$variant = if ($env:RELAY_ARM64_DEV -eq "true") { @('--dev94') } else { @() }
           python app/tests/direct.py --arm64 --migration @variant
       - name: Verify the Companion handoff in native Edge
         shell: pwsh

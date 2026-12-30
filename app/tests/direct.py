@@ -11,6 +11,7 @@ parser.add_argument('--x86',action='store_true')
 parser.add_argument('--arm64',action='store_true')
 parser.add_argument('--dev',action='store_true',help='Migrate from the published 9.2 Stable profile and ARM64 Preview where supported.')
 parser.add_argument('--stable93',action='store_true',help='Validate migration from the published 9.2 profiles and 9.3 RC1.')
+parser.add_argument('--dev94',action='store_true',help='Validate migration from the published 9.3 Stable installers.')
 parser.add_argument('--migration',action='store_true',help='Resume copies made from both published Relay 9 profiles.')
 parser.add_argument('--worker-checks',action='store_true',
                     help='Run worker launch and missing-part recovery checks only.')
@@ -75,6 +76,12 @@ class Extract {
                 'x86':'F329D2F84B10973C5710B11B96AFF822D190FFC148F91CE6DE55DFEA6AF35F82'}
             if args.arm64:
                 versions['9.3.0-rc.1-native']=dict(arm64='7D36217A41D181A6A19478D9A49742DCB49E6416ABCCDB272D21B39F8E277972')
+        if args.dev94:
+            versions={'9.3.0':{
+                'x64':'FDC22B3560762A3FCCAF05E33400291F76837E1B29549F4CA0C9B1D5845DCB0C',
+                'x86':'30D28693C99D689F2E9B3854A496C01DD9EEC343A001A583ABA82E5C44FE4C40'}}
+            if args.arm64:
+                versions['9.3.0-native']=dict(arm64='51793D74BCEC535839310CCC91244E1A86BB41A258598FBA107ACAB4BABA4671')
         if args.rc1_fixture:
             versions['9.2.0-rc.1']={
                 'x64':'068FB17EF2821A015AA96D683CDE9877493B8719870CC1CFCC957F533EA242BB',
