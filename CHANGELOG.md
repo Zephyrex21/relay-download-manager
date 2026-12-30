@@ -1,5 +1,13 @@
 # Changes
 
+## 9.3.0 RC1 · Hyperion + Companion prerelease
+
+- Add separate RC1 desktop profiles and matching Companion packages for Windows x64/x86 and native ARM64.
+- Keep browser downloads recoverable when a handoff fails or conflicts with a queued request.
+- Improve queue scheduling under load, queue-aware search and media processing states.
+- Support selected authorized, unencrypted HLS and DASH VOD. Recovery revalidates recorded source versions and saved segment digests before reuse.
+- Provide unsigned installers and SHA-256 checksums. [Installation and rollback](docs/9.3.0-rc.1.md)
+
 ## 9.2.0 · Hyperion with Companion 2.0
 
 - Improve automatic capture and recoverable browser fallback. The popup shows live progress and controls for the latest accepted transfer.

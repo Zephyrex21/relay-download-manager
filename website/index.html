@@ -303,24 +303,30 @@
 
 <section class="section wrap history" id="development" aria-labelledby="development-title">
   <div class="history-copy">
-    <div class="eyebrow">Development · 9.3.0-dev.6</div>
-    <h2 id="development-title">Relay 9.3 in development</h2>
-    <p>Hyperion and Companion are being tested together for the next Windows release. RC1 still needs installer, migration and rollback validation.</p>
-    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.3.0-dev.6.md">Dev 6 notes and RC1 checklist</a>
+    <div class="eyebrow">Release candidate · 9.3.0-rc.1</div>
+    <h2 id="development-title">Try Relay 9.3 RC1</h2>
+    <p>Test Hyperion and Companion together in a separate profile. RC1 installers are unsigned. Relay 9.2.0 remains the stable download.</p>
+    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.3.0-rc.1">RC1 installation and rollback guide</a>
+    <div class="old-files">
+      <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-x64-Setup.exe">x64 setup</a>
+      <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-x86-Setup.exe">x86 setup</a>
+      <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-arm64-Setup.exe">arm64 setup</a>
+      <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-Companion-9.3.0-rc.1.zip">Companion ZIP (x64/x86)</a>
+      <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-Companion-9.3.0-rc.1-arm64.zip">Companion ZIP (ARM64)</a>
+      <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/SHA256SUMS.txt">SHA-256 checksums</a>
+    </div>
   </div>
   <div class="hyp-panel">
     <ol>
-      <li><h3>Native Windows ARM64 validation</h3><p>Dev 6 passed native checks for installation, desktop startup, Hyperion recovery, browser handoff, migration and rollback.</p></li>
+      <li><h3>Native Windows ARM64</h3><p>Use the matching ARM64 installer and Companion ZIP with Windows 11 on ARM and .NET Framework 4.8.1.</p></li>
       <li><h3>Recoverable Companion handoffs</h3><p>When a repeated request conflicts with an existing Relay job, Companion keeps the browser copy recoverable.</p></li>
-      <li><h3>Verified recovery for supported media</h3><p>Dev builds support selected, authorized, unencrypted HLS and DASH video-on-demand downloads. Relay revalidates the source and checks saved segments before reusing them.</p></li>
+      <li><h3>Verified recovery for supported media</h3><p>RC1 supports selected, authorized, unencrypted HLS and DASH video-on-demand downloads. Relay revalidates the source and checks saved segments before reusing them.</p></li>
       <li><h3>Clearer queues and media jobs</h3><p>Queue-aware search and processing states make it easier to find jobs and see which files are still being prepared.</p></li>
     </ol>
     <div class="hyp-links">
-      <a href="https://github.com/Zephyrex21/relay-download-manager/actions/runs/52569541076">ARM64 CI and dev artifacts</a>
-      <a href="https://github.com/Zephyrex21/relay-download-manager/actions/runs/52569541026">x64 and x86 CI</a>
+      <a href="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/windows-rc.yml">RC1 validation</a>
       <a href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.3.0-dev.2.md">Supported media formats</a>
     </div>
-    <p>GitHub sign-in is required to download the ARM64 development package while it is retained.</p>
   </div>
 </section>
 
@@ -515,7 +521,7 @@
 </article>
 </div>
 <a class="history-jump" href="#releases">Previous releases <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
-<a class="history-jump" href="#development">Relay 9.3 development <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+<a class="history-jump" href="#development">Relay 9.3 RC1 <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
 <div class="status" role="status"></div></dialog>
 <dialog id="release" aria-labelledby="release-title"><button class="round close" aria-label="Close" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button><div class="eyebrow">Release notes</div><h2 id="release-title">Relay 9.2.0 Hyperion Stable with Companion 2.0</h2>
 <article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg><div><h3>Capture eligible browser downloads</h3><p>Eligible HTTPS captures use Hyperion and retain a recoverable browser copy. The popup shows live progress, speed and controls for the latest accepted transfer.</p></div></article>

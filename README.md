@@ -21,7 +21,7 @@
 | --- | --- |
 | **Relay 9.2.0 Hyperion Stable with Companion** | Daily downloads on Windows with optional Companion capture in Chrome, Edge, or Brave. See the [installation, migration and rollback guide](docs/9.2.0.md). |
 | **Windows ARM64 Preview 1** | Published native preview for Windows 11 on ARM. See the [preview guide](docs/windows-arm64.md). |
-| **Relay 9.3 Dev 6** | Development testing in an isolated profile. See the [development status and validation](#relay-93-development). |
+| **Relay 9.3.0 RC1** | Prerelease testing in an isolated profile on x64, x86 and native ARM64. See the [RC1 downloads and setup guide](#relay-930-rc1). |
 | **Relay 9.1.0, 9.0.0 and 9.1 RC 1** | Previous versions available for rollback. [9.1.0 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0) · [9.0.0 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.0.0) · [9.1 RC 1 release](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.1.0-rc.1) |
 
 Relay supports direct HTTP, HTTPS and anonymous FTP, with parallel transfers, scheduling and a local download library.
@@ -76,13 +76,16 @@ Hyperion is the default for new single HTTPS links added in the desktop and hand
 
 [Release history](https://relay-download-manager.vercel.app/#releases) · [Hyperion test log](docs/hyperion/PHASES.md) · [Benchmarks](BENCHMARKS.md)
 
-## Relay 9.3 development
+## Relay 9.3.0 RC1
 
-Dev 6 keeps the browser copy recoverable if a repeated handoff conflicts with an existing request. For supported video-on-demand (VOD) downloads, it revalidates the source and checks saved segments before reuse. Relay 9.3 also includes faster queue scheduling under load, queue-aware search and clearer media processing states.
+RC1 keeps the browser copy recoverable when a handoff conflicts with an existing request. It improves queue scheduling under load and adds queue-aware search and clearer media processing states. For supported video-on-demand downloads, Relay revalidates the source and checks saved segments before reuse.
 
-Native Windows ARM64 Dev 6 passed checks for installation, desktop startup, Hyperion recovery, browser handoff, profile migration and rollback. The ARM64 CI run lists the matching development installer, Companion ZIP and checksums under **Artifacts** while retained. GitHub sign-in is required to download them. [Windows ARM64 CI](https://github.com/Zephyrex21/relay-download-manager/actions/runs/52569541076) · [Windows x64/x86 CI](https://github.com/Zephyrex21/relay-download-manager/actions/runs/52569541026)
+The RC1 installers are unsigned and use separate desktop profiles. ARM64 requires Windows 11 on ARM and .NET Framework 4.8.1. [Installation and rollback guide](docs/9.3.0-rc.1.md) · [GitHub prerelease](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.3.0-rc.1)
 
-Dev builds support selected, explicitly authorized, unencrypted HLS and DASH VOD formats. ARM64 and x86 support original single-track output. Optional FFmpeg processing is x64-only. The next milestone is RC1, including candidate installer validation, migration and rollback. [Dev 6 notes and RC1 checklist](docs/9.3.0-dev.6.md) · [Supported media formats](docs/9.3.0-dev.2.md)
+- [x64 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-x64-Setup.exe) · [x86 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-x86-Setup.exe) · [arm64 setup](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-arm64-Setup.exe)
+- [Companion ZIP (x64/x86)](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-Companion-9.3.0-rc.1.zip) · [Companion ZIP (ARM64)](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-Companion-9.3.0-rc.1-arm64.zip) · [SHA-256 checksums](https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/SHA256SUMS.txt)
+
+RC1 supports selected, explicitly authorized, unencrypted HLS and DASH video-on-demand formats. ARM64 and 32-bit Windows support original single-track output. Optional FFmpeg processing requires x64 Windows. [Supported media formats](docs/9.3.0-dev.2.md) · [Dev 6 notes](docs/9.3.0-dev.6.md)
 
 ## Build from source
 
