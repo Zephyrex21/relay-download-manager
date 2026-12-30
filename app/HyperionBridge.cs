@@ -79,8 +79,8 @@ public partial class Engine {
                                 throw new HyperionRedirect();
                             throw new InvalidDataException("Hyperion needs a direct link. Start a separate copy with the standard engine to follow redirects.");
                         }
-                        if(child.ExitCode==8)throw new IOException("Hyperion could not read or write the staged file.");
-                        if(child.ExitCode==7)throw new IOException("Hyperion connection interrupted. Retry this transfer.");
+                        if(child.ExitCode==8)throw new IOException("Hyperion could not read or write the staged file. Check free space and access to the destination drive.");
+                        if(child.ExitCode==7)throw new IOException("Hyperion connection interrupted or stalled. Retry to recover verified blocks.");
                         throw new InvalidDataException("Hyperion could not verify the response. Check the direct link and checksum, or start a separate copy.");
                     }
                 }

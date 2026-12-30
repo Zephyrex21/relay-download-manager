@@ -91,6 +91,30 @@ class Direct {
         var engine=new Engine(path);
         engine.Data.Connections=4;
         engine.Data.Retries=0;
+        if(mode=="access-denied"){
+            engine.Data.Retries=3;
+            var denied=engine.Add(url,path,"test.bin");
+            engine.Pump();
+            Wait(denied);
+            Require(denied.State=="Failed" && denied.Error.Contains("HTTP 401") && denied.Error.Contains("browser copy"),
+                "Access errors must explain browser fallback");
+            return;
+        }
+        if(mode=="origin-cooldown"){
+            engine.Data.Parallel=1;
+            var first=engine.Add(url,path,"throttled.bin");
+            engine.Pump();
+            Wait(first);
+            Require(first.State=="Failed" && first.RetryAfterTicks>DateTime.UtcNow.Ticks,"Missing server deadline");
+            var peer=engine.Add(new Uri(new Uri(url),"/range").AbsoluteUri,path,"test.bin");
+            engine.Pump();
+            Require(!peer.Busy && peer.State=="Queued" && peer.RetryMessage!="","Origin peer ignored the cooldown");
+            var watch=Stopwatch.StartNew();
+            while(!peer.Busy && peer.State=="Queued" && watch.ElapsedMilliseconds<5000){Thread.Sleep(20);engine.Pump();}
+            Wait(peer);
+            Require(peer.State=="Completed",peer.Error);
+            return;
+        }
         if(mode=="queue-aging"){
             engine.Data.Parallel=1;
             var old=engine.Add(url,path,"test.bin");

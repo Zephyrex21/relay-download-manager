@@ -15,6 +15,7 @@ parser.add_argument('--dev94',action='store_true',help='Validate migration from 
 parser.add_argument('--migration',action='store_true',help='Resume copies made from both published Relay 9 profiles.')
 parser.add_argument('--worker-checks',action='store_true',
                     help='Run worker launch and missing-part recovery checks only.')
+parser.add_argument('--mode',action='append',help='Run only the selected direct-transfer fixture(s).')
 parser.add_argument('--rc1-fixture',type=Path,help='Directory containing the validated RC1 installers.')
 args=parser.parse_args()
 arch='arm64' if args.arm64 else 'x86' if args.x86 else 'x64'
@@ -174,9 +175,12 @@ class Extract {
                 ('retry503','retry'),('range','mixed'),('range','utf8'),('ignore','share'),
                 ('broken-once','suffix'),('broken-changed','reject'),
                 ('broken-twice','reject'),('broken-budget','reject'),('range','tail'),
-                ('range','global-share'),('range','queue-share'),('range','queue-aging'),
+                ('range','global-share'),('range','queue-share'),('range','queue-aging'),('retry429','origin-cooldown'),
+                ('401','access-denied'),
                 ('range','browser-size'),('range','missing-part'),('range','worker-mismatch')]):
                 if args.worker_checks and mode not in ('browser-size','normal','missing-part','worker-mismatch','redirect-fallback'):
+                    continue
+                if args.mode and mode not in args.mode:
                     continue
                 folder=root/str(i)
                 url=base+'/'+case
@@ -202,6 +206,11 @@ class Extract {
                     assert len(requests)==start
                 if mode=='retry':
                     assert requests[start:start+2]==[('/retry503','bytes=0-0')]*2
+                if mode=='origin-cooldown':
+                    assert requests[start]==('/retry429','bytes=0-0') and sum(
+                        path=='/retry429' for path,interval in requests[start:])==1
+                if mode=='access-denied':
+                    assert requests[start:]==[('/401','bytes=0-0')]
                 if mode in ('suffix','reject'):
                     observed=[interval for _,interval in requests[start:]]
                     last='bytes=0-1048575' if case=='broken-budget' else 'bytes=524288-1048575'
@@ -217,7 +226,7 @@ class Extract {
                     start=len(requests)
                     run(folder,url,'resume')
                     assert len(requests)-start<5
-                if mode in ('browser-size','bad-digest','invalid','reserve','cancel','corrupt','resized','reject','missing-part','worker-mismatch'):
+                if mode in ('browser-size','bad-digest','invalid','reserve','cancel','corrupt','resized','reject','missing-part','worker-mismatch','access-denied'):
                     assert not (folder/'test.bin').exists()
                 else:
                     file=folder/('test (2).bin' if mode=='collision' else 'test.bin')

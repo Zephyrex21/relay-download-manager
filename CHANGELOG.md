@@ -1,5 +1,16 @@
 # Changes
 
+## 9.4.0 Dev 4 · Recovery and diagnostics
+
+- Share short HTTP 429 cooldowns across downloads to the same origin and retain the affected download’s full retry deadline.
+- Retry transient network failures within the configured budget. Explain link, connection and storage failures in transfer details.
+- Check saved range paths on recovery. Preserve existing file validators and browser fallback.
+
+## 9.4.0 Dev 3 · Queue scheduling
+
+- Count active queue and host slots once per scheduler pass. Promote long-waiting downloads without changing their configured priority.
+- Apply configured routing rules to eligible automatic Companion handoffs. [Development notes and benchmark](docs/9.4.0-dev.4.md)
+
 ## 9.3.0 · Hyperion Stable with Companion
 
 - Publish unsigned Windows x64, x86 and native ARM64 installers and matching Companion packages.
