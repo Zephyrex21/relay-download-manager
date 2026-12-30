@@ -424,8 +424,7 @@ public partial class Engine {
                     return prior;
                 }
             }
-            if((automatic || Data.SkipDuplicates) && Data.Items.Any(j=>j.Url==url.AbsoluteUri &&
-                (j.State!="Completed" || File.Exists(j.Output))))
+            if((automatic || Data.SkipDuplicates) && Data.Items.Concat(Data.History).Any(j=>j.Url==url.AbsoluteUri && HasDownloadCopy(j)))
                 return null;
             if(media!=null)name=Path.ChangeExtension(String.IsNullOrWhiteSpace(name)?Path.GetFileName(url.AbsolutePath):name,MediaPlan.Extension(url,media));
             var added=Insert(url.AbsoluteUri,Data.Folder,automatic?name:null,null,Data.DefaultQueue,Data.HoldBrowser);
@@ -458,13 +457,14 @@ public partial class Engine {
 #endif
     }
     internal Job FindDownload(Uri link) {
-        lock(gate) return Data.Items.FirstOrDefault(j=>j.Url==link.AbsoluteUri);
+        lock(gate) return Data.Items.Concat(Data.History).FirstOrDefault(j=>j.Url==link.AbsoluteUri && HasDownloadCopy(j));
     }
+    static bool HasDownloadCopy(Job job){return job.State!="Completed" || File.Exists(job.Output);}
     List<Job> AddBatch(Uri[] urls,string folder,string name,DateTime? startUtc,string group,bool held,bool skip,Job repeat,RoutePreview[] routes,bool hyperion,bool autoFallback=false){
         if(urls.Length>500)throw new ArgumentException("Use at most 500 links at once.");
         lock(gate){
             var added=new List<Job>();
-            var existing=new HashSet<string>(Data.Items.Select(j=>Parse(j.Url).AbsoluteUri));
+            var existing=skip?KnownDownloadLinks():null;
             try {
                 for(int i=0;i<urls.Length;i++){
                     string link=Parse(urls[i].AbsoluteUri).AbsoluteUri;
@@ -498,6 +498,7 @@ public partial class Engine {
             if(held)j.State="Paused";
             if(startUtc.HasValue){j.State="Scheduled"; j.StartUtc=startUtc.Value;}
             j.Name=Unique(j,requested);
+            if(j.Name!=requested)j.Record("Filename already in use · Saved as "+j.Name);
             Data.Items.Insert(0,j);
             return j;
         }
@@ -621,25 +622,57 @@ public partial class Engine {
         } finally { lock(j.Requests) j.Requests.Remove(r); }
     }
     public Tuple<long,bool,string> Inspect(string text) {
+        var info=AnalyzeLink(text);
+        return Tuple.Create(info.Bytes,info.Resumable,info.ResponseHost);
+    }
+    internal sealed class LinkAnalysis {
+        public long Bytes;
+        public bool Resumable, Hyperion;
+        public int Connections;
+        public string ResponseHost, Explanation;
+    }
+    internal LinkAnalysis AnalyzeLink(string text) {
         if(text.IndexOfAny(new[]{'\r','\n'})>=0)throw new ArgumentException("Check one link at a time.");
         var u=Parse(text);
         if(u.Scheme=="ftp")throw new ArgumentException("Link checks require HTTP or HTTPS.");
-        Tuple<long,bool,string> info=null;
+        LinkAnalysis info=null;
         var job=new Job{Url=u.AbsoluteUri};
+        Func<HttpWebResponse,long,bool,LinkAnalysis> analyze=(response,bytes,partial)=>{
+            string identity=partial?Identity(response):null;
+            bool resumable=identity!=null && bytes>0;
+            bool redirected=response.ResponseUri!=u;
+            bool hyperion=false;
+#if HYPERION
+            hyperion=u.Scheme=="https" && !redirected && File.Exists(WorkerPath) &&
+                (!partial || identity!=null && response.Headers["ETag"]==identity);
+#endif
+            int cap=Math.Min(Data.Connections,Math.Max(1,Data.MaxNetwork));
+            if(hyperion)cap=Math.Min(cap,8);
+            int lanes=resumable?RecommendedConnections(bytes,cap):1;
+            string reason=redirected?"Redirect follows the standard engine.":
+                !partial?"Server returned a single stream.":
+                !resumable?"Range response has no usable version validator.":
+                hyperion?"Verified ranges are available.":"Verified ranges are available in the standard engine.";
+            return new LinkAnalysis{Bytes=bytes,Resumable=resumable,Hyperion=hyperion,Connections=lanes,
+                ResponseHost=response.ResponseUri.Host,Explanation=reason};
+        };
         try{Fetch(job,0,0,null,r=>{
             var range=Regex.Match(r.Headers["Content-Range"]??"", @"^bytes 0-0/(\d+)$");
             long bytes=-1;
             bool partial=(int)r.StatusCode==206 && range.Success && long.TryParse(range.Groups[1].Value,out bytes);
             if(!partial && (int)r.StatusCode!=200)throw new InvalidDataException("Invalid metadata response.");
-            info=Tuple.Create(partial?bytes:r.ContentLength,partial && Identity(r)!=null,r.ResponseUri.Host);
+            info=analyze(r,partial?bytes:r.ContentLength,partial);
         });}catch(WebException ex){
             if(!RangeRejected(ex))throw;
             Fetch(job,-1,-1,null,r=>{
                 if((int)r.StatusCode!=200)throw new InvalidDataException("Invalid file response.");
-                info=Tuple.Create(r.ContentLength,false,r.ResponseUri.Host);
+                info=analyze(r,r.ContentLength,false);
             });
         }
         return info;
+    }
+    internal static int RecommendedConnections(long bytes,int limit){
+        return (int)Math.Min(Math.Max(1,limit),Math.Max(1,bytes/(1024*1024)));
     }
     static bool RangeRejected(WebException error){
         var response=error.Response as HttpWebResponse;
@@ -832,6 +865,8 @@ public partial class Engine {
             j.ClearPieces();
             Array.Clear(j.Written,0,j.Written.Length);j.Done=0;
             j.Parts=token==null?1:PieceCount(length,Data.Connections,Data.Adaptive);
+            j.Record(token==null?"Single stream · No verifiable byte ranges":
+                "Verified ranges · "+Math.Min(j.Parts,Math.Max(1,Data.Connections))+" configured connections");
         }
         Directory.CreateDirectory(j.Temp);
         j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));

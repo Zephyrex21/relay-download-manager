@@ -56,10 +56,13 @@ public partial class Job {
     }
 }
 public partial class Engine {
+    HashSet<string> KnownDownloadLinks(){
+        return new HashSet<string>(Data.Items.Concat(Data.History).Where(HasDownloadCopy).Select(j=>Parse(j.Url).AbsoluteUri));
+    }
     public RoutePreview[] PreviewRules(Uri[] links,string folder,string filename,string group,bool skip,IDictionary<string,long> sizes){
         if(links.Length<1 || links.Length>500)throw new ArgumentException("Review 1 to 500 links at once.");
         lock(gate){
-            var seen=new HashSet<string>(Data.Items.Select(j=>j.Url));
+            var seen=skip?KnownDownloadLinks():null;
             var plans=new List<RoutePreview>();
             foreach(var link in links) {
                 var u=Parse(link.AbsoluteUri);

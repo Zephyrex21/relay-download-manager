@@ -350,11 +350,13 @@ public partial class Desktop:Window {
             var value=url.Text.Trim();
             try {
                 probe.IsEnabled=false;linkInfo.Text="Checking…";
-                var details=await System.Threading.Tasks.Task.Run(()=>engine.Inspect(value));
+                var details=await System.Threading.Tasks.Task.Run(()=>engine.AnalyzeLink(value));
                 if(url.Text.Trim()!=value)return;
-                int parts=details.Item2?Engine.PieceCount(details.Item1,engine.Data.Connections,engine.Data.Adaptive):1;
-                linkInfo.Text=Size(details.Item1)+"   ·   "+(details.Item2?"Resume supported":"Single stream")+
-                    (details.Item1<0?"":"   ·   "+Size(Engine.PeakAdditional(details.Item1,0,parts))+" peak disk");
+                int parts=details.Resumable?Engine.PieceCount(details.Bytes,engine.Data.Connections,engine.Data.Adaptive):1;
+                linkInfo.Text=Size(details.Bytes)+"   ·   "+(details.Resumable?"Resume supported":"Single stream")+
+                    (details.Bytes<0?"":"   ·   "+Size(Engine.PeakAdditional(details.Bytes,0,parts))+" peak disk")+
+                    "\n"+details.Explanation+" "+details.Connections+
+                    (details.Connections==1?" connection recommended.":" connections recommended.");
             }catch(Exception ex){if(url.Text.Trim()==value)linkInfo.Text=ex.Message;}finally{probe.IsEnabled=true;}
         });probe.Height=31;Put(checkRow,linkInfo);Put(checkRow,probe,2);
         var chooseGroup=Pick(Groups(),repeat!=null?repeat.Group:groupFilter=="All queues"?engine.Data.DefaultQueue:groupFilter);
@@ -427,7 +429,7 @@ public partial class Desktop:Window {
         Func<Uri,bool> showExisting=link=>{
             existing=engine.FindDownload(link);
             if(existing==null)return false;
-            error.Text="This link is already in Downloads.";
+            error.Text="This link is already in Downloads or the archive.";
             openExisting.Visibility=Visibility.Visible;
             return true;
         };
