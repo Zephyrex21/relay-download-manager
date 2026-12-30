@@ -76,7 +76,7 @@ public partial class Engine {
                     if(j.Busy)j.Interrupt();
                     else if(j.State=="Scheduled"||j.State=="Queued")j.State="Paused";
                 }else if(!j.Busy && (j.State=="Paused"||j.State=="Failed"||j.State=="Scheduled")){
-                    j.Stop=false;j.Error=null;j.State="Queued";
+                    j.Stop=false;j.Error=null;j.QueuedUtc=DateTime.UtcNow;j.State="Queued";
                 }
             }
             Save();

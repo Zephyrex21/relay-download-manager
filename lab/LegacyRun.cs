@@ -7,6 +7,20 @@ using Relay;
 internal static class LegacyRun {
     static int Main(string[] args) {
         var engine = new Engine(args[0]);
+        if(args[1]=="--queue-admission"){
+            engine.Data.Parallel=2;
+            engine.Data.PerHost=1;
+            var active=new Job{Url="https://fixture.invalid/active",Busy=true,State="Downloading"};
+            engine.Data.Items.Add(active);
+            for(int i=0;i<1500;i++)engine.Data.Items.Insert(0,new Job{Url="https://fixture.invalid/"+i});
+            engine.Pump();
+            var clock=Stopwatch.StartNew();
+            for(int i=0;i<20;i++)engine.Pump();
+            clock.Stop();
+            if(!engine.Data.Items.TrueForAll(j=>j==active?j.Busy:!j.Busy))return 1;
+            Console.WriteLine(clock.Elapsed.TotalMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return 0;
+        }
         engine.Data.Parallel = 1;
         engine.Data.Adaptive = Environment.GetEnvironmentVariable("RELAY_BENCH_ADAPTIVE")=="1";
         int limit;

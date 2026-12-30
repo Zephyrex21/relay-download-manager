@@ -91,6 +91,26 @@ class Direct {
         var engine=new Engine(path);
         engine.Data.Connections=4;
         engine.Data.Retries=0;
+        if(mode=="queue-aging"){
+            engine.Data.Parallel=1;
+            var old=engine.Add(url,path,"test.bin");
+            old.Priority=0;
+            var recent=engine.Add(url,path,"later.bin");
+            recent.Priority=2;
+            old.AddedUtc=DateTime.UtcNow.AddMinutes(-11);
+            engine.Pump();
+            Require(old.Busy && !recent.Busy && old.Priority==0 && old.Events.Contains("Long queue wait"),
+                "An old entry was starved or its configured priority changed");
+            Wait(old);
+            Require(old.State=="Completed",old.Error);
+            var fresh=engine.Add(url,path,"fresh.bin");
+            fresh.Priority=0;
+            engine.Pump();
+            Require(recent.Busy && !fresh.Busy,"A newly queued item bypassed manual priority");
+            Wait(recent);
+            Require(recent.State=="Completed",recent.Error);
+            return;
+        }
         if(mode=="global-share" || mode=="queue-share"){
             engine.Data.Parallel=engine.Data.PerHost=2;
             engine.Data.Adaptive=false;

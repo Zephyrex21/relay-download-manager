@@ -174,7 +174,7 @@ class Extract {
                 ('retry503','retry'),('range','mixed'),('range','utf8'),('ignore','share'),
                 ('broken-once','suffix'),('broken-changed','reject'),
                 ('broken-twice','reject'),('broken-budget','reject'),('range','tail'),
-                ('range','global-share'),('range','queue-share'),
+                ('range','global-share'),('range','queue-share'),('range','queue-aging'),
                 ('range','browser-size'),('range','missing-part'),('range','worker-mismatch')]):
                 if args.worker_checks and mode not in ('browser-size','normal','missing-part','worker-mismatch','redirect-fallback'):
                     continue

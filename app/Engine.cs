@@ -43,6 +43,7 @@ public partial class Job {
     public const int MaxPieces=256;
     [XmlIgnore] public readonly long[] Written=new long[MaxPieces];
     public DateTime StartUtc, AddedUtc, CompletedUtc;
+    [XmlIgnore] internal DateTime QueuedUtc;
     [XmlIgnore] public DateTime ServerUtc;
     [XmlIgnore] public volatile bool Stop, Busy;
     [XmlIgnore] public long Speed,Peak;
@@ -427,7 +428,12 @@ public partial class Engine {
             if((automatic || Data.SkipDuplicates) && Data.Items.Concat(Data.History).Any(j=>j.Url==url.AbsoluteUri && HasDownloadCopy(j)))
                 return null;
             if(media!=null)name=Path.ChangeExtension(String.IsNullOrWhiteSpace(name)?Path.GetFileName(url.AbsolutePath):name,MediaPlan.Extension(url,media));
-            var added=Insert(url.AbsoluteUri,Data.Folder,automatic?name:null,null,Data.DefaultQueue,Data.HoldBrowser);
+            RoutePreview plan=null;
+            if(automatic && media==null && Data.DownloadRules.Any(rule=>rule.Enabled)){
+                var sizes=length<0?null:new Dictionary<string,long>{{url.AbsoluteUri,length}};
+                plan=PreviewRules(new[]{url},Data.Folder,name,Data.DefaultQueue,false,sizes)[0];
+            }
+            var added=Insert(url.AbsoluteUri,Data.Folder,automatic?name:null,null,Data.DefaultQueue,Data.HoldBrowser,plan);
             added.BrowserRequestId=requestId;
             added.BrowserObserved=automatic;
             added.BrowserLength=automatic?length:-1;
@@ -534,31 +540,70 @@ public partial class Engine {
     public void Resume(Job j) {
         lock(gate) {
             if(!j.Busy && (j.State=="Paused" || j.State=="Failed" || j.State=="Scheduled")) {
-                j.Stop=false; j.Error=null; j.State="Queued"; Save();
+                j.Stop=false; j.Error=null; j.QueuedUtc=DateTime.UtcNow; j.State="Queued"; Save();
             }
         }
     }
     public void Pump() {
         lock(gate) {
             if(closing) return;
-            foreach(var j in Data.Items.Where(x=>x.State=="Scheduled" && x.StartUtc<=DateTime.UtcNow)) j.State="Queued";
+            DateTime utc=DateTime.UtcNow;
+            foreach(var j in Data.Items.Where(x=>x.State=="Scheduled" && x.StartUtc<=utc)){
+                j.QueuedUtc=j.StartUtc;j.State="Queued";
+            }
             DateTime now=DateTime.Now;
             foreach(var j in Data.Items.Where(x=>x.Busy && !x.Stop && x.State=="Downloading" && !Rule(x.Group).Open(now))){
                 j.WindowPaused=true;j.Interrupt();
             }
             int slots=Data.Parallel-Data.Items.Count(j=>j.Busy);
             if(slots<=0)return;
-            foreach(var j in Data.Items.Where(x=>x.State=="Queued" && !x.Busy).Reverse().OrderByDescending(x=>x.Priority)) {
+            var active=Data.Items.Where(j=>j.Busy).ToArray();
+            var groups=active.GroupBy(j=>j.Group??"").ToDictionary(g=>g.Key,g=>g.Count());
+            var hosts=Data.PerHost<Data.Parallel
+                ?active.GroupBy(j=>new Uri(j.RequestUrl).Host,StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g=>g.Key,g=>g.Count(),StringComparer.OrdinalIgnoreCase)
+                :null;
+            var openQueues=new Dictionary<string,QueueRule>();
+            foreach(var rule in Data.Queues)
+                if(!openQueues.ContainsKey(rule.Name??""))openQueues.Add(rule.Name??"",rule.Open(now)?rule:null);
+            var fallback=openQueues[Data.Queues[0].Name??""];
+            if(!openQueues.Values.Any(q=>q!=null))return;
+            Func<string,QueueRule> available=group=>{
+                QueueRule rule;
+                if(!openQueues.TryGetValue(group??"",out rule))rule=fallback;
+                return rule!=null && CountIn(groups,group??"")<rule.Slots?rule:null;
+            };
+            var waiting=new[]{new List<Job>(),new List<Job>(),new List<Job>()};
+            for(int i=Data.Items.Count-1;i>=0;i--){
+                var j=Data.Items[i];
+                if(j.State!="Queued" || j.Busy || available(j.Group)==null)continue;
+                if(hosts!=null && CountIn(hosts,new Uri(j.RequestUrl).Host)>=Data.PerHost)continue;
+                waiting[QueuePriority(j,utc)].Add(j);
+            }
+            for(int priority=2;priority>=0;priority--)
+            foreach(var j in waiting[priority]) {
                 if(slots<=0)break;
-                var rule=Rule(j.Group);
-                if(!rule.Open(now)||Data.Items.Count(x=>x.Busy && x.Group==j.Group)>=rule.Slots)continue;
-                if(Data.PerHost<Data.Parallel && Data.Items.Count(x=>x.Busy && String.Equals(new Uri(x.RequestUrl).Host,new Uri(j.RequestUrl).Host,StringComparison.OrdinalIgnoreCase))>=Data.PerHost)continue;
-                slots--;j.ActiveQueue=rule;j.WindowPaused=false;j.Stop=false;j.NextWrite=0;
+                var rule=available(j.Group);
+                if(rule==null)continue;
+                string host=hosts==null?null:new Uri(j.RequestUrl).Host;
+                if(host!=null && CountIn(hosts,host)>=Data.PerHost)continue;
+                if(host!=null)hosts[host]=CountIn(hosts,host)+1;
+                groups[j.Group??""]=CountIn(groups,j.Group??"")+1;
+                slots--;j.ActiveQueue=rule;j.WindowPaused=false;j.Stop=false;j.NextWrite=0;j.QueuedUtc=utc;
                 Job target=j;
-                j.Record("Started transfer");j.Busy=true; j.State="Downloading";
+                j.Record(priority>j.Priority?"Started transfer · Long queue wait":"Started transfer");
+                j.Busy=true;j.State="Downloading";
                 new Thread(()=>Run(target)){IsBackground=true}.Start();
             }
         }
+    }
+    static int CountIn(Dictionary<string,int> counts,string key){
+        int count;return counts.TryGetValue(key,out count)?count:0;
+    }
+    static int QueuePriority(Job job,DateTime now){
+        var since=job.QueuedUtc==DateTime.MinValue?job.AddedUtc:job.QueuedUtc;
+        int age=since==DateTime.MinValue?0:(int)Math.Max(0,Math.Min(2,(now-since).TotalMinutes/5));
+        return Math.Min(2,Math.Max(0,job.Priority)+age);
     }
     public void Shutdown() {
         lock(gate) {
