@@ -18,6 +18,17 @@ class Regression {
             e.Add("https://example.invalid/b",dir,name,null,"Main",true);
             Need(new Engine(dir).Data.Items.Count==2);
         },root);
+        Test("archived files count as duplicates only while present",dir=>{
+            var e=new Engine(dir);
+            var link=Engine.Parse("https://example.invalid/file.zip");
+            var first=e.Add(link.AbsoluteUri,dir);
+            File.WriteAllText(first.Output,"fixture");
+            first.State="Completed";
+            e.Archive(new[]{first});
+            Need(e.PreviewRules(new[]{link},dir,null,"Main",true,null).Single().Duplicate);
+            File.Delete(first.Output);
+            Need(!e.PreviewRules(new[]{link},dir,null,"Main",true,null).Single().Duplicate);
+        },root);
         Test("long names keep the extension",dir=>Need(Engine.Clean(new string('a',210)+".pdf").EndsWith(".pdf")),root);
         Test("surrogate pair at truncation point",dir=>{
             var e=new Engine(dir);
