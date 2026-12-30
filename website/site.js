@@ -59,6 +59,10 @@ function openDownloadLink() {
     archived.scrollIntoView({block:'center'});
   }
   if (location.hash === '#arm64') {
+    chooseChannel('stable', 'arm64');
+    show($('#downloads'));
+  }
+  if (location.hash === '#arm64-preview') {
     chooseChannel('arm64');
     show($('#downloads'));
   }

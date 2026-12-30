@@ -1,5 +1,12 @@
 # Changes
 
+## 9.3.0 · Hyperion Stable with Companion
+
+- Publish unsigned Windows x64, x86 and native ARM64 installers and matching Companion packages.
+- Copy settings, queues, history and compatible partials from the prior Stable, ARM64 Preview or RC1 library. Preserve media recovery proofs during migration.
+- Improve queue scheduling and media job visibility. Keep browser downloads recoverable when Companion cannot confirm a handoff.
+- Support selected authorized, unencrypted HLS and DASH video-on-demand. [Compatibility, installation and rollback](docs/9.3.0.md)
+
 ## 9.3.0 RC1 · Hyperion + Companion prerelease
 
 - Add separate RC1 desktop profiles and matching Companion packages for Windows x64/x86 and native ARM64.

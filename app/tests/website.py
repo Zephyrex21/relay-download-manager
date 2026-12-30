@@ -4,6 +4,8 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 preview_version = '9.2.1-arm64.1'
+stable_version = '9.3.0'
+rc_version = '9.3.0-rc.1'
 base = 'https://github.com/Zephyrex21/relay-download-manager/releases/download/'
 readme = (root/'README.md').read_text(encoding='utf8')
 
@@ -47,7 +49,7 @@ page.feed((root/'website/index.html').read_text(encoding='utf8'))
 assert page.channels == {'stable':'true','arm64':'false'}
 assert set(page.channels) == set(page.panels)
 for channel,label,arches,kinds in [
-    ('stable','9.2.0',['x64','x86'],['Setup']),
+    ('stable',stable_version,['x64','x86','arm64'],['Setup']),
     ('arm64',preview_version,['arm64'],['Setup'])
 ]:
     expected = [f'{base}v{label}/Relay-{label}-{arch}-{kind}.exe' for arch in arches for kind in kinds]
@@ -83,19 +85,23 @@ class History(HTMLParser):
 
 history=History()
 history.feed((root/"website/index.html").read_text(encoding="utf8"))
-assert list(history.entries)==[preview_version,"9.1.0","9.1.0-rc.1","9.0.0",*(f"9.0.0-dev.{i}" for i in range(7,0,-1)),"8.2.0","8.2.0-beta.1","8.1.0-beta.1","8.0.0"]
+assert list(history.entries)==[rc_version,preview_version,"9.2.0","9.1.0","9.1.0-rc.1","9.0.0",*(f"9.0.0-dev.{i}" for i in range(7,0,-1)),"8.2.0","8.2.0-beta.1","8.1.0-beta.1","8.0.0"]
 for label,links in history.entries.items():
     if label in {"9.0.0-dev.3","9.0.0-dev.4","9.0.0-dev.5"}:
         assert len(links)==1 and links[0].startswith("https://github.com/Zephyrex21/relay-download-manager/tree/")
         history.sources.append(links[0])
         continue
     arches=["arm64"] if label==preview_version else ["x64","x86"] if label.startswith(("9.","8.2.")) else ["x64"]
+    if label==rc_version:
+        arches.append("arm64")
     kinds=["Setup"] if label.startswith("9.") else ["Setup","Standalone"]
     files=[f"Relay-{label}-{arch}-{kind}.exe" for arch in arches for kind in kinds]
     if label=="8.1.0-beta.1":
         files=["Relay-Setup.exe","Relay.exe"]
-    if label in {preview_version,"9.1.0","9.1.0-rc.1"}:
+    if label in {rc_version,preview_version,"9.2.0","9.1.0","9.1.0-rc.1"}:
         files.append(f"Relay-Companion-{label}.zip")
+    if label==rc_version:
+        files.append(f"Relay-Companion-{label}-arm64.zip")
     files.append("SHA256SUMS.txt")
     wanted=[f"{base}v{label}/{name}" for name in files]
     wanted.append(base.replace("/download/","/tag/")+"v"+label)
@@ -105,19 +111,21 @@ print("PASS previous releases and three development snapshots")
 
 page = (root/'website/index.html').read_text(encoding='utf8')
 preview = page.split('id="hyperion"', 1)[1].split('</section>', 1)[0]
-assert '9.2.0' in preview and 'data-version="stable"' in preview
-assert 'actions/runs/52236908375' in preview
-assert '<span>9.2.0 Stable</span>' in page.split('id="preview"', 1)[0]
+assert stable_version in preview and 'data-version="stable"' in preview
+assert 'actions/workflows/windows-rc.yml' in preview
+assert f'<span>{stable_version} Stable</span>' in page.split('id="preview"', 1)[0]
 print("PASS current hero and Hyperion release verification")
 
 companion = page.split('id="companion"',1)[1].split('</section>',1)[0]
-for name in ('Relay-9.2.0-x64-Setup.exe','Relay-9.2.0-x86-Setup.exe','Relay-Companion-9.2.0.zip','SHA256SUMS.txt'):
-    assert f'{base}v9.2.0/{name}' in companion
-assert 'companion-privacy.html' in companion and 'docs/9.2.0.md' in companion
+stable_files = [f'Relay-{stable_version}-{arch}-Setup.exe' for arch in ('x64','x86','arm64')]
+stable_files += [f'Relay-Companion-{stable_version}.zip', f'Relay-Companion-{stable_version}-arm64.zip', 'SHA256SUMS.txt']
+for name in stable_files:
+    assert f'{base}v{stable_version}/{name}' in companion
+assert 'companion-privacy.html' in companion and f'docs/{stable_version}.md' in companion
 assert 'Get Dev 7 setup</button>' not in page
 fallback = page.split('<noscript>',1)[1].split('</noscript>',1)[0]
 for release, names in {
-    '9.2.0': ['Relay-9.2.0-x64-Setup.exe','Relay-9.2.0-x86-Setup.exe','Relay-Companion-9.2.0.zip','SHA256SUMS.txt'],
+    stable_version: stable_files,
     preview_version: [f'Relay-{preview_version}-arm64-Setup.exe',f'Relay-Companion-{preview_version}.zip','SHA256SUMS.txt']
 }.items():
     assert all(f'{base}v{release}/{name}' in fallback for name in names)
