@@ -18,10 +18,10 @@ jobs:
   windows:
     runs-on: windows-2022
     env:
-      RELAY_DEV94: ${{ github.head_ref == 'relay/9.4-dev.5-6' || github.head_ref == 'release/9.4.0-rc.1' || github.head_ref == 'release/9.4.0' }}
+      RELAY_DEV94: ${{ github.head_ref == 'relay/9.4-dev.5-6' || github.head_ref == 'release/9.4.0-rc.1' || (github.head_ref == 'release/9.4.0' || github.head_ref == 'design/relay-brand-refresh') }}
       RELAY_RC94: ${{ github.head_ref == 'release/9.4.0-rc.1' }}
-      RELAY_STABLE94: ${{ github.head_ref == 'release/9.4.0' }}
-      RELAY_PACKAGE94: ${{ github.head_ref == 'release/9.4.0' && '9.4.0' || github.head_ref == 'release/9.4.0-rc.1' && '9.4.0-rc.1' || '9.4.0-dev.6' }}
+      RELAY_STABLE94: ${{ (github.head_ref == 'release/9.4.0' || github.head_ref == 'design/relay-brand-refresh') }}
+      RELAY_PACKAGE94: ${{ (github.head_ref == 'release/9.4.0' || github.head_ref == 'design/relay-brand-refresh') && '9.4.1' || github.head_ref == 'release/9.4.0-rc.1' && '9.4.0-rc.1' || '9.4.0-dev.6' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -146,6 +146,12 @@ jobs:
           python app/tests/upgrade.py --published-82
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python app/tests/upgrade.py --published-82 --x86
+      - name: Verify in-place upgrades from the published 9.4.0 installers
+        if: github.head_ref == 'design/relay-brand-refresh'
+        shell: pwsh
+        run: |
+          ./app/tests/upgrade-stable94.ps1 -Architecture x64
+          ./app/tests/upgrade-stable94.ps1 -Architecture x86
       - name: Prepare website
         if: env.RELAY_DEV94 != 'true'
         shell: pwsh

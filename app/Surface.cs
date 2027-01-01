@@ -29,14 +29,19 @@ public partial class Desktop {
         return new LinearGradientBrush((Color)ColorConverter.ConvertFromString(a),(Color)ColorConverter.ConvertFromString(b),angle);
     }
     static FrameworkElement Logo(){
-        var canvas=new Canvas{Width=64,Height=64};
-        var plate=Box(null,blue,16);plate.Width=64;plate.Height=64;
-        plate.Background=Wash("#60D9FF","#3841D9",63);
-        ((LinearGradientBrush)plate.Background).GradientStops.Add(new GradientStop(Color.FromRgb(41,124,255),.46));
+        var canvas=new Canvas{Width=100,Height=100};
+        var plate=new Shapes.Rectangle{Width=96,Height=96,RadiusX=25,RadiusY=25,Fill=B("#101827")};
+        Canvas.SetLeft(plate,2);
+        Canvas.SetTop(plate,2);
         canvas.Children.Add(plate);
-        canvas.Children.Add(new Shapes.Path{Fill=Wash("#ABF4FF","#43D8EA"),Data=Shape("M9 26 Q10 21 15 24 L32 40 49 24 Q54 21 55 26 L55 34 Q55 36 53 38 L35 55 Q32 58 29 55 L11 38 Q9 36 9 34Z")});
-        canvas.Children.Add(new Shapes.Path{Fill=B("#FEFFFF"),Data=Shape("M27 12 Q27 8 31 8 H33 Q37 8 37 12 V25 L44 18 Q47 15 50 18 Q54 22 50 25 L35 40 Q32 43 29 40 L14 25 Q10 21 14 18 Q17 15 20 18 L27 25Z")});
+        canvas.Children.Add(LogoPath("M74 29 A32 32 0 1 1 26 30","#364D71",5));
+        canvas.Children.Add(LogoPath("M74 29 A32 32 0 0 1 79 65","#51D9F8",5));
+        canvas.Children.Add(LogoPath("M50 23 V61 M34 46 L50 63 L66 46","#FFFFFF",9));
         return new Viewbox{Child=canvas,Width=37,Height=37};
+    }
+    static Shapes.Path LogoPath(string geometry,string color,double width){
+        return new Shapes.Path{Data=Shape(geometry),Stroke=B(color),StrokeThickness=width,
+            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};
     }
     static Border Tile(string icon,string color,double size=28){
         var b=Box(Icon(icon,"#FEFFFF",size*.67),color,size*.27);

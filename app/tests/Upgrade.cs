@@ -29,7 +29,9 @@ class Upgrade {
 #endif
         Console.WriteLine("PASS "+typeof(Engine).Assembly.GetName().Version+" saved a test library and partial file");
 #else
-#if DEV94
+#if STABLE94
+        const string expectedVersion="9.4.1.0";
+#elif DEV94
         const string expectedVersion="9.4.0.0";
 #else
         const string expectedVersion="9.2.0.0";

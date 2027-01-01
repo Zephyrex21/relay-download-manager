@@ -75,11 +75,30 @@ class RelaySetup {
         if(File.Exists(path))return;
         using(var f=new FileStream(path,FileMode.CreateNew,FileAccess.Write)) f.Write(data,0,data.Length);
     }
+#if RELAY_STABLE94
+    // Published 9.4.0 desktop, installer and worker hashes, by architecture.
+    static readonly string[] Stable940Hashes=Release.Architecture=="arm64"?new[]{
+        "2AAB606190B66F49FA332A4AD3263C4969B63B3030984F5EE972B46AAB7951FE",
+        "996486E77E5B7BDD031D93540A3202AE4F9EEC822E91BBFBA8E29FECBCFE9496",
+        "50ECEB3CC63E2F121150D9DBE2B9B32E9593C1E6ECB9EFCD0B4496D983542CAC"
+    }:Release.Architecture=="x64"?new[]{
+        "8A23F7E3CA0E574DEBFE0B41FDD970236C370F8D8F543898747226B6204FC38E",
+        "EF0E0064D3554C77B3DEEC4DE63EF45662A3623C243B84833BD1AA3F8291E0BD",
+        "DE3DE6B910B166F0F5E9155F5F49D74EE6EA053A79AC2B385D3916D0F87EE06E"
+    }:new[]{
+        "151D14E3648D783F56188AF4A7278D3ED8D29F6E5E7EC0945C32E26E4C0B4467",
+        "8C0E5DCAC05018E63E1DF866A4C46C57BF6394676629BB8569D7D74BD2235E02",
+        "7D8F9260BBEBDA016254BA44E5A26F4E25DF9F20AACB520D4E4BBFBC775ECE75"
+    };
+#endif
     static bool Upgradeable(string path,byte[] current,string v1Hash) {
         if(!File.Exists(path))return false;
         var bytes=File.ReadAllBytes(path);
         if(Hash(bytes)==Hash(current))return false;
         string actual=BitConverter.ToString(Convert.FromBase64String(Hash(bytes))).Replace("-","");
+#if RELAY_STABLE94
+        if(actual==Stable940Hashes[path==app?0:1])return true;
+#endif
         string v11=path==app?"3475DF3E45B20DFE0E056FB694D885B9D5A0255F70074826BBC7584FFFBAE793":"414BEF11399EDA481F335B5FD35F9ACAACCEDEAF38AF0662451F6EF4D6D2801E";
         string v20=path==app?"C1D2854782AB0461C9AA128E8B756716782D5D4F1F5E46A503085D857DD66EA3":"CCC6789E69892949DFF30910BA868C5707C962E3FE93109031FE066C6677F6F3";
         string v30=path==app?"BB47AE1A0A3B3CEF1DD70A5E7B8A28DA7C7639DEFD06BAC7702CB88B63DDE414":"377C6AE0918317E50844C3146F28831A1684C638031A05FDECB73C5757E32140";
@@ -158,7 +177,11 @@ class RelaySetup {
             var previous=File.ReadAllBytes(sample);
             replaceSample=Hash(previous)!=Hash(preview);
             string digest=BitConverter.ToString(Convert.FromBase64String(Hash(previous))).Replace("-","");
-            if(replaceSample && Array.IndexOf(new[]{
+            if(replaceSample
+#if RELAY_STABLE94
+                && digest!=Stable940Hashes[2]
+#endif
+                && Array.IndexOf(new[]{
             "8CBF2940AA5ADA0C9A4DE9FB5E3FE47F1DDC7396D8D11CF59D393BF20B2085D5",
             "ECBF0F0A57471FE72DC13DB870710C83C7065ED89D32B6B9E52F3605183D79E4",
             "E94510A608A26694E6C8FB69EAE6E83A3D47FE8779D769B3AF67B8989CFCB461",
