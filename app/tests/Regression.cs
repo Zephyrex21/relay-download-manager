@@ -29,6 +29,17 @@ class Regression {
             File.Delete(first.Output);
             Need(!e.PreviewRules(new[]{link},dir,null,"Main",true,null).Single().Duplicate);
         },root);
+        Test("browser capture honors configured filename, size and destination rules",dir=>{
+            var e=new Engine(dir);e.Data.Folder=dir;e.Data.HoldBrowser=true;
+            var destination=Path.Combine(dir,"Installers");
+            e.Data.Queues.Add(new QueueRule{Name="Packages"});
+            e.Data.DownloadRules.Add(new DownloadRule{Name="Large packages",Extensions="msi",MinMB=8,
+                Queue="Packages",Folder=destination,LimitKB=512});
+            var result=e.AcceptBrowserLink("https://example.org/attachment","capture:rules-test",true,"setup.msi",10*1048576L);
+            Need(result.Group=="Packages" && result.Folder==destination && result.LimitKB==512 && result.Name=="setup.msi");
+            var unknown=e.AcceptBrowserLink("https://example.org/other","capture:rules-no-size",true,"other.msi");
+            Need(unknown.Group=="Main" && unknown.Folder==dir);
+        },root);
         Test("long names keep the extension",dir=>Need(Engine.Clean(new string('a',210)+".pdf").EndsWith(".pdf")),root);
         Test("surrogate pair at truncation point",dir=>{
             var e=new Engine(dir);

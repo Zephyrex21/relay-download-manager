@@ -1149,13 +1149,13 @@ public partial class Desktop:Window {
 #endif
 #if RELAY_DEV
 #if ARM64_PREVIEW
-        profiles=new[]{"RelayHyperion93Arm64","RelayHyperion93"}.Concat(profiles).ToArray();
-        labels=new[]{"Relay 9.3 Stable for ARM64","Relay 9.3 Stable for x64/x86"}.Concat(labels).ToArray();
-        mutexes=new[]{@"Local\Relay.Hyperion.93.Arm64",@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
+        profiles=new[]{"RelayHyperion94DevArm64","RelayHyperion94Dev","RelayHyperion93Arm64","RelayHyperion93"}.Concat(profiles).ToArray();
+        labels=new[]{"Relay 9.4 Dev 2 for ARM64","Relay 9.4 Dev 2 for x64/x86","Relay 9.3 Stable for ARM64","Relay 9.3 Stable for x64/x86"}.Concat(labels).ToArray();
+        mutexes=new[]{@"Local\Relay.Hyperion.94.Dev.Arm64",@"Local\Relay.Hyperion.94.Dev",@"Local\Relay.Hyperion.93.Arm64",@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
 #else
-        profiles=new[]{"RelayHyperion93"}.Concat(profiles).ToArray();
-        labels=new[]{"Relay 9.3 Stable"}.Concat(labels).ToArray();
-        mutexes=new[]{@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
+        profiles=new[]{"RelayHyperion94Dev","RelayHyperion93"}.Concat(profiles).ToArray();
+        labels=new[]{"Relay 9.4 Dev 2","Relay 9.3 Stable"}.Concat(labels).ToArray();
+        mutexes=new[]{@"Local\Relay.Hyperion.94.Dev",@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
 #endif
 #endif
         for(int i=0;i<profiles.Length;i++){

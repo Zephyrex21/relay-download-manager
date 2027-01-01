@@ -91,6 +91,50 @@ class Direct {
         var engine=new Engine(path);
         engine.Data.Connections=4;
         engine.Data.Retries=0;
+        if(mode=="access-denied"){
+            engine.Data.Retries=3;
+            var denied=engine.Add(url,path,"test.bin");
+            engine.Pump();
+            Wait(denied);
+            Require(denied.State=="Failed" && denied.Error.Contains("HTTP 401") && denied.Error.Contains("browser copy"),
+                "Access errors must explain browser fallback");
+            return;
+        }
+        if(mode=="origin-cooldown"){
+            engine.Data.Parallel=1;
+            var first=engine.Add(url,path,"throttled.bin");
+            engine.Pump();
+            Wait(first);
+            Require(first.State=="Failed" && first.RetryAfterTicks>DateTime.UtcNow.Ticks,"Missing server deadline");
+            var peer=engine.Add(new Uri(new Uri(url),"/range").AbsoluteUri,path,"test.bin");
+            engine.Pump();
+            Require(!peer.Busy && peer.State=="Queued" && peer.RetryMessage!="","Origin peer ignored the cooldown");
+            var watch=Stopwatch.StartNew();
+            while(!peer.Busy && peer.State=="Queued" && watch.ElapsedMilliseconds<5000){Thread.Sleep(20);engine.Pump();}
+            Wait(peer);
+            Require(peer.State=="Completed",peer.Error);
+            return;
+        }
+        if(mode=="queue-aging"){
+            engine.Data.Parallel=1;
+            var old=engine.Add(url,path,"test.bin");
+            old.Priority=0;
+            var recent=engine.Add(url,path,"later.bin");
+            recent.Priority=2;
+            old.AddedUtc=DateTime.UtcNow.AddMinutes(-11);
+            engine.Pump();
+            Require(old.Busy && !recent.Busy && old.Priority==0 && old.Events.Contains("Long queue wait"),
+                "An old entry was starved or its configured priority changed");
+            Wait(old);
+            Require(old.State=="Completed",old.Error);
+            var fresh=engine.Add(url,path,"fresh.bin");
+            fresh.Priority=0;
+            engine.Pump();
+            Require(recent.Busy && !fresh.Busy,"A newly queued item bypassed manual priority");
+            Wait(recent);
+            Require(recent.State=="Completed",recent.Error);
+            return;
+        }
         if(mode=="global-share" || mode=="queue-share"){
             engine.Data.Parallel=engine.Data.PerHost=2;
             engine.Data.Adaptive=false;

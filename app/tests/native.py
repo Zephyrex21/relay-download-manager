@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     ext=folder/'Browser'
     source=binary if arch=='arm64' else root/'bin/stable93' if stable else root/'bin/rc' if rc else root/'bin/dev' if dev else root
     shutil.copytree(source/'Browser',ext)
-    host_suffix=('companion93' if stable else 'companion93rc' if rc else 'companion94dev' if dev else 'companion92')+('arm' if arch=='arm64' else '')
+    host_suffix=('companion93' if stable else 'companion93rc' if rc else 'companion94dev4' if dev else 'companion92')+('arm' if arch=='arm64' else '')
     for script in [ext/'worker.js',ext/'popup.js']:
         content=script.read_text(encoding='utf-8-sig')
         assert 'com.relaydownloads.'+host_suffix in content

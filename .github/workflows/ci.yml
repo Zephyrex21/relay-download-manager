@@ -17,7 +17,7 @@ jobs:
   windows:
     runs-on: windows-2022
     env:
-      RELAY_DEV94: ${{ github.head_ref == 'relay/9.4-dev.1-2' }}
+      RELAY_DEV94: ${{ github.head_ref == 'relay/9.4-dev.3-4' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -91,7 +91,7 @@ jobs:
         run: python lab/baseline.py --app app/Relay.exe --out app/bin/lab-smoke.csv --reps 1 --mib 4
       - name: Run browser checks
         run: node app/tests/browser.cjs
-      - name: Check actual Dev 2 Companion and desktop connection on x64 and x86
+      - name: Check actual Dev 4 Companion and desktop connection on x64 and x86
         if: env.RELAY_DEV94 == 'true'
         shell: pwsh
         run: |
@@ -136,11 +136,11 @@ jobs:
         with:
           name: relay-windows
           path: app/bin/releases/
-      - name: Stage verified Dev 2 installers and Companion
+      - name: Stage verified Dev 4 installers and Companion
         if: env.RELAY_DEV94 == 'true'
         shell: pwsh
         run: |
-          $source = 'app/bin/releases/9.4.0-dev.2'
+          $source = 'app/bin/releases/9.4.0-dev.4'
           $output = New-Item -ItemType Directory -Path 'app/bin/dev94'
           $checksums = foreach ($line in Get-Content "$source/SHA256SUMS.txt") {
             $hash,$name = $line -split '\s+',2
@@ -151,10 +151,10 @@ jobs:
             $line
           }
           $checksums | Set-Content -LiteralPath (Join-Path $output.FullName 'SHA256SUMS.txt') -Encoding ascii
-      - name: Upload Dev 2 Windows packages
+      - name: Upload Dev 4 Windows packages
         if: env.RELAY_DEV94 == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: relay-9.4.0-dev.2-x64-x86
+          name: relay-9.4.0-dev.4-x64-x86
           path: app/bin/dev94/
           if-no-files-found: error

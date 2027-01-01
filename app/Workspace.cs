@@ -276,7 +276,7 @@ public partial class Desktop {
             if(state=="Scheduled")sub.Text="Starts "+j.StartUtc.ToLocalTime().ToString("MMM d, HH:mm");
             if(state=="Processing" && media)sub.Text="Assembling or converting the saved media";
             if(state=="Failed")sub.Text=Size(j.Done)+" saved  ·  "+j.Error;
-            if(busy && j.RetryMessage!="")sub.Text=j.RetryMessage;
+            if((busy || state=="Queued") && j.RetryMessage!="")sub.Text=j.RetryMessage;
             sub.ToolTip=sub.Text;
             sub.Foreground=B(gone?(dark?"#F4B861":"#AE620F"):state=="Failed"?"#C04150":muted);
             sub.Visibility=compact&&!card&&!gone&&state!="Failed"&&state!="Scheduled"&&state!="Processing"?Visibility.Collapsed:Visibility.Visible;

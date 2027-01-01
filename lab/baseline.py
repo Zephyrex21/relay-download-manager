@@ -15,6 +15,7 @@ cli.add_argument('--latency-ms',type=int,default=0,help='Added delay per fixture
 cli.add_argument('--limit-kb',type=int,default=0,help='Relay download limit in KiB/s')
 cli.add_argument('--server-kib-per-second',type=int,default=0,help='Fixture throughput per HTTP connection')
 cli.add_argument('--case',choices=['range','ignore','uneven'],help='Run the selected fixture with four configured connections')
+cli.add_argument('--queue-admission',action='store_true',help='Time 20 scheduler passes with 1,500 entries blocked by the per-host limit')
 cli.add_argument('--driver',type=Path,help='Add the experimental .NET x64 driver to the same run')
 cli.add_argument('--host',type=Path,help='Path to the matching x64 .NET host')
 cli.add_argument('--split',action='store_true',help='Run two four-worker prototype policies on normal and uneven inputs')
@@ -47,6 +48,15 @@ with tempfile.TemporaryDirectory(dir=opts.app.resolve().parent) as tmp:
     print('app_sha256', hashlib.sha256(binary.read_bytes()).hexdigest())
     subprocess.run([compiler,'/nologo','/platform:x64','/optimize+','/r:Relay.exe',
                     '/out:measure.exe',here/'LegacyRun.cs'],cwd=root,check=True)
+    if opts.queue_admission:
+        elapsed=[]
+        for i in range(opts.reps+1):
+            value=subprocess.run([root/'measure.exe',root/str(i),'--queue-admission'],
+                                 cwd=root,check=True,capture_output=True,text=True,timeout=60)
+            elapsed.append(float(value.stdout.strip()))
+        opts.out.write_text('wall_ms\n'+'\n'.join(map(str,elapsed[1:]))+'\n')
+        print('queue admission median ms',round(statistics.median(elapsed[1:]),2))
+        raise SystemExit(0)
     with serve(opts.mib,latency_ms=opts.latency_ms,kib_per_second=opts.server_kib_per_second) as (base,digest,requests), opts.out.open('w',newline='') as out:
         print('fixture_sha256',digest)
         writer = csv.writer(out,lineterminator='\n')

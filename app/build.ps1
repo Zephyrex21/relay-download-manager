@@ -32,8 +32,8 @@ try {
             elseif($Stable93){'com.relaydownloads.companion93'}
             elseif($RC -and $Arm64){'com.relaydownloads.companion93rcarm'}
             elseif($RC){'com.relaydownloads.companion93rc'}
-            elseif($Dev -and $Arm64){'com.relaydownloads.companion94devarm'}
-            elseif($Dev){'com.relaydownloads.companion94dev'}else{'com.relaydownloads.companion92arm'}
+            elseif($Dev -and $Arm64){'com.relaydownloads.companion94dev4arm'}
+            elseif($Dev){'com.relaydownloads.companion94dev4'}else{'com.relaydownloads.companion92arm'}
         New-Item -ItemType Directory -Force -Path $browser | Out-Null
         Copy-Item Browser/* -Destination $browser -Force
         foreach($script in 'worker.js','popup.js'){
@@ -53,8 +53,8 @@ try {
             $manifest.version_name='9.3.0-rc.1'
         }elseif($Dev){
             $manifest.name=if($Arm64){'Relay Companion 2 Dev · ARM64'}else{'Relay Companion 2 Dev'}
-            $manifest.version='9.4.0.2'
-            $manifest.version_name=if($Arm64){'9.4.0-dev.2-arm64'}else{'9.4.0-dev.2'}
+            $manifest.version='9.4.0.4'
+            $manifest.version_name=if($Arm64){'9.4.0-dev.4-arm64'}else{'9.4.0-dev.4'}
         }else{
             $manifest.name='Relay Companion 2 ARM64 Preview'
             $manifest.version='9.2.1.1'

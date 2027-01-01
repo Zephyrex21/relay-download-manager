@@ -43,6 +43,7 @@ public partial class Job {
     public const int MaxPieces=256;
     [XmlIgnore] public readonly long[] Written=new long[MaxPieces];
     public DateTime StartUtc, AddedUtc, CompletedUtc;
+    [XmlIgnore] internal DateTime QueuedUtc;
     [XmlIgnore] public DateTime ServerUtc;
     [XmlIgnore] public volatile bool Stop, Busy;
     [XmlIgnore] public long Speed,Peak;
@@ -52,7 +53,13 @@ public partial class Job {
     public string Temp { get { return Path.Combine(Folder, ".relay-" + Id); } }
     public string Piece(int i) { return Path.Combine(Temp, i.ToString() + ".part"); }
     public long Boundary(int i) { return Total / Parts * i + Total % Parts * i / Parts; }
-    public long Existing(int i) { return File.Exists(Piece(i)) ? new FileInfo(Piece(i)).Length : 0; }
+    public long Existing(int i) {
+        var part=new FileInfo(Piece(i));
+        if(!part.Exists)return 0;
+        if((part.Attributes&FileAttributes.ReparsePoint)!=0)
+            throw new InvalidDataException("A saved range is a filesystem link. Restore the original part or start a separate copy.");
+        return part.Length;
+    }
     public void Interrupt() {
         Stop = true;
         lock(Requests) {
@@ -208,11 +215,15 @@ public partial class Engine {
                 j.Done=j.Written[0]=j.HyperionSaved;
             }
             if(j.State!="Completed" && j.Parts>0){
-                if(Directory.Exists(j.Temp))
-                    j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
-                else if(j.Done>0){
-                    j.State="Failed";j.Error="Saved parts unavailable. Reconnect the destination drive.";
-                }
+                try{
+                    if(Directory.Exists(j.Temp)){
+                        if((File.GetAttributes(j.Temp)&FileAttributes.ReparsePoint)!=0)
+                            throw new InvalidDataException("The saved-parts folder is a filesystem link. Restore the original folder or start a separate copy.");
+                        j.Done=Enumerable.Range(0,j.Parts).Sum(i=>j.Written[i]=j.Existing(i));
+                    }else if(j.Done>0)throw new IOException("Saved parts unavailable. Reconnect the destination drive.");
+                }catch(InvalidDataException ex){j.State="Failed";j.Error=ex.Message;}
+                catch(IOException ex){j.State="Failed";j.Error=Explain(ex);}
+                catch(UnauthorizedAccessException ex){j.State="Failed";j.Error=Explain(ex);}
             }
         }
     }
@@ -427,7 +438,12 @@ public partial class Engine {
             if((automatic || Data.SkipDuplicates) && Data.Items.Concat(Data.History).Any(j=>j.Url==url.AbsoluteUri && HasDownloadCopy(j)))
                 return null;
             if(media!=null)name=Path.ChangeExtension(String.IsNullOrWhiteSpace(name)?Path.GetFileName(url.AbsolutePath):name,MediaPlan.Extension(url,media));
-            var added=Insert(url.AbsoluteUri,Data.Folder,automatic?name:null,null,Data.DefaultQueue,Data.HoldBrowser);
+            RoutePreview plan=null;
+            if(automatic && media==null && Data.DownloadRules.Any(rule=>rule.Enabled)){
+                var sizes=length<0?null:new Dictionary<string,long>{{url.AbsoluteUri,length}};
+                plan=PreviewRules(new[]{url},Data.Folder,name,Data.DefaultQueue,false,sizes)[0];
+            }
+            var added=Insert(url.AbsoluteUri,Data.Folder,automatic?name:null,null,Data.DefaultQueue,Data.HoldBrowser,plan);
             added.BrowserRequestId=requestId;
             added.BrowserObserved=automatic;
             added.BrowserLength=automatic?length:-1;
@@ -534,31 +550,73 @@ public partial class Engine {
     public void Resume(Job j) {
         lock(gate) {
             if(!j.Busy && (j.State=="Paused" || j.State=="Failed" || j.State=="Scheduled")) {
-                j.Stop=false; j.Error=null; j.State="Queued"; Save();
+                j.Stop=false; j.Error=null; j.QueuedUtc=DateTime.UtcNow; j.State="Queued"; Save();
             }
         }
     }
     public void Pump() {
         lock(gate) {
             if(closing) return;
-            foreach(var j in Data.Items.Where(x=>x.State=="Scheduled" && x.StartUtc<=DateTime.UtcNow)) j.State="Queued";
+            DateTime utc=DateTime.UtcNow;
+            foreach(var j in Data.Items.Where(x=>x.State=="Scheduled" && x.StartUtc<=utc)){
+                j.QueuedUtc=j.StartUtc;j.State="Queued";
+            }
             DateTime now=DateTime.Now;
             foreach(var j in Data.Items.Where(x=>x.Busy && !x.Stop && x.State=="Downloading" && !Rule(x.Group).Open(now))){
                 j.WindowPaused=true;j.Interrupt();
             }
             int slots=Data.Parallel-Data.Items.Count(j=>j.Busy);
             if(slots<=0)return;
-            foreach(var j in Data.Items.Where(x=>x.State=="Queued" && !x.Busy).Reverse().OrderByDescending(x=>x.Priority)) {
+            var active=Data.Items.Where(j=>j.Busy).ToArray();
+            var groups=active.GroupBy(j=>j.Group??"").ToDictionary(g=>g.Key,g=>g.Count());
+            var hosts=Data.PerHost<Data.Parallel
+                ?active.GroupBy(j=>new Uri(j.RequestUrl).Host,StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g=>g.Key,g=>g.Count(),StringComparer.OrdinalIgnoreCase)
+                :null;
+            var openQueues=new Dictionary<string,QueueRule>();
+            foreach(var rule in Data.Queues)
+                if(!openQueues.ContainsKey(rule.Name??""))openQueues.Add(rule.Name??"",rule.Open(now)?rule:null);
+            var fallback=openQueues[Data.Queues[0].Name??""];
+            if(!openQueues.Values.Any(q=>q!=null))return;
+            Func<string,QueueRule> available=group=>{
+                QueueRule rule;
+                if(!openQueues.TryGetValue(group??"",out rule))rule=fallback;
+                return rule!=null && CountIn(groups,group??"")<rule.Slots?rule:null;
+            };
+            var waiting=new[]{new List<Job>(),new List<Job>(),new List<Job>()};
+            for(int i=Data.Items.Count-1;i>=0;i--){
+                var j=Data.Items[i];
+                if(j.State!="Queued" || j.Busy || available(j.Group)==null)continue;
+                long shared=originCooldowns.Count>0?OriginCooldown(new Uri(j.RequestUrl),utc):0;
+                Interlocked.Exchange(ref j.SharedRetryTicks,shared);
+                if(Interlocked.Read(ref j.RetryAfterTicks)>utc.Ticks || shared>utc.Ticks)continue;
+                if(hosts!=null && CountIn(hosts,new Uri(j.RequestUrl).Host)>=Data.PerHost)continue;
+                waiting[QueuePriority(j,utc)].Add(j);
+            }
+            for(int priority=2;priority>=0;priority--)
+            foreach(var j in waiting[priority]) {
                 if(slots<=0)break;
-                var rule=Rule(j.Group);
-                if(!rule.Open(now)||Data.Items.Count(x=>x.Busy && x.Group==j.Group)>=rule.Slots)continue;
-                if(Data.PerHost<Data.Parallel && Data.Items.Count(x=>x.Busy && String.Equals(new Uri(x.RequestUrl).Host,new Uri(j.RequestUrl).Host,StringComparison.OrdinalIgnoreCase))>=Data.PerHost)continue;
-                slots--;j.ActiveQueue=rule;j.WindowPaused=false;j.Stop=false;j.NextWrite=0;
+                var rule=available(j.Group);
+                if(rule==null)continue;
+                string host=hosts==null?null:new Uri(j.RequestUrl).Host;
+                if(host!=null && CountIn(hosts,host)>=Data.PerHost)continue;
+                if(host!=null)hosts[host]=CountIn(hosts,host)+1;
+                groups[j.Group??""]=CountIn(groups,j.Group??"")+1;
+                slots--;j.ActiveQueue=rule;j.WindowPaused=false;j.Stop=false;j.NextWrite=0;j.QueuedUtc=utc;
                 Job target=j;
-                j.Record("Started transfer");j.Busy=true; j.State="Downloading";
+                j.Record(priority>j.Priority?"Started transfer · Long queue wait":"Started transfer");
+                j.Busy=true;j.State="Downloading";
                 new Thread(()=>Run(target)){IsBackground=true}.Start();
             }
         }
+    }
+    static int CountIn(Dictionary<string,int> counts,string key){
+        int count;return counts.TryGetValue(key,out count)?count:0;
+    }
+    static int QueuePriority(Job job,DateTime now){
+        var since=job.QueuedUtc==DateTime.MinValue?job.AddedUtc:job.QueuedUtc;
+        int age=since==DateTime.MinValue?0:(int)Math.Max(0,Math.Min(2,(now-since).TotalMinutes/5));
+        return Math.Min(2,Math.Max(0,job.Priority)+age);
     }
     public void Shutdown() {
         lock(gate) {
@@ -570,7 +628,7 @@ public partial class Engine {
     readonly object networkGate=new object();
     int networkCount;
     void Fetch(Job j,long start,long end,string validator,Action<HttpWebResponse> consume,Uri address=null,string cachedTag=null) {
-        WaitForServer(j);
+        WaitForServer(j,address);
         lock(networkGate){
             while(networkCount>=Math.Max(1,Data.MaxNetwork)){
                 j.Check();Monitor.Wait(networkGate,150);
@@ -609,8 +667,12 @@ public partial class Engine {
             try{
                 if(response!=null && cachedTag!=null && (int)response.StatusCode==304){consume(response);return;}
                 if(response!=null && ((int)response.StatusCode==429 || (int)response.StatusCode==503)){
-                    var until=RetryAfter(response.Headers["Retry-After"],DateTime.UtcNow);
+                    var now=DateTime.UtcNow;
+                    var until=RetryAfter(response.Headers["Retry-After"],now);
+                    bool limited=(int)response.StatusCode==429;
+                    if(limited && until<=now)until=now.AddMilliseconds(750);
                     lock(gate){
+                        if(limited)RememberOriginCooldown(response.ResponseUri,now,until);
                         if(until.Ticks>j.RetryAfterTicks){
                             Interlocked.Exchange(ref j.RetryAfterTicks,until.Ticks);
                             if(j.Busy)Save();
@@ -691,9 +753,17 @@ public partial class Engine {
         while(count!=0) {
             j.Check();
             int block=progress && (Data.LimitKB>0 || Data.LimitWindow || j.LimitKB>0 || (j.ActiveQueue!=null && j.ActiveQueue.LimitKB>0))?16384:buf.Length;
-            int n=src.Read(buf,0,count<0?block:(int)Math.Min(block,count));
+            int n;
+            try{n=src.Read(buf,0,count<0?block:(int)Math.Min(block,count));}
+            catch(IOException ex){
+                if(!progress)throw;
+                throw new TransferReadFailure("The server stopped sending data. Retry to continue verified ranges.",ex);
+            }
             if(n==0) {
-                if(count>0) throw new EndOfStreamException("Connection ended early.");
+                if(count>0){
+                    if(progress)throw new TransferReadFailure("The connection ended before the expected bytes arrived. Retry to continue verified ranges.");
+                    throw new EndOfStreamException("A saved part ended early. Check the destination drive or recover a separate copy.");
+                }
                 break;
             }
             if(progress){
@@ -716,16 +786,15 @@ public partial class Engine {
                 j.Check();
                 var web=e as WebException;
                 int status=0;
-                if(web!=null && web.Response is HttpWebResponse){
-                    status=(int)((HttpWebResponse)web.Response).StatusCode;
-                    if(status>=400 && status<500 && status!=408 && status!=429)throw;
-                }
-                if(i>=Data.Retries || !(e is WebException || e is IOException)) throw;
+                var response=web==null?null:web.Response as HttpWebResponse;
+                if(response!=null)status=(int)response.StatusCode;
+                if(i>=Data.Retries || !(e is TransferReadFailure || IsTransient(web,status)))throw;
                 int spread=(int)((uint)(j.Id??"").GetHashCode()%125);
                 long next=DateTime.UtcNow.AddMilliseconds(Math.Min(30000,(500<<Math.Min(6,i))+spread)).Ticks;
                 lock(j.RateLock)if(j.RetryTicks<next)Interlocked.Exchange(ref j.RetryTicks,next);
                 if(j.Done>0 && j.Validator==null)throw;
-                j.Record("Retry "+(i+1)+" of "+Data.Retries+(status==429 || status==503?" · Server requested backoff":""));
+                j.Record("Retry "+(i+1)+" of "+Data.Retries+(status==429 || status==503?" · Server requested backoff":
+                    e is TransferReadFailure || web!=null && web.Status==WebExceptionStatus.Timeout?" · No data from server":""));
                 while(DateTime.UtcNow.Ticks<next){j.Check();Thread.Sleep(100);}
                 if(web!=null && web.Response==null){
                     // Avoid burning the entire retry budget during a short outage.
@@ -1055,7 +1124,7 @@ public partial class Engine {
                     if((File.GetAttributes(j.Temp)&FileAttributes.ReparsePoint)==0)
                         File.Delete(Path.Combine(j.Temp,"assembled.tmp"));
                 }
-            }catch(IOException){}catch(UnauthorizedAccessException){}
+            }catch(InvalidDataException){}catch(IOException){}catch(UnauthorizedAccessException){}
         } finally {
             lock(gate) {
                 j.Speed=0;j.ReservedBytes=0;j.RetryTicks=0;
