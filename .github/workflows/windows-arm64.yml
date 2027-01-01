@@ -24,7 +24,7 @@ jobs:
     env:
       RELAY_ARM64_DEV: ${{ github.event_name == 'pull_request' || inputs.configuration == 'dev' }}
       RELAY_RC94: ${{ github.head_ref == 'release/9.4.0-rc.1' }}
-      RELAY_STABLE94: ${{ github.head_ref == 'release/9.4.0' }}
+      RELAY_STABLE94: ${{ github.head_ref == 'release/9.4.0' || github.head_ref == 'design/relay-brand-refresh' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -101,6 +101,6 @@ jobs:
           $checksums | Set-Content -LiteralPath (Join-Path $output.FullName 'SHA256SUMS.txt') -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.RELAY_STABLE94 == 'true' && 'relay-9.4.0-arm64' || env.RELAY_RC94 == 'true' && 'relay-9.4.0-rc.1-arm64' || env.RELAY_ARM64_DEV == 'true' && 'relay-windows-arm64-dev' || 'relay-windows-arm64-preview' }}
+          name: ${{ env.RELAY_STABLE94 == 'true' && 'relay-9.4.1-arm64' || env.RELAY_RC94 == 'true' && 'relay-9.4.0-rc.1-arm64' || env.RELAY_ARM64_DEV == 'true' && 'relay-windows-arm64-dev' || 'relay-windows-arm64-preview' }}
           path: app/bin/arm64-preview/
           if-no-files-found: error

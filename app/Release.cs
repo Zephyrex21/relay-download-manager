@@ -4,7 +4,7 @@ using System.Reflection;
 
 internal static class Release {
 #if RELAY_STABLE94
-    public const string Version="9.4.0";
+    public const string Version="9.4.1";
     public const string Label=Version;
 #if ARM64_PREVIEW
     public const string Profile="RelayHyperion94Arm64";

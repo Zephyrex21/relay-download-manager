@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
         refs=['/r:'+str(net/'WPF'/(name+'.dll')) for name in ('WindowsBase','PresentationCore','PresentationFramework')]
         defines=f'V{version};FROM{legacy}'+(';COPY82' if copy82 and version==90 else '')
         if version==90 and os.environ.get('RELAY_DEV94')=='true':
-            defines+=';DEV94'
+            defines+=';STABLE94' if os.environ.get('RELAY_STABLE94')=='true' else ';DEV94'
         subprocess.run([net/'csc.exe','/nologo','/platform:'+('x64' if version==legacy and legacy!=82 else arch),'/out:check.exe','/r:Relay.exe','/r:System.Xaml.dll',*refs,'/define:'+defines,root/'tests/Upgrade.cs'],cwd=test,check=True)
         args=[data,Path(tmp)/'copied-library'] if copy82 and version==90 else [data]
         subprocess.run([test/'check.exe',*args],cwd=test,check=True,timeout=30)

@@ -29,12 +29,19 @@ public partial class Desktop {
         return new LinearGradientBrush((Color)ColorConverter.ConvertFromString(a),(Color)ColorConverter.ConvertFromString(b),angle);
     }
     static FrameworkElement Logo(){
-        var canvas=new Canvas{Width=64,Height=64};
-        var plate=Box(null,"#172544",15);plate.Width=64;plate.Height=64;
+        var canvas=new Canvas{Width=100,Height=100};
+        var plate=new Shapes.Rectangle{Width=96,Height=96,RadiusX=25,RadiusY=25,Fill=B("#101827")};
+        Canvas.SetLeft(plate,2);
+        Canvas.SetTop(plate,2);
         canvas.Children.Add(plate);
-        canvas.Children.Add(new Shapes.Path{Fill=B("#F7FAFF"),Data=Shape("F0 M16 13H33C42 13 47 19 47 26C47 34 42 39 33 39H26V51H16ZM26 22V30H33C36 30 38 29 38 26C38 23 36 22 33 22Z")});
-        canvas.Children.Add(new Shapes.Path{Fill=B("#45D9F5"),Data=Shape("M29 35H39L45 41V35H53V53H35V45H41Z")});
+        canvas.Children.Add(LogoPath("M74 29 A32 32 0 1 1 26 30","#364D71",5));
+        canvas.Children.Add(LogoPath("M74 29 A32 32 0 0 1 79 65","#51D9F8",5));
+        canvas.Children.Add(LogoPath("M50 23 V61 M34 46 L50 63 L66 46","#FFFFFF",9));
         return new Viewbox{Child=canvas,Width=37,Height=37};
+    }
+    static Shapes.Path LogoPath(string geometry,string color,double width){
+        return new Shapes.Path{Data=Shape(geometry),Stroke=B(color),StrokeThickness=width,
+            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};
     }
     static Border Tile(string icon,string color,double size=28){
         var b=Box(Icon(icon,"#FEFFFF",size*.67),color,size*.27);

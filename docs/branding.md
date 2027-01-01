@@ -1,18 +1,13 @@
-# Relay visual identity
+# Relay Flux visual identity
 
-The Relay mark combines an R monogram with a directional transfer arrow. Its compact, flat silhouette is designed for small Windows and browser icons.
-
-- Midnight: `#172544`
-- Frost: `#F7FAFF`
-- Signal cyan: `#45D9F5`
+The Relay Flux mark uses a white download arrow, a slate orbit and a cyan accent on a midnight plate. Keep the original geometry and transparent corners at all sizes.
 
 ## Assets
 
-- `website/assets/relay.svg`: vector master used in website navigation, favicon, release UI, privacy page and README.
-- `app/Surface.cs`, `Logo()`: matching WPF geometry. Keep its paths, fill rule and colors in sync with the vector master. Desktop window icons also use `RenderLogo()`.
-- `app/Relay.ico`: Windows executable and installer icon, with 16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 pixel images.
-- `app/Browser/icon-16.png`, `icon-32.png`, `icon.png` (48 px), `icon-128.png`: transparent PNG companion icons exported from the vector master.
+- [SVG master](../website/assets/relay.svg) for the website, favicon, README and release dialogs.
+- `app/Surface.cs` mirrors the SVG in WPF for the desktop and its window icon.
+- `app/Relay.ico` provides Windows executable, installer, uninstall entry, taskbar, tray and shortcut icons. It contains 16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 px images.
+- The Companion PNGs in `app/Browser` are transparent 16, 32, 48 and 128 px exports. The extension key, permissions and native host registrations stay the same.
+- The current website and help-center screenshots use the Windows desktop fixture. Historical release files retain their original branding.
 
-Keep the original browser extension key, manifest identity and native host registrations. Review light/dark backgrounds and 16px recognition. Windows setup, taskbar/tray, Companion toolbar and package checks must be validated on Windows before publishing a new package version.
-
-Published 9.4.0 artifacts are immutable historical release assets; ship the refresh in a new maintenance release after validation. Refresh website and guide screenshots with actual newly built UI rather than editing historical screenshots. 
+To refresh the Windows icon and desktop guide captures, run `python app/tests/run.py --ui --visual --stable94 --guide 3` on Windows. Match the SVG in the WPF renderer before generating these assets.

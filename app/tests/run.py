@@ -94,6 +94,8 @@ with tempfile.TemporaryDirectory() as tmp:
         print('PASS internet zone marker')
     if '--ui' in sys.argv:
         app=folder/'desktop-check.exe'
+        if '--stable94' in sys.argv:
+            bridge.append('/define:RELAY_STABLE94')
         if '--hyperion-ui' in sys.argv:
             import shutil
             worker=root/'bin/sample'/arch
