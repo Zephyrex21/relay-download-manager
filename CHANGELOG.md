@@ -1,5 +1,10 @@
 # Changes
 
+## 9.4.1 · Relay Flux
+
+- Apply the approved Relay Flux identity across desktop, installers, Companion, the website and the current Help captures.
+- Preserve the Relay 9.4 profile, transfer behavior and Companion identity. [Release notes](docs/9.4.1.md)
+
 ## 9.4.0 · Hyperion Stable with Companion
 
 - Explain range support, connection recommendations and engine selection before starting a transfer.

@@ -4,7 +4,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 preview_version = '9.2.1-arm64.1'
-stable_version = '9.4.0'
+stable_version = '9.4.1'
 rc_version = '9.3.0-rc.1'
 base = 'https://github.com/Zephyrex21/relay-download-manager/releases/download/'
 readme = (root/'README.md').read_text(encoding='utf8')
@@ -85,22 +85,22 @@ class History(HTMLParser):
 
 history=History()
 history.feed((root/"website/index.html").read_text(encoding="utf8"))
-assert list(history.entries)==["9.3.0",rc_version,preview_version,"9.2.0","9.1.0","9.1.0-rc.1","9.0.0",*(f"9.0.0-dev.{i}" for i in range(7,0,-1)),"8.2.0","8.2.0-beta.1","8.1.0-beta.1","8.0.0"]
+assert list(history.entries)==["9.4.0","9.3.0",rc_version,preview_version,"9.2.0","9.1.0","9.1.0-rc.1","9.0.0",*(f"9.0.0-dev.{i}" for i in range(7,0,-1)),"8.2.0","8.2.0-beta.1","8.1.0-beta.1","8.0.0"]
 for label,links in history.entries.items():
     if label in {"9.0.0-dev.3","9.0.0-dev.4","9.0.0-dev.5"}:
         assert len(links)==1 and links[0].startswith("https://github.com/Zephyrex21/relay-download-manager/tree/")
         history.sources.append(links[0])
         continue
     arches=["arm64"] if label==preview_version else ["x64","x86"] if label.startswith(("9.","8.2.")) else ["x64"]
-    if label in {rc_version,"9.3.0"}:
+    if label in {rc_version,"9.4.0","9.3.0"}:
         arches.append("arm64")
     kinds=["Setup"] if label.startswith("9.") else ["Setup","Standalone"]
     files=[f"Relay-{label}-{arch}-{kind}.exe" for arch in arches for kind in kinds]
     if label=="8.1.0-beta.1":
         files=["Relay-Setup.exe","Relay.exe"]
-    if label in {rc_version,preview_version,"9.3.0","9.2.0","9.1.0","9.1.0-rc.1"}:
+    if label in {rc_version,preview_version,"9.4.0","9.3.0","9.2.0","9.1.0","9.1.0-rc.1"}:
         files.append(f"Relay-Companion-{label}.zip")
-    if label in {rc_version,"9.3.0"}:
+    if label in {rc_version,"9.4.0","9.3.0"}:
         files.append(f"Relay-Companion-{label}-arm64.zip")
     files.append("SHA256SUMS.txt")
     wanted=[f"{base}v{label}/{name}" for name in files]
@@ -112,7 +112,7 @@ print("PASS previous releases and three development snapshots")
 page = (root/'website/index.html').read_text(encoding='utf8')
 preview = page.split('id="hyperion"', 1)[1].split('</section>', 1)[0]
 assert stable_version in preview and 'data-version="stable"' in preview
-assert 'docs/9.4.0.md#validation-and-known-limitations' in preview
+assert 'docs/9.4.1.md#validation-and-known-limitations' in preview
 assert f'<span>{stable_version} Stable</span>' in page.split('id="preview"', 1)[0]
 print("PASS current hero and Hyperion release verification")
 
