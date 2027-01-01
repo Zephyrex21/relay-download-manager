@@ -16,6 +16,7 @@ cli.add_argument('--limit-kb',type=int,default=0,help='Relay download limit in K
 cli.add_argument('--server-kib-per-second',type=int,default=0,help='Fixture throughput per HTTP connection')
 cli.add_argument('--case',choices=['range','ignore','uneven'],help='Run the selected fixture with four configured connections')
 cli.add_argument('--queue-admission',action='store_true',help='Time 20 scheduler passes with 1,500 entries blocked by the per-host limit')
+cli.add_argument('--queue-saturated',action='store_true',help='Time 800 passes with 20,000 waiting jobs and no free slot')
 cli.add_argument('--driver',type=Path,help='Add the experimental .NET x64 driver to the same run')
 cli.add_argument('--host',type=Path,help='Path to the matching x64 .NET host')
 cli.add_argument('--split',action='store_true',help='Run two four-worker prototype policies on normal and uneven inputs')
@@ -48,10 +49,11 @@ with tempfile.TemporaryDirectory(dir=opts.app.resolve().parent) as tmp:
     print('app_sha256', hashlib.sha256(binary.read_bytes()).hexdigest())
     subprocess.run([compiler,'/nologo','/platform:x64','/optimize+','/r:Relay.exe',
                     '/out:measure.exe',here/'LegacyRun.cs'],cwd=root,check=True)
-    if opts.queue_admission:
+    if opts.queue_admission or opts.queue_saturated:
+        scenario='--queue-saturated' if opts.queue_saturated else '--queue-admission'
         elapsed=[]
         for i in range(opts.reps+1):
-            value=subprocess.run([root/'measure.exe',root/str(i),'--queue-admission'],
+            value=subprocess.run([root/'measure.exe',root/str(i),scenario],
                                  cwd=root,check=True,capture_output=True,text=True,timeout=60)
             elapsed.append(float(value.stdout.strip()))
         opts.out.write_text('wall_ms\n'+'\n'.join(map(str,elapsed[1:]))+'\n')

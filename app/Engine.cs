@@ -558,14 +558,18 @@ public partial class Engine {
         lock(gate) {
             if(closing) return;
             DateTime utc=DateTime.UtcNow;
-            foreach(var j in Data.Items.Where(x=>x.State=="Scheduled" && x.StartUtc<=utc)){
-                j.QueuedUtc=j.StartUtc;j.State="Queued";
+            DateTime now=utc.ToLocalTime();
+            int slots=Data.Parallel;
+            foreach(var j in Data.Items){
+                if(j.State=="Scheduled" && j.StartUtc<=utc){
+                    j.QueuedUtc=j.StartUtc;j.State="Queued";
+                }
+                if(!j.Busy)continue;
+                slots--;
+                if(!j.Stop && j.State=="Downloading" && !Rule(j.Group).Open(now)){
+                    j.WindowPaused=true;j.Interrupt();
+                }
             }
-            DateTime now=DateTime.Now;
-            foreach(var j in Data.Items.Where(x=>x.Busy && !x.Stop && x.State=="Downloading" && !Rule(x.Group).Open(now))){
-                j.WindowPaused=true;j.Interrupt();
-            }
-            int slots=Data.Parallel-Data.Items.Count(j=>j.Busy);
             if(slots<=0)return;
             var active=Data.Items.Where(j=>j.Busy).ToArray();
             var groups=active.GroupBy(j=>j.Group??"").ToDictionary(g=>g.Key,g=>g.Count());
@@ -627,14 +631,26 @@ public partial class Engine {
     }
     readonly object networkGate=new object();
     int networkCount;
-    void Fetch(Job j,long start,long end,string validator,Action<HttpWebResponse> consume,Uri address=null,string cachedTag=null) {
-        WaitForServer(j,address);
-        lock(networkGate){
-            while(networkCount>=Math.Max(1,Data.MaxNetwork)){
-                j.Check();Monitor.Wait(networkGate,150);
+    // Claim Standard requests and Hyperion worker slots from the same budget.
+    int ClaimNetwork(Job j,int desired,Uri address=null){
+        while(true){
+            WaitForServer(j,address);
+            lock(networkGate){
+                j.Check();
+                int free=Math.Max(1,Data.MaxNetwork)-networkCount;
+                if(free>0){
+                    int count=Math.Min(desired,free);
+                    networkCount+=count;
+                    return count;
+                }
+                // A peer can report a cooldown while a request is waiting for
+                // capacity. Recheck it outside this lock before claiming slots.
+                Monitor.Wait(networkGate,150);
             }
-            networkCount++;
         }
+    }
+    void Fetch(Job j,long start,long end,string validator,Action<HttpWebResponse> consume,Uri address=null,string cachedTag=null) {
+        ClaimNetwork(j,1,address);
         try{Request(j,start,end,validator,consume,address,cachedTag);}
         finally{lock(networkGate){networkCount--;Monitor.PulseAll(networkGate);}}
     }

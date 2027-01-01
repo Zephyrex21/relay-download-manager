@@ -72,6 +72,7 @@ const [root,origin,arch,denied]=process.argv.slice(2);
     assert.equal(await page.textContent('#filename'),'sample.pdf');
     assert(!(await page.textContent('#receipt')).includes('private'));
     await page.waitForFunction(()=>document.querySelector('#queueState').textContent.includes('Paused'));
+    assert.notEqual(await page.locator('#liveProgress').getAttribute('value'),null,'Unknown paused progress must be determinate');
     await page.evaluate(()=>{
       const native = chrome.runtime.sendNativeMessage.bind(chrome.runtime);
       window.statusRequests=0;

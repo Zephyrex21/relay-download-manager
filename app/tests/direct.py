@@ -28,11 +28,11 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copyfile(app/'bin/sample'/arch/'Relay.Hyperion.exe',root/'Relay.Hyperion.exe')
     subprocess.run([*csc,'/nologo','/platform:'+arch,'/r:Relay.exe','/out:direct.exe',app/'tests/Direct.cs'],cwd=root,check=True)
 
-    def run(folder,url,mode):
+    def run(folder,url,mode,*extra):
         print(arch,mode,flush=True)
         # Isolate the code page change from the caller's console.
         flags=subprocess.CREATE_NO_WINDOW if mode=='utf8' else 0
-        subprocess.run([root/'direct.exe',folder,url,mode],cwd=root,check=True,timeout=90,creationflags=flags)
+        subprocess.run([root/'direct.exe',folder,url,mode,*extra],cwd=root,check=True,timeout=90,creationflags=flags)
 
     if args.migration:
         # Extract the original desktop and its matching worker from the actual
@@ -200,6 +200,10 @@ class Extract {
                     finally:
                         with worker.open('r+b') as stream:
                             stream.truncate(length)
+                elif mode=='origin-cooldown':
+                    with serve(4) as (alternate,alternate_digest,_):
+                        run(folder,url,mode,alternate+'/range')
+                        assert hashlib.sha256((folder/'throttled (2).bin').read_bytes()).hexdigest()==alternate_digest
                 else:
                     run(folder,url,mode)
                 if mode in ('staged','corrupt','missing-part','worker-mismatch'):

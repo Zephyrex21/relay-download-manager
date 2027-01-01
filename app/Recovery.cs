@@ -56,7 +56,8 @@ public partial class Engine {
                 throw new InvalidOperationException("Pause the original transfer first.");
             var url=Parse(text);
             var copy=Insert(url.AbsoluteUri,original.Folder,original.Name,null,original.Group,false);
-            if(url.Host.Equals(Parse(original.RequestUrl).Host,StringComparison.OrdinalIgnoreCase))
+            if(url.GetLeftPart(UriPartial.Authority).Equals(Parse(original.RequestUrl).GetLeftPart(UriPartial.Authority),
+                StringComparison.OrdinalIgnoreCase))
                 copy.RetryAfterTicks=original.RetryAfterTicks;
             copy.RecoveryCopy=true;copy.Expected=original.Expected;copy.LimitKB=original.LimitKB;copy.Priority=original.Priority;
             copy.Note=original.Note;
