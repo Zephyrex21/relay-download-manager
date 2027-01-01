@@ -30,12 +30,10 @@ public partial class Desktop {
     }
     static FrameworkElement Logo(){
         var canvas=new Canvas{Width=64,Height=64};
-        var plate=Box(null,blue,16);plate.Width=64;plate.Height=64;
-        plate.Background=Wash("#60D9FF","#3841D9",63);
-        ((LinearGradientBrush)plate.Background).GradientStops.Add(new GradientStop(Color.FromRgb(41,124,255),.46));
+        var plate=Box(null,"#172544",15);plate.Width=64;plate.Height=64;
         canvas.Children.Add(plate);
-        canvas.Children.Add(new Shapes.Path{Fill=Wash("#ABF4FF","#43D8EA"),Data=Shape("M9 26 Q10 21 15 24 L32 40 49 24 Q54 21 55 26 L55 34 Q55 36 53 38 L35 55 Q32 58 29 55 L11 38 Q9 36 9 34Z")});
-        canvas.Children.Add(new Shapes.Path{Fill=B("#FEFFFF"),Data=Shape("M27 12 Q27 8 31 8 H33 Q37 8 37 12 V25 L44 18 Q47 15 50 18 Q54 22 50 25 L35 40 Q32 43 29 40 L14 25 Q10 21 14 18 Q17 15 20 18 L27 25Z")});
+        canvas.Children.Add(new Shapes.Path{Fill=B("#F7FAFF"),Data=Shape("F0 M16 13H33C42 13 47 19 47 26C47 34 42 39 33 39H26V51H16ZM26 22V30H33C36 30 38 29 38 26C38 23 36 22 33 22Z")});
+        canvas.Children.Add(new Shapes.Path{Fill=B("#45D9F5"),Data=Shape("M29 35H39L45 41V35H53V53H35V45H41Z")});
         return new Viewbox{Child=canvas,Width=37,Height=37};
     }
     static Border Tile(string icon,string color,double size=28){
