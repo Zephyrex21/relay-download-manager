@@ -1,5 +1,12 @@
 # Changes
 
+## 9.4.0 · Hyperion Stable with Companion
+
+- Explain range support, connection recommendations and engine selection before starting a transfer.
+- Apply queue and destination rules to eligible Companion handoffs, recognize archived duplicates and give long-waiting jobs a turn.
+- Add bounded, origin-aware recovery and clearer guidance for expired links, interrupted reads and local storage failures.
+- Preserve adaptive transfer and scheduler improvements and keep install profiles separate for rollback. [Release notes and upgrade checklist](docs/9.4.0.md)
+
 ## 9.4.0 RC1 · Feature freeze
 
 - Package the integrated Dev 1–6 implementations in an isolated 9.4 RC1 profile. Keep the stable install and its library available for rollback.

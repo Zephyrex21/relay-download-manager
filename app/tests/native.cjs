@@ -37,7 +37,7 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       assert(await page.locator('#streamFormat option[value=mp4]').isDisabled());
       assert.match(await page.textContent('#streamAvailability'),/Original format only/);
     }
-    await page.getByRole('button',{name:'Open Relay'}).click();
+    await page.getByRole('button',{name:'Open Relay'}).press('Enter');
     await page.waitForFunction(()=>document.querySelector('#connection').dataset.ready==='true');
     await page.emulateMedia({colorScheme:'dark'});
     assert.equal(await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor),'rgb(16, 23, 38)');

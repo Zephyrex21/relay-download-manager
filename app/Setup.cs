@@ -301,8 +301,8 @@ class RelaySetup {
                 var title=new Label{Text="Install Relay",Font=new Font("Segoe UI",17,FontStyle.Bold),ForeColor=Color.FromArgb(23,33,58),Bounds=new Rectangle(83,26,423,44)};
 #if RELAY_RC || RELAY_RC94
                 var info=new Label{Text="Installs alongside Relay Stable. On first launch, you can copy your existing library into the separate RC1 profile.",Bounds=new Rectangle(29,87,471,51)};
-#elif RELAY_STABLE93
-                var info=new Label{Text="Installs alongside earlier versions. On first launch, you can copy your existing library into Relay 9.3.",Bounds=new Rectangle(29,87,471,51)};
+#elif RELAY_STABLE93 || RELAY_STABLE94
+                var info=new Label{Text="Installs alongside earlier versions. On first launch, you can copy your existing library into Relay "+Release.Version+".",Bounds=new Rectangle(29,87,471,51)};
 #elif RELAY_DEV
                 var info=new Label{Text="Installs alongside Relay Stable. On first launch, you can copy your previous library into the separate 9.4 Dev profile.",Bounds=new Rectangle(29,87,471,51)};
 #else

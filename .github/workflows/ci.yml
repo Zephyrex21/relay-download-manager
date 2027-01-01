@@ -12,14 +12,16 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   windows:
     runs-on: windows-2022
     env:
-      RELAY_DEV94: ${{ github.head_ref == 'relay/9.4-dev.5-6' || github.head_ref == 'release/9.4.0-rc.1' }}
+      RELAY_DEV94: ${{ github.head_ref == 'relay/9.4-dev.5-6' || github.head_ref == 'release/9.4.0-rc.1' || github.head_ref == 'release/9.4.0' }}
       RELAY_RC94: ${{ github.head_ref == 'release/9.4.0-rc.1' }}
-      RELAY_PACKAGE94: ${{ github.head_ref == 'release/9.4.0-rc.1' && '9.4.0-rc.1' || '9.4.0-dev.6' }}
+      RELAY_STABLE94: ${{ github.head_ref == 'release/9.4.0' }}
+      RELAY_PACKAGE94: ${{ github.head_ref == 'release/9.4.0' && '9.4.0' || github.head_ref == 'release/9.4.0-rc.1' && '9.4.0-rc.1' || '9.4.0-dev.6' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,11 +38,12 @@ jobs:
         shell: pwsh
         run: |
           $candidate = $env:RELAY_RC94 -eq 'true'
-          ./build-hyperion.ps1 -RC94:$candidate -Dev:($env:RELAY_DEV94 -eq 'true' -and !$candidate)
+          $stable = $env:RELAY_STABLE94 -eq 'true'
+          ./build-hyperion.ps1 -Stable94:$stable -RC94:$candidate -Dev:($env:RELAY_DEV94 -eq 'true' -and !$candidate -and !$stable)
       - name: Verify both architectures and installer payloads
         shell: pwsh
         run: |
-          [string[]]$variant = if ($env:RELAY_RC94 -eq 'true') { @('--rc94') } elseif ($env:RELAY_DEV94 -eq 'true') { @('--dev') } else { @() }
+          [string[]]$variant = if ($env:RELAY_STABLE94 -eq 'true') { @('--stable94') } elseif ($env:RELAY_RC94 -eq 'true') { @('--rc94') } elseif ($env:RELAY_DEV94 -eq 'true') { @('--dev') } else { @() }
           python app/tests/packages.py @variant
       - name: Test the sample through the desktop entry point and setup
         run: python app/tests/preview.py
@@ -50,10 +53,19 @@ jobs:
         run: python app/tests/direct.py --x86
       - name: Check experimental links and release channels
         run: python app/tests/website.py
+      - name: Fetch the exact validated 9.4 RC1 migration fixtures
+        if: env.RELAY_STABLE94 == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: relay-9.4.0-rc.1-x64-x86
+          path: app/bin/pinned-rc94
+          run-id: 53111449330
+          github-token: ${{ github.token }}
       - name: Verify Relay 9 profile migration and rollback
         shell: pwsh
         run: |
           [string[]]$variant = if ($env:RELAY_DEV94 -eq 'true') { @('--dev94') } else { @() }
+          if ($env:RELAY_STABLE94 -eq 'true') { $variant += @('--rc94-fixture','app/bin/pinned-rc94') }
           python app/tests/direct.py --migration @variant
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python app/tests/direct.py --migration --x86 @variant
@@ -105,10 +117,13 @@ jobs:
           $env:RELAY_TEST_CHROMIUM = @("${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe", "$env:ProgramFiles/Microsoft/Edge/Application/msedge.exe") |
             Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
           if (!$env:RELAY_TEST_CHROMIUM) { throw 'Microsoft Edge is missing from the runner' }
-          $variant = if ($env:RELAY_RC94 -eq 'true') { '--rc94' } else { '--dev' }
+          $variant = if ($env:RELAY_STABLE94 -eq 'true') { '--stable94' } elseif ($env:RELAY_RC94 -eq 'true') { '--rc94' } else { '--dev' }
           python app/tests/native.py $variant --startup
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python app/tests/native.py $variant --startup --x86
+      - name: Verify both engines against the repository's pinned public HTTPS fixture
+        if: env.RELAY_STABLE94 == 'true'
+        run: python app/tests/direct.py --public
       - name: Check bounded HLS and DASH jobs on both architectures
         shell: pwsh
         run: |

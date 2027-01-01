@@ -1,8 +1,9 @@
-param([switch]$Hyperion, [switch]$Arm64, [switch]$Dev, [switch]$RC, [switch]$Stable93, [switch]$RC94, [string]$Dotnet='dotnet')
+param([switch]$Hyperion, [switch]$Arm64, [switch]$Dev, [switch]$RC, [switch]$Stable93, [switch]$RC94, [switch]$Stable94, [string]$Dotnet='dotnet')
 $ErrorActionPreference='Stop'
 if($RC -and (!$Hyperion -or $Dev)){throw 'The release candidate requires Hyperion and its isolated configuration.'}
 if($Stable93 -and (!$Hyperion -or $RC -or $Dev)){throw 'Select only the stable 9.3 Hyperion configuration.'}
 if($RC94 -and (!$Hyperion -or $RC -or $Stable93 -or $Dev)){throw 'Select only the Relay 9.4 Hyperion release candidate configuration.'}
+if($Stable94 -and (!$Hyperion -or $RC -or $Stable93 -or $Dev -or $RC94)){throw 'Select only the Relay 9.4 Hyperion Stable configuration.'}
 Push-Location $PSScriptRoot
 try {
     $framework=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -27,9 +28,11 @@ try {
         $compilerArgs+=@('mscorlib','System','System.Core','System.Xml','System.Xml.Linq','System.Configuration') | ForEach-Object {"/r:${referenceRoot}/$_.dll"}
         $wpf=$referenceRoot
     }
-    if($Dev -or $Arm64 -or $RC -or $Stable93 -or $RC94){
-        $browser=if($Arm64){'bin/arm64/Browser'}elseif($RC94){'bin/rc94/Browser'}elseif($Stable93){'bin/stable93/Browser'}elseif($RC){'bin/rc/Browser'}else{'bin/dev/Browser'}
-        $hostName=if($Stable93 -and $Arm64){'com.relaydownloads.companion93arm'}
+    if($Dev -or $Arm64 -or $RC -or $Stable93 -or $RC94 -or $Stable94){
+        $browser=if($Arm64){'bin/arm64/Browser'}elseif($Stable94){'bin/stable94/Browser'}elseif($RC94){'bin/rc94/Browser'}elseif($Stable93){'bin/stable93/Browser'}elseif($RC){'bin/rc/Browser'}else{'bin/dev/Browser'}
+        $hostName=if($Stable94 -and $Arm64){'com.relaydownloads.companion94arm'}
+            elseif($Stable94){'com.relaydownloads.companion94'}
+            elseif($Stable93 -and $Arm64){'com.relaydownloads.companion93arm'}
             elseif($Stable93){'com.relaydownloads.companion93'}
             elseif($RC94 -and $Arm64){'com.relaydownloads.companion94rcarm'}
             elseif($RC94){'com.relaydownloads.companion94rc'}
@@ -46,7 +49,11 @@ try {
         }
         $manifestPath=Join-Path $browser 'manifest.json'
         $manifest=Get-Content $manifestPath -Raw | ConvertFrom-Json
-        if($Stable93){
+        if($Stable94){
+            $manifest.name=if($Arm64){'Relay Companion 2 · ARM64'}else{'Relay Companion 2'}
+            $manifest.version='9.4.0.102'
+            $manifest.version_name='9.4.0'
+        }elseif($Stable93){
             $manifest.name=if($Arm64){'Relay Companion 2 · ARM64'}else{'Relay Companion 2'}
             $manifest.version='9.3.0.102'
             $manifest.version_name='9.3.0'
@@ -87,6 +94,7 @@ try {
     if($RC){$platformFlags+='RELAY_RC'}
     if($RC94){$platformFlags+='RELAY_RC94'}
     if($Stable93){$platformFlags+='RELAY_STABLE93'}
+    if($Stable94){$platformFlags+='RELAY_STABLE94'}
     $setupExtra=@()
     if($platformFlags.Count){$setupExtra+=('/define:'+($platformFlags -join ','))}
     $appExtra=@($setupExtra)
@@ -116,7 +124,7 @@ try {
     $version=(Get-Item "$out/Relay.exe").VersionInfo.ProductVersion
     if ($version -cne (Get-Item "$out/Relay-Setup.exe").VersionInfo.ProductVersion) {throw 'Installer version mismatch'}
     $release="bin/releases/$version"
-    if(($RC -or $RC94 -or $Stable93) -and $Arm64){$release+='-arm64'}
+    if(($RC -or $RC94 -or $Stable93 -or $Stable94) -and $Arm64){$release+='-arm64'}
     New-Item -ItemType Directory -Force -Path $release | Out-Null
     foreach ($kind in 'Setup','Standalone') {
         $file=if ($kind -eq 'Setup') { 'Relay-Setup.exe' } else { 'Relay.exe' }
@@ -125,7 +133,7 @@ try {
         "$((Get-FileHash "$release/$name").Hash)  $name" | Out-File -FilePath "$release/SHA256SUMS.txt" -Append:($arch -eq 'x86' -or $kind -eq 'Standalone') -Encoding ascii
     }
     }
-    $extension=if(($RC -or $RC94 -or $Stable93) -and $Arm64){"Relay-Companion-$version-arm64.zip"}else{"Relay-Companion-$version.zip"}
+    $extension=if(($RC -or $RC94 -or $Stable93 -or $Stable94) -and $Arm64){"Relay-Companion-$version-arm64.zip"}else{"Relay-Companion-$version.zip"}
     Compress-Archive -Path "$browser/*" -DestinationPath "$release/$extension" -Force
     "$((Get-FileHash "$release/$extension").Hash)  $extension" | Out-File -FilePath "$release/SHA256SUMS.txt" -Append -Encoding ascii
     Write-Host "Packaged Relay $version for $($architectures -join ', ') in $release"
