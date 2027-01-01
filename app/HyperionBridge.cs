@@ -10,19 +10,6 @@ namespace Relay {
 public partial class Engine {
     internal static readonly string WorkerPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Relay.Hyperion.exe");
 
-    // Both paths share the desktop's connection budget. Claim slots as a unit
-    // so separate jobs cannot deadlock while acquiring their last worker.
-    int ClaimWorkers(Job j){
-        lock(networkGate){
-            while(networkCount>=Math.Max(1,Data.MaxNetwork)){
-                j.Check(); Monitor.Wait(networkGate,150);
-            }
-            j.Check();
-            int count=Math.Max(1,Math.Min(Math.Min(Data.Connections,8),Data.MaxNetwork-networkCount));
-            networkCount+=count;
-            return count;
-        }
-    }
     sealed class HyperionRedirect : IOException { }
 
     string DownloadHyperion(Job j){
@@ -46,8 +33,7 @@ public partial class Engine {
         if(!File.Exists(WorkerPath))
             throw new IOException("The Hyperion worker is missing. Run the matching Relay installer, then retry.");
         Directory.CreateDirectory(j.Temp);
-        WaitForServer(j);
-        int slots=ClaimWorkers(j);
+        int slots=ClaimNetwork(j,Math.Max(1,Math.Min(Data.Connections,8)));
         try{
             j.Record("Hyperion · Direct transfer");
             // Hash the entire worker before launch. Keep the same read share

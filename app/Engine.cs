@@ -627,14 +627,26 @@ public partial class Engine {
     }
     readonly object networkGate=new object();
     int networkCount;
-    void Fetch(Job j,long start,long end,string validator,Action<HttpWebResponse> consume,Uri address=null,string cachedTag=null) {
-        WaitForServer(j,address);
-        lock(networkGate){
-            while(networkCount>=Math.Max(1,Data.MaxNetwork)){
-                j.Check();Monitor.Wait(networkGate,150);
+    // Claim Standard requests and Hyperion worker slots from the same budget.
+    int ClaimNetwork(Job j,int desired,Uri address=null){
+        while(true){
+            WaitForServer(j,address);
+            lock(networkGate){
+                j.Check();
+                int free=Math.Max(1,Data.MaxNetwork)-networkCount;
+                if(free>0){
+                    int count=Math.Min(desired,free);
+                    networkCount+=count;
+                    return count;
+                }
+                // A peer can report a cooldown while a request is waiting for
+                // capacity. Recheck it outside this lock before claiming slots.
+                Monitor.Wait(networkGate,150);
             }
-            networkCount++;
         }
+    }
+    void Fetch(Job j,long start,long end,string validator,Action<HttpWebResponse> consume,Uri address=null,string cachedTag=null) {
+        ClaimNetwork(j,1,address);
         try{Request(j,start,end,validator,consume,address,cachedTag);}
         finally{lock(networkGate){networkCount--;Monitor.PulseAll(networkGate);}}
     }

@@ -107,8 +107,14 @@ class Direct {
             Wait(first);
             Require(first.State=="Failed" && first.RetryAfterTicks>DateTime.UtcNow.Ticks,"Missing server deadline");
             var peer=engine.Add(new Uri(new Uri(url),"/range").AbsoluteUri,path,"test.bin");
+            var alternate=engine.SeparateCopy(first,args[3]);
+            Require(alternate.RetryAfterTicks==0 && first.RetryAfterTicks>0,
+                "A distinct origin inherited the original deadline");
             engine.Pump();
-            Require(!peer.Busy && peer.State=="Queued" && peer.RetryMessage!="","Origin peer ignored the cooldown");
+            Require(!peer.Busy && peer.State=="Queued" && peer.RetryMessage!="" && alternate.Busy,
+                "A same-origin peer ignored the cooldown or a distinct origin could not start");
+            Wait(alternate);
+            Require(alternate.State=="Completed",alternate.Error);
             var watch=Stopwatch.StartNew();
             while(!peer.Busy && peer.State=="Queued" && watch.ElapsedMilliseconds<5000){Thread.Sleep(20);engine.Pump();}
             Wait(peer);
