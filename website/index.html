@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Relay 9.3 — Hyperion Download Manager for Windows</title>
-<meta name="description" content="Relay 9.3 Hyperion Stable for Windows. Resume supported transfers, schedule download queues, and capture eligible browser downloads with Companion 2.0.">
+<title>Relay 9.4 — Hyperion Download Manager for Windows</title>
+<meta name="description" content="Relay 9.4 Hyperion Stable for Windows. Choose a transfer strategy, recover supported downloads, and organize browser handoffs with Companion 2.0.">
 <meta name="theme-color" content="#05070d">
 <meta property="og:title" content="Relay — Download Manager for Windows">
-<meta property="og:description" content="Relay 9.3 for Windows with Hyperion transfers and Companion 2.0 for Chrome, Edge and Brave.">
+<meta property="og:description" content="Relay 9.4 for Windows with Hyperion transfers and Companion 2.0 for Chrome, Edge and Brave.">
 <meta property="og:image" content="https://relay-download-manager.vercel.app/assets/dark.png">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://relay-download-manager.vercel.app/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://relay-download-manager.vercel.app/">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Relay","softwareVersion":"9.3.0","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows","url":"https://relay-download-manager.vercel.app/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Relay","softwareVersion":"9.4.0","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows","url":"https://relay-download-manager.vercel.app/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <link rel="icon" href="assets/relay.svg" type="image/svg+xml">
 <link rel="preload" href="assets/InterVariable-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="assets/globe-dark.webp" fetchpriority="high">
@@ -71,7 +71,7 @@
 <section class="intro" aria-labelledby="headline">
   <div class="wrap hero">
     <div class="copy-block">
-      <button class="update" data-open="release"><span>9.3.0 Stable</span> What’s new <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button>
+      <button class="update" data-open="release"><span>9.4.0 Stable</span> What’s new <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button>
       <h1 id="headline" aria-label="Downloads, under control.">Downloads,<span class="words" aria-hidden="true"><em>under control.</em></span></h1>
       <p>Manage Windows downloads with Hyperion. Resume supported transfers, schedule batches, and follow browser downloads from Companion 2.0.</p>
       <div class="actions">
@@ -227,13 +227,13 @@
 </section>
 <section class="section wrap hyperion" id="hyperion" aria-labelledby="hyperion-title" data-reveal>
   <div class="hyp-copy">
-    <div class="eyebrow">Stable · 9.3.0</div>
-    <h2 id="hyperion-title">Relay 9.3<br><span>Hyperion</span></h2>
-    <p>Hyperion uses up to eight connections when an eligible HTTPS server supports byte ranges. It verifies saved blocks before resuming and shares speed limits across downloads.</p>
-    <button class="btn primary" data-open="downloads" data-version="stable"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Get Relay 9.3</button>
-    <p class="hyp-note">Install alongside an earlier release. On first launch, copy your 9.2 Stable, ARM64 Preview or 9.3 RC1 library and compatible saved parts.</p>
-    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.3.0.md#install-or-upgrade">Windows compatibility</a>
-    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.3.0.md">Upgrade and rollback guide <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+    <div class="eyebrow">Stable · 9.4.0</div>
+    <h2 id="hyperion-title">Relay 9.4<br><span>Hyperion</span></h2>
+    <p>Hyperion uses up to eight connections when an eligible HTTPS server supports byte ranges. It verifies saved blocks before resuming and shares speed limits across downloads. Relay 9.4 explains transfer strategies and gives long-waiting jobs a turn.</p>
+    <button class="btn primary" data-open="downloads" data-version="stable"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Get Relay 9.4</button>
+    <p class="hyp-note">Install alongside an earlier release. On first launch, copy your 9.3 Stable or 9.4 RC1 library and compatible saved parts.</p>
+    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.4.0.md#install-migrate-and-roll-back">Windows compatibility</a>
+    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.4.0.md">Upgrade and rollback guide <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
   </div>
   <div class="hyp-panel">
     <ol>
@@ -242,28 +242,28 @@
       <li><h3>Verify before launch and resume</h3><p>Relay checks the bundled worker’s SHA-256 before launch. Hyperion rechecks saved blocks before reusing them and verifies the assembled file before publication.</p></li>
       <li><h3>Keep your queues and history</h3><p>Quit your earlier Relay before copying its library. The source profile stays available for rollback.</p></li>
     </ol>
-    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/actions/workflows/windows-rc.yml">See release checks <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
+    <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.4.0.md#validation-and-known-limitations">See release checks and limitations <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
   </div>
 </section>
 
 <section class="section wrap" id="companion" aria-labelledby="companion-title">
   <div class="hyperion companion-grid">
     <div class="hyp-copy">
-      <div class="eyebrow">Companion 2.0 · Relay 9.3.0</div>
+      <div class="eyebrow">Companion 2.0 · Relay 9.4.0</div>
       <h2 id="companion-title">Relay <span>Companion 2.0</span></h2>
       <p>Capture eligible downloads from Chrome, Edge or Brave. See progress, speed and controls for the latest accepted transfer in the popup.</p>
       <div class="companion-downloads" aria-label="Companion downloads">
-        <a class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-Companion-9.3.0.zip"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Download x64/x86 extension ZIP</a>
+        <a class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-Companion-9.4.0.zip"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg>Download x64/x86 extension ZIP</a>
         <div class="hyp-links">
-          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-x64-Setup.exe">Windows x64 setup</a>
-          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-x86-Setup.exe">Windows x86 setup</a>
-          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-arm64-Setup.exe">Windows ARM64 setup</a>
-          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-Companion-9.3.0-arm64.zip">ARM64 extension ZIP</a>
-          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/SHA256SUMS.txt">SHA-256 checksums</a>
+          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-9.4.0-x64-Setup.exe">Windows x64 setup</a>
+          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-9.4.0-x86-Setup.exe">Windows x86 setup</a>
+          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-9.4.0-arm64-Setup.exe">Windows ARM64 setup</a>
+          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-Companion-9.4.0-arm64.zip">ARM64 extension ZIP</a>
+          <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/SHA256SUMS.txt">SHA-256 checksums</a>
         </div>
       </div>
       <p class="hyp-note">Pair Companion 2.0 with Relay 9.3. The Windows installers are unsigned.</p>
-      <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.3.0">Release notes</a><a href="companion-privacy.html">Privacy disclosure</a></div>
+      <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.4.0">Release notes</a><a href="companion-privacy.html">Privacy disclosure</a></div>
       <figure class="companion-preview">
         <figcaption><img src="assets/relay.svg" width="28" height="28" alt=""><strong>Companion transfer</strong><small>Interactive simulation</small></figcaption>
         <div class="companion-steps" role="group" aria-label="Companion workflow">
@@ -285,20 +285,20 @@
     <div class="hyp-panel">
       <h3 class="companion-panel-title">Install and pair</h3>
       <ol aria-label="Install Relay Companion">
-        <li><h3>Open Relay 9.3</h3><p>In <strong>Browser integration</strong>, choose <strong>Enable &amp; open folder</strong>. This pairs the extension with the Windows app for your user account.</p></li>
+        <li><h3>Open Relay 9.4</h3><p>In <strong>Browser integration</strong>, choose <strong>Enable &amp; open folder</strong>. This pairs the extension with the Windows app for your user account.</p></li>
         <li><h3>Open your browser’s Extensions page</h3>
           <dl class="companion-browsers"><div><dt>Chrome</dt><dd><code>chrome://extensions</code></dd></div><div><dt>Edge</dt><dd><code>edge://extensions</code></dd></div><div><dt>Brave</dt><dd><code>brave://extensions</code></dd></div></dl>
           <p>Paste the address into your browser. Turn on <strong>Developer mode</strong>, choose <strong>Load unpacked</strong>, and select the folder Relay opened or the extracted ZIP folder containing <code>manifest.json</code>.</p>
         </li>
         <li><h3>Check the connection</h3><p>Open Companion from the toolbar. Once Relay shows as connected, you can enable <strong>Automatic capture</strong>. It starts off, and installer capture has its own switch.</p></li>
       </ol>
-      <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.3.0.md#install-or-update-companion">Full installation and update guide</a>
+      <a class="text-action" href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.4.0.md#install-or-update-companion">Full installation and update guide</a>
     </div>
   </div>
   <div class="companion-help" aria-label="Companion help">
     <details><summary>Capture, fallback and privacy</summary><p>While Relay is open, Companion can hand off supported direct downloads and keep a recoverable browser copy. Use <strong>Check Relay</strong> to confirm the desktop output, or <strong>Resume in browser</strong> to switch back. Links requiring browser credentials may need to finish in the browser. Companion shares no browser cookies or authorization headers. <a href="companion-privacy.html">Read the privacy disclosure</a>.</p></details>
     <details><summary>Update Companion</summary><p>Install the matching Relay update, export the bundled extension again or extract its matching ZIP over the existing unpacked folder, then choose <strong>Reload</strong> on your browser’s Extensions page. Keep one Companion copy loaded per browser profile.</p></details>
-    <details><summary>Fix a connection problem</summary><p>Open Relay 9.3 and select <strong>Enable &amp; open folder</strong> again. Confirm you loaded the folder containing <code>manifest.json</code>, then reload Companion. Keep one Companion copy per browser profile and use the bundle matching your desktop. If a handoff is uncertain, check both download lists before resuming manually.</p></details>
+    <details><summary>Fix a connection problem</summary><p>Open Relay 9.4 and select <strong>Enable &amp; open folder</strong> again. Confirm you loaded the folder containing <code>manifest.json</code>, then reload Companion. Keep one Companion copy per browser profile and use the bundle matching your desktop. If a handoff is uncertain, check both download lists before resuming manually.</p></details>
     <details><summary>Find files and media</summary><p>Allow site access to show <strong>Save with Relay</strong> on eligible media. Search and select multiple direct files, or choose a format when the page offers alternatives. Selected authorized, unencrypted HLS and DASH video-on-demand files are supported. <a href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.3.0-dev.2.md">See supported formats</a>.</p></details>
   </div>
 </section>
@@ -311,6 +311,10 @@
     <a class="text-action" id="view-releases" href="https://github.com/Zephyrex21/relay-download-manager/releases">View All Releases <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
   </div>
   <div class="history-list" id="recent-releases">
+    <details data-version-id="9.3.0" data-track-name="Stable">
+      <summary><span class="version-tag">Stable</span><span>Relay 9.3 Hyperion<small>9.3.0</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg><span class="release-meta">x64 / x86 / ARM64 · <time datetime="2026-12-30">2026-12-30</time></span></summary>
+      <div class="old-files"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-x64-Setup.exe">x64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-x86-Setup.exe">x86 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-arm64-Setup.exe">arm64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-Companion-9.3.0.zip">Companion ZIP (x64/x86)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-Companion-9.3.0-arm64.zip">Companion ZIP (ARM64)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/SHA256SUMS.txt">SHA-256 checksums</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.3.0">Release notes</a></div>
+    </details>
     <details data-version-id="9.3.0-rc.1" data-track-name="Release candidate" id="development">
       <summary><span class="version-tag">Release candidate</span><span>Relay 9.3 RC1<small>9.3.0-rc.1</small></span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg><span class="release-meta">x64 / x86 / ARM64 · <time datetime="2026-12-30">2026-12-30</time></span></summary>
       <div class="old-files"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-x64-Setup.exe">x64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-x86-Setup.exe">x86 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-9.3.0-rc.1-arm64-Setup.exe">arm64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-Companion-9.3.0-rc.1.zip">Companion ZIP (x64/x86)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/Relay-Companion-9.3.0-rc.1-arm64.zip">Companion ZIP (ARM64)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0-rc.1/SHA256SUMS.txt">SHA-256 checksums</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.3.0-rc.1">Release notes</a></div>
@@ -446,7 +450,7 @@
 
 <section class="section wrap faq" id="faq" data-reveal>
 <div><div class="eyebrow">FAQ</div><h2>Questions?</h2><button class="text-action" data-open="downloads">Download options <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button></div>
-<div><details><summary>What do I need to run Relay?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Relay 9.3 supports Windows x64 and x86 with .NET Framework 4.8, and Windows 11 on ARM with .NET Framework 4.8.1.</p></details><details><summary>Can I resume an interrupted download?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Yes, when the server supports byte ranges and Relay can verify the file hasn’t changed. Use Check link in New download to inspect support. Single-stream files may need to start over.</p></details><details><summary>Which links can I download?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Paste direct HTTP, HTTPS or anonymous FTP links. Companion can also discover eligible direct media on approved sites. Selected authorized, unencrypted HLS and DASH video-on-demand files are supported. <a href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.3.0-dev.2.md">See supported formats</a>. Links requiring browser sign-in may need to finish in the browser.</p></details><details><summary>Do I need a browser extension?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>No. Paste a link into Relay with Ctrl+N or drag in a list of links. Optional browser integration is available in Settings.</p></details><details><summary>How do I update without losing my queue?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Quit the earlier Relay from its tray icon before upgrading. On first launch, Relay 9.3 can copy a 9.2 Stable, ARM64 Preview or 9.3 RC1 library and its saved parts into a separate profile. Keep the original library and previous setup for rollback.</p></details><details><summary>How can I verify my download?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>The current builds are unsigned. Open the SHA-256 manifest in Download options, then compare the hash for your installer with the output of the PowerShell command shown there. A matching hash confirms that your file matches this release.</p></details></div>
+<div><details><summary>What do I need to run Relay?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Relay 9.4 supports Windows x64 and x86 with .NET Framework 4.8, and Windows 11 on ARM with .NET Framework 4.8.1.</p></details><details><summary>Can I resume an interrupted download?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Yes, when the server supports byte ranges and Relay can verify the file hasn’t changed. Use Check link in New download to inspect support. Single-stream files may need to start over.</p></details><details><summary>Which links can I download?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Paste direct HTTP, HTTPS or anonymous FTP links. Companion can also discover eligible direct media on approved sites. Selected authorized, unencrypted HLS and DASH video-on-demand files are supported. <a href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.3.0-dev.2.md">See supported formats</a>. Links requiring browser sign-in may need to finish in the browser.</p></details><details><summary>Do I need a browser extension?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>No. Paste a link into Relay with Ctrl+N or drag in a list of links. Optional browser integration is available in Settings.</p></details><details><summary>How do I update without losing my queue?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>Quit the earlier Relay from its tray icon before upgrading. On first launch, Relay 9.4 can copy a 9.3 Stable or 9.4 RC1 library and its saved parts into a separate profile. Keep the original library and previous setup for rollback.</p></details><details><summary>How can I verify my download?<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><p>The current builds are unsigned. Open the SHA-256 manifest in Download options, then compare the hash for your installer with the output of the PowerShell command shown there. A matching hash confirms that your file matches this release.</p></details></div>
 </section>
 
 <section class="final" data-reveal>
@@ -454,7 +458,7 @@
   <img src="assets/relay.svg" width="74" height="74" alt="">
   <h2>Get Relay for Windows.</h2>
   <button class="btn primary" data-open="downloads"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-windows"/></svg>Download for Windows</button>
-  <p class="meta">9.3.0 Stable <b>·</b> Windows x64, x86 and ARM64</p>
+  <p class="meta">9.4.0 Stable <b>·</b> Windows x64, x86 and ARM64</p>
 </section>
 </main>
 <footer class="wrap">
@@ -484,7 +488,7 @@
 <button class="round close" aria-label="Close" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button><img src="assets/relay.svg" width="48" height="48" alt=""><h2 id="dl-title">Download Relay</h2>
 <p>Choose your Windows build. Installers are unsigned.</p>
 <div class="channels" role="group" aria-label="Choose release">
-<button data-channel="stable" aria-pressed="true">9.3.0 Stable</button>
+<button data-channel="stable" aria-pressed="true">9.4.0 Stable</button>
 <button data-channel="arm64" aria-pressed="false">ARM64 Preview 1</button>
 </div>
 <div data-build="stable">
@@ -495,15 +499,15 @@
 </div>
 <p>x64 and x86 require .NET Framework 4.8. ARM64 requires Windows 11 on ARM with .NET Framework 4.8.1.</p>
 <div data-arch-build="x64">
-<article class="build"><div><h3>Installer</h3><span>Relay-9.3.0-x64-Setup.exe</span></div><a download="Relay-9.3.0-x64-Setup.exe" class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-x64-Setup.exe"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg> Get installer</a><details><summary>SHA-256 checksum <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/SHA256SUMS.txt">Published SHA-256 manifest</a><p>Run this command from your download folder and compare the result with the matching line in the manifest.</p><code>Get-FileHash .\Relay-9.3.0-x64-Setup.exe -Algorithm SHA256</code></details></article>
+<article class="build"><div><h3>Installer</h3><span>Relay-9.4.0-x64-Setup.exe</span></div><a download="Relay-9.4.0-x64-Setup.exe" class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-9.4.0-x64-Setup.exe"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg> Get installer</a><details><summary>SHA-256 checksum <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/SHA256SUMS.txt">Published SHA-256 manifest</a><p>Run this command from your download folder and compare the result with the matching line in the manifest.</p><code>Get-FileHash .\Relay-9.4.0-x64-Setup.exe -Algorithm SHA256</code></details></article>
 </div>
 <div data-arch-build="x86" hidden>
-<article class="build"><div><h3>Installer</h3><span>Relay-9.3.0-x86-Setup.exe</span></div><a download="Relay-9.3.0-x86-Setup.exe" class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-x86-Setup.exe"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg> Get installer</a><details><summary>SHA-256 checksum <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/SHA256SUMS.txt">Published SHA-256 manifest</a><p>Run this command from your download folder and compare the result with the matching line in the manifest.</p><code>Get-FileHash .\Relay-9.3.0-x86-Setup.exe -Algorithm SHA256</code></details></article>
+<article class="build"><div><h3>Installer</h3><span>Relay-9.4.0-x86-Setup.exe</span></div><a download="Relay-9.4.0-x86-Setup.exe" class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-9.4.0-x86-Setup.exe"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg> Get installer</a><details><summary>SHA-256 checksum <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/SHA256SUMS.txt">Published SHA-256 manifest</a><p>Run this command from your download folder and compare the result with the matching line in the manifest.</p><code>Get-FileHash .\Relay-9.4.0-x86-Setup.exe -Algorithm SHA256</code></details></article>
 </div>
 <div data-arch-build="arm64" hidden>
-<article class="build"><div><h3>Installer</h3><span>Relay-9.3.0-arm64-Setup.exe</span></div><a download="Relay-9.3.0-arm64-Setup.exe" class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-arm64-Setup.exe"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg> Get installer</a><details><summary>SHA-256 checksum <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/SHA256SUMS.txt">Published SHA-256 manifest</a><p>Run this command from your download folder and compare the result with the matching line in the manifest.</p><code>Get-FileHash .\Relay-9.3.0-arm64-Setup.exe -Algorithm SHA256</code></details></article>
+<article class="build"><div><h3>Installer</h3><span>Relay-9.4.0-arm64-Setup.exe</span></div><a download="Relay-9.4.0-arm64-Setup.exe" class="btn primary" href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-9.4.0-arm64-Setup.exe"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg> Get installer</a><details><summary>SHA-256 checksum <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-plus"/></svg></summary><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/SHA256SUMS.txt">Published SHA-256 manifest</a><p>Run this command from your download folder and compare the result with the matching line in the manifest.</p><code>Get-FileHash .\Relay-9.4.0-arm64-Setup.exe -Algorithm SHA256</code></details></article>
 </div>
-<div class="notice"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-shield"/></svg><span>Unsigned Windows setups. Verify the checksum before running. <a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.3.0">Release notes</a> · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-Companion-9.3.0.zip">Companion ZIP (x64/x86)</a> · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-Companion-9.3.0-arm64.zip">Companion ZIP (ARM64)</a> · <a href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.3.0.md">Install guide</a></span></div>
+<div class="notice"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-shield"/></svg><span>Unsigned Windows setups. Verify the checksum before running. <a href="https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.4.0">Release notes</a> · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-Companion-9.4.0.zip">Companion ZIP (x64/x86)</a> · <a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-Companion-9.4.0-arm64.zip">Companion ZIP (ARM64)</a> · <a href="https://github.com/Zephyrex21/relay-download-manager/blob/main/docs/9.4.0.md">Install guide</a></span></div>
 </div>
 <div data-build="arm64" hidden>
 <article class="build" id="arm64-preview" aria-labelledby="arm64-preview-title">
@@ -519,15 +523,15 @@
 <a class="history-jump" href="#releases">Previous releases <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
 <a class="history-jump" href="#development">Relay 9.3 RC1 archive <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"/></svg></a>
 <div class="status" role="status"></div></dialog>
-<dialog id="release" aria-labelledby="release-title"><button class="round close" aria-label="Close" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button><div class="eyebrow">Release notes</div><h2 id="release-title">Relay 9.3.0 Hyperion Stable with Companion 2.0</h2>
-<article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg><div><h3>Capture eligible browser downloads</h3><p>Eligible HTTPS captures use Hyperion and retain a recoverable browser copy. The popup shows live progress, speed and controls for the latest accepted transfer.</p></div></article>
-<article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg><div><h3>Keep your existing library</h3><p>Copy a 9.2 Stable, ARM64 Preview or 9.3 RC1 library with its settings, queues, history, and saved parts. The previous installation stays available for rollback.</p></div></article>
+<dialog id="release" aria-labelledby="release-title"><button class="round close" aria-label="Close" data-close><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg></button><div class="eyebrow">Release notes</div><h2 id="release-title">Relay 9.4.0 Hyperion Stable with Companion 2.0</h2>
+<article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg><div><h3>Capture eligible browser downloads</h3><p>Eligible HTTPS captures use Hyperion and keep a recoverable browser copy. Configured destination and queue rules can route new handoffs.</p></div></article>
+<article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-folder"/></svg><div><h3>Keep your existing library</h3><p>Copy a 9.3 Stable or 9.4 RC1 library with its settings, queues, history, and saved parts. The previous installation stays available for rollback.</p></div></article>
 <article><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-shield"/></svg><div><h3>Windows x64, x86 and ARM64</h3><p>The installers are unsigned. Compare the SHA-256 checksum with your download before following your Windows security policies.</p></div></article>
-<button class="btn primary" data-open="downloads" data-version="stable">Get 9.3.0 Stable</button></dialog>
+<button class="btn primary" data-open="downloads" data-version="stable">Get 9.4.0 Stable</button></dialog>
 <noscript><section class="wrap nojs-downloads" id="direct-downloads" aria-label="Direct downloads">
   <h2>Download Relay</h2>
-  <p>Windows 9.3.0 Stable · Unsigned</p>
-  <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-x64-Setup.exe">x64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-x86-Setup.exe">x86 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-9.3.0-arm64-Setup.exe">arm64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-Companion-9.3.0.zip">Companion ZIP (x64/x86)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/Relay-Companion-9.3.0-arm64.zip">Companion ZIP (ARM64)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.3.0/SHA256SUMS.txt">SHA-256 checksums</a></div>
+  <p>Windows 9.4.0 Stable · Unsigned</p>
+  <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-9.4.0-x64-Setup.exe">x64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-9.4.0-x86-Setup.exe">x86 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-9.4.0-arm64-Setup.exe">arm64 setup</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-Companion-9.4.0.zip">Companion ZIP (x64/x86)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/Relay-Companion-9.4.0-arm64.zip">Companion ZIP (ARM64)</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.0/SHA256SUMS.txt">SHA-256 checksums</a></div>
   <p>ARM64 Preview 1 · Windows 11 on ARM · .NET Framework 4.8.1 · Unsigned</p>
   <div class="hyp-links"><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.1-arm64.1/Relay-9.2.1-arm64.1-arm64-Setup.exe">ARM64 preview installer</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.1-arm64.1/Relay-Companion-9.2.1-arm64.1.zip">Matching Companion ZIP</a><a href="https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.2.1-arm64.1/SHA256SUMS.txt">SHA-256 checksums</a></div>
 </section></noscript>

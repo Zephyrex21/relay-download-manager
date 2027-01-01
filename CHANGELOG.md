@@ -5,7 +5,8 @@
 - Explain range support, connection recommendations and engine selection before starting a transfer.
 - Apply queue and destination rules to eligible Companion handoffs, recognize archived duplicates and give long-waiting jobs a turn.
 - Add bounded, origin-aware recovery and clearer guidance for expired links, interrupted reads and local storage failures.
-- Preserve adaptive transfer and scheduler improvements and keep install profiles separate for rollback. [Release notes and upgrade checklist](docs/9.4.0.md)
+- Preserve adaptive transfer and scheduler improvements and keep install profiles separate for rollback.
+- Keep Companion controls reachable in narrow browser popups. Windows installers are unsigned. [Release notes, migration and deferred manual checks](docs/9.4.0.md)
 
 ## 9.4.0 RC1 · Feature freeze
 

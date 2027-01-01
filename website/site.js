@@ -624,6 +624,12 @@ function filterReleases() {
   archiveRows.scrollTop = 0;
 }
 releaseSearch.addEventListener('input', filterReleases);
+releaseSearch.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && releaseArchive.open) {
+    event.preventDefault();
+    releaseArchive.close();
+  }
+});
 onClick('#release-archive [data-track]', button => {
   releaseTrack = button.dataset.track;
   releaseFilters.forEach(filter => filter.setAttribute('aria-pressed', String(filter === button)));
