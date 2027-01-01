@@ -1130,7 +1130,7 @@ public partial class Desktop:Window {
     }
 #endif
     static bool CopyPreviousLibrary(Engine engine,string local){
-#if ARM64_PREVIEW || RELAY_DEV || RELAY_RC || RELAY_STABLE93
+#if ARM64_PREVIEW || RELAY_DEV || RELAY_RC || RELAY_RC94 || RELAY_STABLE93
         var profiles=new[]{"RelayHyperion92","RelayCompanion92RC","RelayCompanion2Dev","RelayHyperion91",Release.PreviewProfile,Release.Stable90Profile,"RelayDownloads"};
         var labels=new[]{"Relay 9.2 Stable","Relay 9.2 RC1","the Relay 9.2 development build","Relay 9.1 Stable","the Relay 9.1 preview","Relay 9.0 Stable","Relay 8"};
         var mutexes=new[]{@"Local\Relay.Hyperion.92",@"Local\Relay.Companion92.RC",@"Local\Relay.Companion2.Dev",@"Local\Relay.Hyperion.91",Release.PreviewMutex,Release.Stable90Mutex,@"Local\Relay.Downloads.839650"};
@@ -1139,7 +1139,7 @@ public partial class Desktop:Window {
         var labels=new[]{"Relay 9.2 RC1","the Relay 9.2 development build","Relay 9.1 Stable","the Relay 9.1 preview","Relay 9.0 Stable","Relay 8"};
         var mutexes=new[]{@"Local\Relay.Companion92.RC",@"Local\Relay.Companion2.Dev",@"Local\Relay.Hyperion.91",Release.PreviewMutex,Release.Stable90Mutex,@"Local\Relay.Downloads.839650"};
 #endif
-#if ARM64_PREVIEW && (RELAY_DEV || RELAY_RC || RELAY_STABLE93)
+#if ARM64_PREVIEW && (RELAY_DEV || RELAY_RC || RELAY_RC94 || RELAY_STABLE93)
         profiles=new[]{"RelayHyperion92ArmPreview"}.Concat(profiles).ToArray();
         labels=new[]{"Relay 9.2 ARM64 Preview"}.Concat(labels).ToArray();
         mutexes=new[]{@"Local\Relay.Hyperion.92.ArmPreview"}.Concat(mutexes).ToArray();
@@ -1155,7 +1155,7 @@ public partial class Desktop:Window {
         mutexes=new[]{@"Local\Relay.Hyperion.93.RC"}.Concat(mutexes).ToArray();
 #endif
 #endif
-#if RELAY_DEV
+#if RELAY_DEV || RELAY_RC94
 #if ARM64_PREVIEW
         profiles=new[]{"RelayHyperion94Dev4Arm64","RelayHyperion94Dev4","RelayHyperion94DevArm64","RelayHyperion94Dev","RelayHyperion93Arm64","RelayHyperion93"}.Concat(profiles).ToArray();
         labels=new[]{"Relay 9.4 Dev 4 for ARM64","Relay 9.4 Dev 4 for x64/x86","Relay 9.4 Dev 2 for ARM64","Relay 9.4 Dev 2 for x64/x86","Relay 9.3 Stable for ARM64","Relay 9.3 Stable for x64/x86"}.Concat(labels).ToArray();
@@ -1164,6 +1164,17 @@ public partial class Desktop:Window {
         profiles=new[]{"RelayHyperion94Dev4","RelayHyperion94Dev","RelayHyperion93"}.Concat(profiles).ToArray();
         labels=new[]{"Relay 9.4 Dev 4","Relay 9.4 Dev 2","Relay 9.3 Stable"}.Concat(labels).ToArray();
         mutexes=new[]{@"Local\Relay.Hyperion.94.Dev4",@"Local\Relay.Hyperion.94.Dev",@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
+#endif
+#endif
+#if RELAY_RC94
+#if ARM64_PREVIEW
+        profiles=new[]{"RelayHyperion94Dev6Arm64","RelayHyperion94Dev6"}.Concat(profiles).ToArray();
+        labels=new[]{"Relay 9.4 Dev 6 for ARM64","Relay 9.4 Dev 6 for x64/x86"}.Concat(labels).ToArray();
+        mutexes=new[]{@"Local\Relay.Hyperion.94.Dev6.Arm64",@"Local\Relay.Hyperion.94.Dev6"}.Concat(mutexes).ToArray();
+#else
+        profiles=new[]{"RelayHyperion94Dev6"}.Concat(profiles).ToArray();
+        labels=new[]{"Relay 9.4 Dev 6"}.Concat(labels).ToArray();
+        mutexes=new[]{@"Local\Relay.Hyperion.94.Dev6"}.Concat(mutexes).ToArray();
 #endif
 #endif
         for(int i=0;i<profiles.Length;i++){

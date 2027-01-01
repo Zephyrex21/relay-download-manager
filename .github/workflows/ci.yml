@@ -17,7 +17,9 @@ jobs:
   windows:
     runs-on: windows-2022
     env:
-      RELAY_DEV94: ${{ github.head_ref == 'relay/9.4-dev.5-6' }}
+      RELAY_DEV94: ${{ github.head_ref == 'relay/9.4-dev.5-6' || github.head_ref == 'release/9.4.0-rc.1' }}
+      RELAY_RC94: ${{ github.head_ref == 'release/9.4.0-rc.1' }}
+      RELAY_PACKAGE94: ${{ github.head_ref == 'release/9.4.0-rc.1' && '9.4.0-rc.1' || '9.4.0-dev.6' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,11 +34,13 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build both desktop setups with the Hyperion worker
         shell: pwsh
-        run: ./build-hyperion.ps1 -Dev:($env:RELAY_DEV94 -eq 'true')
+        run: |
+          $candidate = $env:RELAY_RC94 -eq 'true'
+          ./build-hyperion.ps1 -RC94:$candidate -Dev:($env:RELAY_DEV94 -eq 'true' -and !$candidate)
       - name: Verify both architectures and installer payloads
         shell: pwsh
         run: |
-          [string[]]$variant = if ($env:RELAY_DEV94 -eq 'true') { @('--dev') } else { @() }
+          [string[]]$variant = if ($env:RELAY_RC94 -eq 'true') { @('--rc94') } elseif ($env:RELAY_DEV94 -eq 'true') { @('--dev') } else { @() }
           python app/tests/packages.py @variant
       - name: Test the sample through the desktop entry point and setup
         run: python app/tests/preview.py
@@ -91,7 +95,7 @@ jobs:
         run: python lab/baseline.py --app app/Relay.exe --out app/bin/lab-smoke.csv --reps 1 --mib 4
       - name: Run browser checks
         run: node app/tests/browser.cjs
-      - name: Check actual Dev 6 Companion and desktop connection on x64 and x86
+      - name: Check packaged 9.4 Companion and desktop connection on x64 and x86
         if: env.RELAY_DEV94 == 'true'
         shell: pwsh
         run: |
@@ -101,9 +105,10 @@ jobs:
           $env:RELAY_TEST_CHROMIUM = @("${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe", "$env:ProgramFiles/Microsoft/Edge/Application/msedge.exe") |
             Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
           if (!$env:RELAY_TEST_CHROMIUM) { throw 'Microsoft Edge is missing from the runner' }
-          python app/tests/native.py --dev --startup
+          $variant = if ($env:RELAY_RC94 -eq 'true') { '--rc94' } else { '--dev' }
+          python app/tests/native.py $variant --startup
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python app/tests/native.py --dev --startup --x86
+          python app/tests/native.py $variant --startup --x86
       - name: Check bounded HLS and DASH jobs on both architectures
         shell: pwsh
         run: |
@@ -136,11 +141,11 @@ jobs:
         with:
           name: relay-windows
           path: app/bin/releases/
-      - name: Stage verified Dev 6 installers and Companion
+      - name: Stage verified 9.4 installers and Companion
         if: env.RELAY_DEV94 == 'true'
         shell: pwsh
         run: |
-          $source = 'app/bin/releases/9.4.0-dev.6'
+          $source = "app/bin/releases/$env:RELAY_PACKAGE94"
           $output = New-Item -ItemType Directory -Path 'app/bin/dev94'
           $checksums = foreach ($line in Get-Content "$source/SHA256SUMS.txt") {
             $hash,$name = $line -split '\s+',2
@@ -151,10 +156,10 @@ jobs:
             $line
           }
           $checksums | Set-Content -LiteralPath (Join-Path $output.FullName 'SHA256SUMS.txt') -Encoding ascii
-      - name: Upload Dev 6 Windows packages
+      - name: Upload verified 9.4 Windows packages
         if: env.RELAY_DEV94 == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: relay-9.4.0-dev.6-x64-x86
+          name: relay-${{ env.RELAY_PACKAGE94 }}-x64-x86
           path: app/bin/dev94/
           if-no-files-found: error

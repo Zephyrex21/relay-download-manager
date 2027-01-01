@@ -1,5 +1,11 @@
 # Changes
 
+## 9.4.0 RC1 · Feature freeze
+
+- Package the integrated Dev 1–6 implementations in an isolated 9.4 RC1 profile. Keep the stable install and its library available for rollback.
+- Build matching Companion ZIPs for x64/x86 and native ARM64. Package verification checks the extension identity, embedded executables, architecture and SHA-256 manifests.
+- Prepare unsigned CI artifacts for manual validation. [Installation, release checks and outstanding approval](docs/9.4.0-rc.1.md)
+
 ## 9.4.0 Dev 6 · Performance and release readiness
 
 - Combine scheduled-job, window and active-slot checks into one queue pass.

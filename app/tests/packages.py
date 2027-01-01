@@ -5,13 +5,17 @@ import gzip, hashlib, json, struct, sys, zipfile
 root = Path(__file__).resolve().parents[1]
 arm64 = '--arm64' in sys.argv
 rc = '--rc' in sys.argv
+rc94 = '--rc94' in sys.argv
 stable = '--stable93' in sys.argv
-browser = root/('bin/arm64/Browser' if arm64 else 'bin/stable93/Browser' if stable else 'bin/rc/Browser' if rc else 'bin/dev/Browser' if '--dev' in sys.argv else 'Browser')
+browser = root/('bin/arm64/Browser' if arm64 else 'bin/rc94/Browser' if rc94 else 'bin/stable93/Browser' if stable else 'bin/rc/Browser' if rc else 'bin/dev/Browser' if '--dev' in sys.argv else 'Browser')
 version = json.loads((browser/'manifest.json').read_text(encoding='utf-8-sig'))['version_name']
-package = version+'-arm64' if (rc or stable) and arm64 else version
+package = version+'-arm64' if (rc or rc94 or stable) and arm64 else version
 release = root/'bin/releases'/package
 if rc:
     assert version == '9.3.0-rc.1'
+if rc94:
+    assert version == '9.4.0-rc.1'
+    assert json.loads((browser/'manifest.json').read_text(encoding='utf-8-sig'))['version'] == '9.4.0.101'
 if stable:
     assert version == '9.3.0'
     assert json.loads((browser/'manifest.json').read_text(encoding='utf-8-sig'))['version'] == '9.3.0.102'
