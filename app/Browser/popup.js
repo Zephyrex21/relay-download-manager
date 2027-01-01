@@ -213,10 +213,12 @@ async function refreshQueue(action='queueStatus') {
     if ($('queueAnnouncement').textContent!==stage) $('queueAnnouncement').textContent=stage;
     const bar=$('liveProgress');
     bar.hidden=['Canceled','Failed'].includes(data.state);
-    if (processing) bar.removeAttribute('value');
-    else if (data.total>0) bar.value=Math.min(100,data.done/data.total*100);
-    else if (data.state==='Completed') bar.value=100;
-    else bar.removeAttribute('value');
+    const known = data.total>0 && Number.isSafeInteger(data.done);
+    const percent = processing ? null : data.state==='Completed' ? 100 :
+      known ? Math.max(0,Math.min(100,data.done/data.total*100)) : data.state==='Downloading' ? null : 0;
+    if (percent===null) {
+      if (bar.hasAttribute('value')) bar.removeAttribute('value');
+    } else if (!bar.hasAttribute('value') || bar.value!==percent) bar.value=percent;
     for (const id of Object.keys(controls)) $(id).hidden=!data[id.replace('Job','')];
     if (!['Completed','Canceled'].includes(data.state)) trackQueue(action!=='queueStatus'?150:['Paused','Failed','Scheduled'].includes(data.state)?5000:2400);
   } catch {

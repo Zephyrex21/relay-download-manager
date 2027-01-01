@@ -558,14 +558,18 @@ public partial class Engine {
         lock(gate) {
             if(closing) return;
             DateTime utc=DateTime.UtcNow;
-            foreach(var j in Data.Items.Where(x=>x.State=="Scheduled" && x.StartUtc<=utc)){
-                j.QueuedUtc=j.StartUtc;j.State="Queued";
+            DateTime now=utc.ToLocalTime();
+            int slots=Data.Parallel;
+            foreach(var j in Data.Items){
+                if(j.State=="Scheduled" && j.StartUtc<=utc){
+                    j.QueuedUtc=j.StartUtc;j.State="Queued";
+                }
+                if(!j.Busy)continue;
+                slots--;
+                if(!j.Stop && j.State=="Downloading" && !Rule(j.Group).Open(now)){
+                    j.WindowPaused=true;j.Interrupt();
+                }
             }
-            DateTime now=DateTime.Now;
-            foreach(var j in Data.Items.Where(x=>x.Busy && !x.Stop && x.State=="Downloading" && !Rule(x.Group).Open(now))){
-                j.WindowPaused=true;j.Interrupt();
-            }
-            int slots=Data.Parallel-Data.Items.Count(j=>j.Busy);
             if(slots<=0)return;
             var active=Data.Items.Where(j=>j.Busy).ToArray();
             var groups=active.GroupBy(j=>j.Group??"").ToDictionary(g=>g.Key,g=>g.Count());

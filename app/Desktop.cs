@@ -30,7 +30,8 @@ public partial class Desktop:Window {
     Button bulk;
     Canvas chart;
     readonly List<double> history=Enumerable.Repeat(0d,64).ToList();
-    readonly Dictionary<Job,long> previous=new Dictionary<Job,long>();
+    Dictionary<Job,long> previous=new Dictionary<Job,long>();
+    Dictionary<Job,long> nextSample=new Dictionary<Job,long>();
     readonly Stopwatch clock=Stopwatch.StartNew();
     long last;
     bool testing,closing;
@@ -183,17 +184,24 @@ public partial class Desktop:Window {
         if(showDashboard)ScanFiles();
         long now=clock.ElapsedMilliseconds;
         if(now-last>=500){
+            long sum=0;
             foreach(var j in engine.Data.Items){
+                if(!j.Busy && j.Speed==0)continue;
                 long old;
                 j.Speed=previous.TryGetValue(j,out old) && j.State=="Downloading"?Math.Max(0,(j.Done-old)*1000/(now-last)):0;
                 if(j.Busy||j.Speed>0){
                     Array.Copy(j.Samples,1,j.Samples,0,j.Samples.Length-1);j.Samples[j.Samples.Length-1]=j.Speed;
                     j.Peak=Math.Max(j.Peak,j.Speed);
                 }
-                previous[j]=j.Done;
+                if(j.Busy)nextSample[j]=j.Done;
+                sum+=j.Speed;
             }
+            previous.Clear();
+            var recycled=previous;
+            previous=nextSample;nextSample=recycled;
             last=now;
-            long sum=engine.Data.Items.Sum(x=>x.Speed);rate.Text=Size(sum)+"/s";
+            var label=Size(sum)+"/s";
+            if(rate.Text!=label)rate.Text=label;
             history.RemoveAt(0);history.Add(sum);if(showDashboard&&!engine.Data.HideChart)DrawChart();
         }
         if(showDashboard)Refresh();
@@ -1149,13 +1157,13 @@ public partial class Desktop:Window {
 #endif
 #if RELAY_DEV
 #if ARM64_PREVIEW
-        profiles=new[]{"RelayHyperion94DevArm64","RelayHyperion94Dev","RelayHyperion93Arm64","RelayHyperion93"}.Concat(profiles).ToArray();
-        labels=new[]{"Relay 9.4 Dev 2 for ARM64","Relay 9.4 Dev 2 for x64/x86","Relay 9.3 Stable for ARM64","Relay 9.3 Stable for x64/x86"}.Concat(labels).ToArray();
-        mutexes=new[]{@"Local\Relay.Hyperion.94.Dev.Arm64",@"Local\Relay.Hyperion.94.Dev",@"Local\Relay.Hyperion.93.Arm64",@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
+        profiles=new[]{"RelayHyperion94Dev4Arm64","RelayHyperion94Dev4","RelayHyperion94DevArm64","RelayHyperion94Dev","RelayHyperion93Arm64","RelayHyperion93"}.Concat(profiles).ToArray();
+        labels=new[]{"Relay 9.4 Dev 4 for ARM64","Relay 9.4 Dev 4 for x64/x86","Relay 9.4 Dev 2 for ARM64","Relay 9.4 Dev 2 for x64/x86","Relay 9.3 Stable for ARM64","Relay 9.3 Stable for x64/x86"}.Concat(labels).ToArray();
+        mutexes=new[]{@"Local\Relay.Hyperion.94.Dev4.Arm64",@"Local\Relay.Hyperion.94.Dev4",@"Local\Relay.Hyperion.94.Dev.Arm64",@"Local\Relay.Hyperion.94.Dev",@"Local\Relay.Hyperion.93.Arm64",@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
 #else
-        profiles=new[]{"RelayHyperion94Dev","RelayHyperion93"}.Concat(profiles).ToArray();
-        labels=new[]{"Relay 9.4 Dev 2","Relay 9.3 Stable"}.Concat(labels).ToArray();
-        mutexes=new[]{@"Local\Relay.Hyperion.94.Dev",@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
+        profiles=new[]{"RelayHyperion94Dev4","RelayHyperion94Dev","RelayHyperion93"}.Concat(profiles).ToArray();
+        labels=new[]{"Relay 9.4 Dev 4","Relay 9.4 Dev 2","Relay 9.3 Stable"}.Concat(labels).ToArray();
+        mutexes=new[]{@"Local\Relay.Hyperion.94.Dev4",@"Local\Relay.Hyperion.94.Dev",@"Local\Relay.Hyperion.93"}.Concat(mutexes).ToArray();
 #endif
 #endif
         for(int i=0;i<profiles.Length;i++){

@@ -1,5 +1,17 @@
 # Changes
 
+## 9.4.0 Dev 6 · Performance and release readiness
+
+- Combine scheduled-job, window and active-slot checks into one queue pass.
+- Retain speed samples only for active transfers and show determinate progress for idle Companion states.
+- Package unsigned Dev 6 builds for x64, x86 and native ARM64 in isolated profiles.
+
+## 9.4.0 Dev 5 · Integration and recovery
+
+- Recheck cooldowns when Standard and Hyperion obtain shared connection slots.
+- Keep retry deadlines scoped to the original server origin when making a separate recovery copy.
+- Test simultaneous same-origin cooldown and independent-origin recovery. [Development notes](docs/9.4.0-dev.6.md)
+
 ## 9.4.0 Dev 4 · Recovery and diagnostics
 
 - Share short HTTP 429 cooldowns across downloads to the same origin and retain the affected download’s full retry deadline.

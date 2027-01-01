@@ -38,18 +38,18 @@ internal static class Release {
 #elif RELAY_DEV
     public const string Version="9.4.0";
 #if ARM64_PREVIEW
-    public const string Label=Version+"-dev.4-arm64";
-    public const string Profile="RelayHyperion94Dev4Arm64";
+    public const string Label=Version+"-dev.6-arm64";
+    public const string Profile="RelayHyperion94Dev6Arm64";
     public const string Product="Relay 9.4 Dev · ARM64";
-    public const string Host="com.relaydownloads.companion94dev4arm";
-    public const string MutexName=@"Local\Relay.Hyperion.94.Dev4.Arm64";
+    public const string Host="com.relaydownloads.companion94dev6arm";
+    public const string MutexName=@"Local\Relay.Hyperion.94.Dev6.Arm64";
     public static string Architecture { get {return "arm64";} }
 #else
-    public const string Label=Version+"-dev.4";
-    public const string Profile="RelayHyperion94Dev4";
+    public const string Label=Version+"-dev.6";
+    public const string Profile="RelayHyperion94Dev6";
     public const string Product="Relay 9.4 Dev";
-    public const string Host="com.relaydownloads.companion94dev4";
-    public const string MutexName=@"Local\Relay.Hyperion.94.Dev4";
+    public const string Host="com.relaydownloads.companion94dev6";
+    public const string MutexName=@"Local\Relay.Hyperion.94.Dev6";
     public static string Architecture { get {return System.Environment.Is64BitProcess?"x64":"x86";} }
 #endif
 #elif ARM64_PREVIEW
