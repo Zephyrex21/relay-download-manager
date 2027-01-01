@@ -17,6 +17,7 @@ parser.add_argument('--worker-checks',action='store_true',
                     help='Run worker launch and missing-part recovery checks only.')
 parser.add_argument('--mode',action='append',help='Run only the selected direct-transfer fixture(s).')
 parser.add_argument('--rc1-fixture',type=Path,help='Directory containing the validated RC1 installers.')
+parser.add_argument('--rc94-fixture',type=Path,help='Directory containing the exact 9.4 RC1 CI installers.')
 args=parser.parse_args()
 arch='arm64' if args.arm64 else 'x86' if args.x86 else 'x64'
 binary=app if arch=='x64' else app/'bin'/arch
@@ -87,6 +88,13 @@ class Extract {
             versions['9.2.0-rc.1']={
                 'x64':'068FB17EF2821A015AA96D683CDE9877493B8719870CC1CFCC957F533EA242BB',
                 'x86':'0CA149A5FEB1028FF057295AA5FDF9E38E0BDE6FC69231ABA0A3A1DCBDBC38C2'}
+        if args.rc94_fixture:
+            if args.arm64:
+                versions['9.4.0-rc.1']=dict(arm64='0010170C5B39FE1ACAF08703E9327A6F2BAA97791D633224B5BC9011764344D6')
+            else:
+                versions['9.4.0-rc.1']={
+                    'x64':'64C27DCF428E3CBB1E4F292FE492B75EEA46AE1C2727B11B7F06DDCAA1162356',
+                    'x86':'B2960B75F9172891C0C6F302B9E42A1073A8028F213E167F6BB194C4DF84C064'}
         with serve(4) as (base,digest,_):
             for version,checksums in versions.items():
                 fixture_arch='arm64' if 'arm64' in checksums else 'x64' if args.arm64 else arch
@@ -107,6 +115,10 @@ class Extract {
                     published=args.rc1_fixture.resolve()/name
                     if not published.is_file() or hashlib.sha256(published.read_bytes()).hexdigest().upper()!=checksums[arch]:
                         raise ValueError(f'Invalid local RC1 fixture: {published}')
+                if version=='9.4.0-rc.1':
+                    published=args.rc94_fixture.resolve()/name
+                    if not published.is_file() or hashlib.sha256(published.read_bytes()).hexdigest().upper()!=checksums[fixture_arch]:
+                        raise ValueError(f'Invalid 9.4 RC1 fixture: {published}')
                 if published.is_file() and hashlib.sha256(published.read_bytes()).hexdigest().upper()==checksums[fixture_arch]:
                     setup=published
                 else:
@@ -156,6 +168,10 @@ class Extract {
         assert data==expected.read_bytes()
         assert hashlib.sha256(data).hexdigest()=='383d79457834de04879e2cf5aa3c2b8ae1a23785853200547889d299cf50da9b'
         print('PASS public HTTPS',arch,len(data),hashlib.sha256(data).hexdigest())
+        subprocess.run([*csc,'/nologo','/platform:'+arch,'/r:Relay.exe','/out:public.exe',app/'tests/PublicLink.cs'],
+                       cwd=root,check=True)
+        subprocess.run([root/'public.exe',root/'public-standard',expected,url],cwd=root,check=True,timeout=90)
+        print('PASS Standard public HTTPS',arch,len(data))
     else:
         # Hold one range until a second job can borrow a released slot.
         peer=threading.Event()

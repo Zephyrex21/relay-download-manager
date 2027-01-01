@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   native:
@@ -23,6 +24,7 @@ jobs:
     env:
       RELAY_ARM64_DEV: ${{ github.event_name == 'pull_request' || inputs.configuration == 'dev' }}
       RELAY_RC94: ${{ github.head_ref == 'release/9.4.0-rc.1' }}
+      RELAY_STABLE94: ${{ github.head_ref == 'release/9.4.0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -39,11 +41,12 @@ jobs:
         run: |
           if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'ARM64 Windows required' }
           $candidate = $env:RELAY_RC94 -eq 'true'
-          ./build-hyperion.ps1 -Arm64 -RC94:$candidate -Dev:($env:RELAY_ARM64_DEV -eq 'true' -and !$candidate)
+          $stable = $env:RELAY_STABLE94 -eq 'true'
+          ./build-hyperion.ps1 -Arm64 -Stable94:$stable -RC94:$candidate -Dev:($env:RELAY_ARM64_DEV -eq 'true' -and !$candidate -and !$stable)
       - name: Verify native package and embedded payloads
         shell: pwsh
         run: |
-          [string[]]$variant = if ($env:RELAY_RC94 -eq 'true') { @('--rc94') } else { @() }
+          [string[]]$variant = if ($env:RELAY_STABLE94 -eq 'true') { @('--stable94') } elseif ($env:RELAY_RC94 -eq 'true') { @('--rc94') } else { @() }
           python app/tests/packages.py --arm64 @variant
       - name: Exercise installation, reinstall and uninstall
         shell: pwsh
@@ -54,10 +57,19 @@ jobs:
         run: python app/tests/direct.py --arm64
       - name: Validate bounded HLS and DASH on native ARM64
         run: python app/tests/media.py --arm64
+      - name: Fetch the exact native 9.4 RC1 migration fixture
+        if: env.RELAY_STABLE94 == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: relay-9.4.0-rc.1-arm64
+          path: app/bin/pinned-rc94
+          run-id: 53111449300
+          github-token: ${{ github.token }}
       - name: Verify migration and rollback from published Windows profiles
         shell: pwsh
         run: |
           [string[]]$variant = if ($env:RELAY_ARM64_DEV -eq "true") { @('--dev94') } else { @() }
+          if ($env:RELAY_STABLE94 -eq 'true') { $variant += @('--rc94-fixture','app/bin/pinned-rc94') }
           python app/tests/direct.py --arm64 --migration @variant
       - name: Verify the Companion handoff in native Edge
         shell: pwsh
@@ -72,13 +84,13 @@ jobs:
           $machine = [BitConverter]::ToUInt16($pe,[BitConverter]::ToInt32($pe,60)+4)
           if ($machine -notin 0xaa64,0xa641,0xa64e) { throw "Edge is not an ARM64 image ($machine)" }
           $env:RELAY_TEST_CHROMIUM = $edge
-          [string[]]$variant = if ($env:RELAY_RC94 -eq 'true') { @('--rc94') } elseif ($env:RELAY_ARM64_DEV -eq 'true') { @('--dev', '--startup') } else { @() }
+          [string[]]$variant = if ($env:RELAY_STABLE94 -eq 'true') { @('--stable94') } elseif ($env:RELAY_RC94 -eq 'true') { @('--rc94') } elseif ($env:RELAY_ARM64_DEV -eq 'true') { @('--dev', '--startup') } else { @() }
           python app/tests/native.py --arm64 @variant
       - name: Stage validated distribution and checksums
         shell: pwsh
         run: |
           $version = (Get-Content app/bin/arm64/Browser/manifest.json -Raw | ConvertFrom-Json).version_name
-          $package = if ($env:RELAY_RC94 -eq 'true') { "$version-arm64" } else { $version }
+          $package = if ($env:RELAY_RC94 -eq 'true' -or $env:RELAY_STABLE94 -eq 'true') { "$version-arm64" } else { $version }
           $source = "app/bin/releases/$package"
           $output = New-Item -ItemType Directory -Force -Path 'app/bin/arm64-preview'
           $files = "Relay-$version-arm64-Setup.exe","Relay-Companion-$package.zip"
@@ -89,6 +101,6 @@ jobs:
           $checksums | Set-Content -LiteralPath (Join-Path $output.FullName 'SHA256SUMS.txt') -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.RELAY_RC94 == 'true' && 'relay-9.4.0-rc.1-arm64' || env.RELAY_ARM64_DEV == 'true' && 'relay-windows-arm64-dev' || 'relay-windows-arm64-preview' }}
+          name: ${{ env.RELAY_STABLE94 == 'true' && 'relay-9.4.0-arm64' || env.RELAY_RC94 == 'true' && 'relay-9.4.0-rc.1-arm64' || env.RELAY_ARM64_DEV == 'true' && 'relay-windows-arm64-dev' || 'relay-windows-arm64-preview' }}
           path: app/bin/arm64-preview/
           if-no-files-found: error

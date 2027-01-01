@@ -7,9 +7,10 @@ arm64 = '--arm64' in sys.argv
 rc = '--rc' in sys.argv
 rc94 = '--rc94' in sys.argv
 stable = '--stable93' in sys.argv
-browser = root/('bin/arm64/Browser' if arm64 else 'bin/rc94/Browser' if rc94 else 'bin/stable93/Browser' if stable else 'bin/rc/Browser' if rc else 'bin/dev/Browser' if '--dev' in sys.argv else 'Browser')
+stable94 = '--stable94' in sys.argv
+browser = root/('bin/arm64/Browser' if arm64 else 'bin/stable94/Browser' if stable94 else 'bin/rc94/Browser' if rc94 else 'bin/stable93/Browser' if stable else 'bin/rc/Browser' if rc else 'bin/dev/Browser' if '--dev' in sys.argv else 'Browser')
 version = json.loads((browser/'manifest.json').read_text(encoding='utf-8-sig'))['version_name']
-package = version+'-arm64' if (rc or rc94 or stable) and arm64 else version
+package = version+'-arm64' if (rc or rc94 or stable or stable94) and arm64 else version
 release = root/'bin/releases'/package
 if rc:
     assert version == '9.3.0-rc.1'
@@ -19,6 +20,9 @@ if rc94:
 if stable:
     assert version == '9.3.0'
     assert json.loads((browser/'manifest.json').read_text(encoding='utf-8-sig'))['version'] == '9.3.0.102'
+if stable94:
+    assert version == '9.4.0'
+    assert json.loads((browser/'manifest.json').read_text(encoding='utf-8-sig'))['version'] == '9.4.0.102'
 name=f'Relay-Companion-{package}.zip'
 with zipfile.ZipFile(release/name) as extension:
     files = {file.name: file.read_bytes() for file in browser.iterdir() if file.is_file()}
