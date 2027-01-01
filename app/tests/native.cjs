@@ -1,5 +1,6 @@
 const {chromium}=require('playwright-core'), path=require('node:path'),assert=require('node:assert/strict');
 const http=require('node:http'), fs=require('node:fs');
+const verifyPopupLayout=require('./popup_layout.cjs');
 const [root,origin,arch,denied]=process.argv.slice(2);
 (async()=>{
   const ext=path.join(root,'Browser');
@@ -311,6 +312,7 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       await page.waitForFunction(()=>document.querySelector('#queueAnnouncement').textContent==='Processing local media');
       assert.equal(await page.locator('#liveProgress').getAttribute('value'),null);
     } finally {server.closeAllConnections();server.close();}
+    await verifyPopupLayout(browser, origin);
     console.log('PASS',arch,'origin authorization, lost receipt recovery, dynamic attachment, safe redirect, worker restart, fallback, offline and media overlay');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
