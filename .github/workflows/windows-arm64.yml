@@ -86,6 +86,10 @@ jobs:
           $env:RELAY_TEST_CHROMIUM = $edge
           [string[]]$variant = if ($env:RELAY_STABLE94 -eq 'true') { @('--stable94') } elseif ($env:RELAY_RC94 -eq 'true') { @('--rc94') } elseif ($env:RELAY_ARM64_DEV -eq 'true') { @('--dev', '--startup') } else { @() }
           python app/tests/native.py --arm64 @variant
+      - name: Verify in-place upgrade from published 9.4.0 ARM64
+        if: github.head_ref == 'design/relay-brand-refresh'
+        shell: pwsh
+        run: ./app/tests/upgrade-stable94.ps1 -Architecture arm64
       - name: Stage validated distribution and checksums
         shell: pwsh
         run: |

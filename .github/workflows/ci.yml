@@ -146,6 +146,12 @@ jobs:
           python app/tests/upgrade.py --published-82
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python app/tests/upgrade.py --published-82 --x86
+      - name: Verify in-place upgrades from the published 9.4.0 installers
+        if: github.head_ref == 'design/relay-brand-refresh'
+        shell: pwsh
+        run: |
+          ./app/tests/upgrade-stable94.ps1 -Architecture x64
+          ./app/tests/upgrade-stable94.ps1 -Architecture x86
       - name: Prepare website
         if: env.RELAY_DEV94 != 'true'
         shell: pwsh
