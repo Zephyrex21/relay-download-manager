@@ -22,6 +22,7 @@ jobs:
     runs-on: windows-11-arm
     env:
       RELAY_ARM64_DEV: ${{ github.event_name == 'pull_request' || inputs.configuration == 'dev' }}
+      RELAY_RC94: ${{ github.head_ref == 'release/9.4.0-rc.1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -37,9 +38,13 @@ jobs:
         shell: pwsh
         run: |
           if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') { throw 'ARM64 Windows required' }
-          ./build-hyperion.ps1 -Arm64 -Dev:($env:RELAY_ARM64_DEV -eq "true")
+          $candidate = $env:RELAY_RC94 -eq 'true'
+          ./build-hyperion.ps1 -Arm64 -RC94:$candidate -Dev:($env:RELAY_ARM64_DEV -eq 'true' -and !$candidate)
       - name: Verify native package and embedded payloads
-        run: python app/tests/packages.py --arm64
+        shell: pwsh
+        run: |
+          [string[]]$variant = if ($env:RELAY_RC94 -eq 'true') { @('--rc94') } else { @() }
+          python app/tests/packages.py --arm64 @variant
       - name: Exercise installation, reinstall and uninstall
         shell: pwsh
         run: |
@@ -67,15 +72,16 @@ jobs:
           $machine = [BitConverter]::ToUInt16($pe,[BitConverter]::ToInt32($pe,60)+4)
           if ($machine -notin 0xaa64,0xa641,0xa64e) { throw "Edge is not an ARM64 image ($machine)" }
           $env:RELAY_TEST_CHROMIUM = $edge
-          [string[]]$variant = if ($env:RELAY_ARM64_DEV -eq "true") { @('--dev', '--startup') } else { @() }
+          [string[]]$variant = if ($env:RELAY_RC94 -eq 'true') { @('--rc94') } elseif ($env:RELAY_ARM64_DEV -eq 'true') { @('--dev', '--startup') } else { @() }
           python app/tests/native.py --arm64 @variant
       - name: Stage validated distribution and checksums
         shell: pwsh
         run: |
           $version = (Get-Content app/bin/arm64/Browser/manifest.json -Raw | ConvertFrom-Json).version_name
-          $source = "app/bin/releases/$version"
+          $package = if ($env:RELAY_RC94 -eq 'true') { "$version-arm64" } else { $version }
+          $source = "app/bin/releases/$package"
           $output = New-Item -ItemType Directory -Force -Path 'app/bin/arm64-preview'
-          $files = "Relay-$version-arm64-Setup.exe","Relay-Companion-$version.zip"
+          $files = "Relay-$version-arm64-Setup.exe","Relay-Companion-$package.zip"
           $checksums = foreach ($name in $files) {
             Copy-Item -LiteralPath (Join-Path $source $name) -Destination $output.FullName
             "$((Get-FileHash -LiteralPath (Join-Path $output.FullName $name)).Hash)  $name"
@@ -83,6 +89,6 @@ jobs:
           $checksums | Set-Content -LiteralPath (Join-Path $output.FullName 'SHA256SUMS.txt') -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.RELAY_ARM64_DEV == 'true' && 'relay-windows-arm64-dev' || 'relay-windows-arm64-preview' }}
+          name: ${{ env.RELAY_RC94 == 'true' && 'relay-9.4.0-rc.1-arm64' || env.RELAY_ARM64_DEV == 'true' && 'relay-windows-arm64-dev' || 'relay-windows-arm64-preview' }}
           path: app/bin/arm64-preview/
           if-no-files-found: error

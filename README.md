@@ -20,6 +20,7 @@
 | Version | Use it for |
 | --- | --- |
 | **Relay 9.3.0 Hyperion Stable with Companion** | Daily downloads on Windows x64, x86 and native ARM64 with optional Companion capture in Chrome, Edge, or Brave. See the [installation, migration and rollback guide](docs/9.3.0.md). |
+| **Relay 9.4.0 RC1** | Isolated candidate testing with CI artifacts for x64, x86 and native ARM64. See the [candidate installation and validation checklist](docs/9.4.0-rc.1.md). |
 | **Windows ARM64 Preview 1** | Earlier native preview for rollback on Windows 11 on ARM. See the [preview guide](docs/windows-arm64.md). |
 | **Relay 9.3.0 RC1** | Prerelease testing in an isolated profile on x64, x86 and native ARM64. See the [RC1 downloads and setup guide](#relay-930-rc1). |
 | **Relay 9.2.0** | Previous Stable release. See the [release notes](https://github.com/Zephyrex21/relay-download-manager/releases/tag/v9.2.0). |

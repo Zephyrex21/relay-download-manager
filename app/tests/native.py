@@ -6,6 +6,7 @@ arch='arm64' if '--arm64' in sys.argv else 'x86' if '--x86' in sys.argv else 'x6
 binary=root if arch=='x64' else root/'bin'/arch
 dev='--dev' in sys.argv
 rc='--rc' in sys.argv
+rc94='--rc94' in sys.argv
 stable='--stable93' in sys.argv
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     folder=pathlib.Path(tmp).resolve()
@@ -14,13 +15,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     shutil.copyfile(root/'bin/sample'/arch/'Relay.Hyperion.exe',folder/'Relay.Hyperion.exe')
     shutil.copyfile(binary/'Relay.exe',folder/'Relay.exe')
     subprocess.run([*compiler(root,arch=='arm64'),'/nologo','/platform:'+arch,'/out:fixture.exe','/r:Relay.exe',root/'tests/NativeHost.cs'],cwd=folder,check=True)
-    if stable or rc or '--startup' in sys.argv or (arch=='arm64' and not dev):
-        mode='--desktop-startup' if stable or rc or '--startup' in sys.argv else '--arm64-registration'
+    if stable or rc or rc94 or '--startup' in sys.argv or (arch=='arm64' and not dev):
+        mode='--desktop-startup' if stable or rc or rc94 or '--startup' in sys.argv else '--arm64-registration'
         subprocess.run([exe,mode],cwd=folder,check=True,timeout=55)
     ext=folder/'Browser'
-    source=binary if arch=='arm64' else root/'bin/stable93' if stable else root/'bin/rc' if rc else root/'bin/dev' if dev else root
+    source=binary if arch=='arm64' else root/'bin/rc94' if rc94 else root/'bin/stable93' if stable else root/'bin/rc' if rc else root/'bin/dev' if dev else root
     shutil.copytree(source/'Browser',ext)
-    host_suffix=('companion93' if stable else 'companion93rc' if rc else 'companion94dev6' if dev else 'companion92')+('arm' if arch=='arm64' else '')
+    host_suffix=('companion94rc' if rc94 else 'companion93' if stable else 'companion93rc' if rc else 'companion94dev6' if dev else 'companion92')+('arm' if arch=='arm64' else '')
     for script in [ext/'worker.js',ext/'popup.js']:
         content=script.read_text(encoding='utf-8-sig')
         assert 'com.relaydownloads.'+host_suffix in content

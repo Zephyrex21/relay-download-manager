@@ -1,7 +1,8 @@
 # Publish the Hyperion worker and offline sample and build the side-by-side developer setups.
-param([string]$Dotnet = 'dotnet', [switch]$Arm64, [switch]$Dev, [switch]$RC, [switch]$Stable93)
+param([string]$Dotnet = 'dotnet', [switch]$Arm64, [switch]$Dev, [switch]$RC, [switch]$Stable93, [switch]$RC94)
 $ErrorActionPreference='Stop'
 if($RC -and $Dev){throw 'Select either the release candidate or the development build.'}
+if($RC94 -and ($RC -or $Stable93 -or $Dev)){throw 'Select only the Relay 9.4 release candidate configuration.'}
 Push-Location $PSScriptRoot
 try {
     $architectures=if($Arm64){@('arm64')}else{@('x64','x86')}
@@ -16,6 +17,6 @@ try {
         $files=@("$pack/LICENSE.TXT","$pack/THIRD-PARTY-NOTICES.TXT")
         Get-Content -LiteralPath $files | Set-Content -LiteralPath "$output/RuntimeNotices.txt" -Encoding utf8
     }
-    ./app/build.ps1 -Hyperion -Arm64:$Arm64 -Dev:$Dev -RC:$RC -Stable93:$Stable93 -Dotnet $Dotnet
+    ./app/build.ps1 -Hyperion -Arm64:$Arm64 -Dev:$Dev -RC:$RC -Stable93:$Stable93 -RC94:$RC94 -Dotnet $Dotnet
     if ($LASTEXITCODE) { throw 'Desktop compilation failed' }
 } finally { Pop-Location }

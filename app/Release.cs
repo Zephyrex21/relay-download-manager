@@ -3,7 +3,23 @@ using System.Reflection;
 [assembly: AssemblyInformationalVersion(Release.Label)]
 
 internal static class Release {
-#if RELAY_STABLE93
+#if RELAY_RC94
+    public const string Version="9.4.0";
+    public const string Label=Version+"-rc.1";
+#if ARM64_PREVIEW
+    public const string Profile="RelayHyperion94RCArm64";
+    public const string Product="Relay 9.4 RC1 · ARM64";
+    public const string Host="com.relaydownloads.companion94rcarm";
+    public const string MutexName=@"Local\Relay.Hyperion.94.RC.Arm64";
+    public static string Architecture { get {return "arm64";} }
+#else
+    public const string Profile="RelayHyperion94RC";
+    public const string Product="Relay 9.4 RC1";
+    public const string Host="com.relaydownloads.companion94rc";
+    public const string MutexName=@"Local\Relay.Hyperion.94.RC";
+    public static string Architecture { get {return System.Environment.Is64BitProcess?"x64":"x86";} }
+#endif
+#elif RELAY_STABLE93
     public const string Version="9.3.0";
     public const string Label=Version;
 #if ARM64_PREVIEW
