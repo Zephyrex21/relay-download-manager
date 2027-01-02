@@ -341,6 +341,26 @@ public partial class Desktop {
             string hash=await System.Threading.Tasks.Task.Run(()=>Tools.Digest(j.Output));
             Window w;var p=Sheet(out w,"SHA-256");Info(p,j.Name);
             var t=Input(hash);t.IsReadOnly=true;Field(p,"Checksum",t);
+            var results=Stack();var count=T("",13,muted);count.TextWrapping=TextWrapping.Wrap;
+            Button find=null;
+            var stop=new System.Threading.CancellationTokenSource();
+            w.Closed+=(s,e)=>stop.Cancel();
+            find=Btn("Find matching files","search",async()=>{
+                find.IsEnabled=false;results.Children.Clear();count.Text="Checking local library files…";
+                try{
+                    var candidates=engine.Data.Items.Concat(engine.Data.History)
+                        .Where(x=>x!=j && x.State=="Completed" && x.Total==j.Total)
+                        .Select(x=>x.Output).Distinct(StringComparer.OrdinalIgnoreCase).Take(250).ToArray();
+                    var matches=await System.Threading.Tasks.Task.Run(()=>Tools.SameContent(j.Output,candidates,stop.Token));
+                    if(stop.IsCancellationRequested)return;
+                    count.Text=matches.Length==0?"No matching content in the files checked.":matches.Length+" matching file(s)";
+                    foreach(var path in matches){var label=T(path,12,ink);label.TextWrapping=TextWrapping.Wrap;results.Children.Add(label);}
+                }catch(Exception ex){if(!stop.IsCancellationRequested)count.Text=ex.Message;}
+                finally{if(!stop.IsCancellationRequested)find.IsEnabled=true;}
+            });
+            find.HorizontalAlignment=HorizontalAlignment.Left;
+            p.Children.Add(find);p.Children.Add(count);p.Children.Add(results);
+            Info(p,"Checks up to 250 same-size library entries and reads up to 1 GiB of candidate data.");
             FinishSheet(w,p,"Copy hash",()=>Clipboard.SetText(hash));
         }catch(Exception ex){MessageBox.Show(ex.Message);}
     }

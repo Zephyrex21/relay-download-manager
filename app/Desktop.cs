@@ -755,6 +755,15 @@ public partial class Desktop:Window {
         if(PublicModel("https://example.invalid/owner/project","some/path.bin")!="https://example.invalid/owner/project/resolve/main/some/path.bin")throw new Exception("Model link");
         if(PublicModel("owner/model","weights/model.safetensors","rev-1")!="https://huggingface.co/owner/model/resolve/rev-1/weights/model.safetensors")
             throw new Exception("Versioned model link");
+        var modelBatch=PublicModelBatch("owner/model","config.json\r\nweights/part.bin\nconfig.json","rev-1");
+        if(!modelBatch.SequenceEqual(new[]{"https://huggingface.co/owner/model/resolve/rev-1/config.json",
+            "https://huggingface.co/owner/model/resolve/rev-1/weights/part.bin"}))
+            throw new Exception("Model batch links and revision");
+        try{PublicModelBatch("owner/model","config.json\n../outside","rev-1");throw new Exception("Unsafe model batch accepted");}catch(ArgumentException){}
+        var sampleA=Path.Combine(path,"duplicate-check-a");var sampleB=Path.Combine(path,"duplicate-check-b");var sampleC=Path.Combine(path,"duplicate-check-c");
+        File.WriteAllText(sampleA,"same");File.WriteAllText(sampleB,"same");File.WriteAllText(sampleC,"else");
+        if(!Tools.SameContent(sampleA,new[]{sampleA,sampleC,sampleB,sampleB},System.Threading.CancellationToken.None).SequenceEqual(new[]{sampleB}))
+            throw new Exception("SHA-256 duplicate lookup");
         try{PublicModel("owner/model","model.bin","../main");throw new Exception("Invalid model revision accepted");}catch(ArgumentException){}
         try{PublicModel("https://example.invalid/bad/name","../secret");throw new Exception("Invalid model path accepted");}catch(ArgumentException){}
         Dispatcher.BeginInvoke(new Action(()=>{

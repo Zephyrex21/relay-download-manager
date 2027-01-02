@@ -58,6 +58,8 @@ Get Companion directly from the [Relay website](https://relay-download-manager.v
 
 The competitive development branch adds optional clipboard-link detection while Relay is active, four bandwidth profiles in the speed menu and tray, and a tray action to resume paused jobs. It also adds revision selection for public Hugging Face model files and export of matching archived links as a paused-import JSON backup. Link backups contain full URLs and carry up to 500 distinct links per file.
 
+Current development work adds multi-file model review, on-demand SHA-256 matching for completed local library files, and automatic selection of the highest declared bandwidth in supported static DASH tracks. [Development notes](docs/competitive-advancement/PROGRESS.md)
+
 | Light and dark modes | Transfer details |
 | --- | --- |
 | ![Dark mode](website/assets/dark.png) | ![Transfer details](website/assets/details.png) |

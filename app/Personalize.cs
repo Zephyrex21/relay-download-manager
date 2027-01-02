@@ -258,6 +258,13 @@ public partial class Desktop {
             throw new ArgumentException("Enter a repository address ending in owner/model and a relative file path.");
         return address.GetLeftPart(UriPartial.Authority)+"/"+String.Join("/",parts)+"/resolve/"+revision+"/"+String.Join("/",path);
     }
+    static string[] PublicModelBatch(string repo,string files,string revision){
+        if(String.IsNullOrEmpty(files) || files.Length>65536)throw new ArgumentException("Enter a list of up to 500 relative model files.");
+        var paths=files.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)
+            .Select(p=>p.Trim()).Where(p=>p.Length>0).Distinct(StringComparer.Ordinal).Take(501).ToArray();
+        if(paths.Length==0 || paths.Length>500)throw new ArgumentException("Enter 1–500 distinct relative model files.");
+        return paths.Select(p=>PublicModel(repo,p,revision)).ToArray();
+    }
     static string SaveAs(Window owner,string filename,string filter){
         var save=new Microsoft.Win32.SaveFileDialog{FileName=filename,Filter=filter};
         return save.ShowDialog(owner)==true?save.FileName:null;

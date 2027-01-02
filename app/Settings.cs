@@ -249,13 +249,15 @@ public partial class Desktop {
             Info(categories,"The first matching rule wins. Saving in the category editor applies immediately.");
         };renderCategories();
         var repo=Input("");var file=Input("");var revision=Input("main");
+        file.AcceptsReturn=true;file.Height=80;file.VerticalContentAlignment=VerticalAlignment.Top;
+        file.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
         var modelPath=GridOf(0,8,115);Put(modelPath,models);Put(modelPath,Btn("Change","folder",()=>{
             using(var folder=new Forms.FolderBrowserDialog{SelectedPath=models.Text})if(folder.ShowDialog()==Forms.DialogResult.OK)models.Text=folder.SelectedPath;
         }),2);
         sectionTitle(10,"Public repositories");
         pages[10].Children.Add(GroupCard(FullField("Models folder",modelPath),FullField("Hugging Face model ID or HTTPS repository URL",repo),
-            FullField("Revision  ·  branch, tag or commit",revision),FullField("Relative file path  ·  e.g. config.json",file),
-            SettingRow("Public file","Review the link, queue and destination before downloading.",Btn("Review link","download",()=>Dialog(false,PublicModel(repo.Text,file.Text,revision.Text),null,models.Text.Trim()),true),155)));
+            FullField("Revision  ·  branch, tag or commit",revision),FullField("Relative file paths  ·  one per line",file),
+            SettingRow("Public files","Review the links, queue and destination before downloading.",Btn("Review links","download",()=>Dialog(false,String.Join(Environment.NewLine,PublicModelBatch(repo.Text,file.Text,revision.Text)),null,models.Text.Trim()),true),155)));
         Info(pages[10],"For other repository formats, paste the direct file URL in New download.");
         sectionTitle(3,"Queues");
         sectionTitle(11,"Weekly schedules");
