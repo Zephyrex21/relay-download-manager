@@ -186,7 +186,7 @@ require('../Browser/worker.js');
   await changed({id:1,paused:{current:false,previous:true}});
   expect(['stop Relay']);
   assert(!session['capture.1'] && !session.receipt);
-  assert.match(session.last,/resumed in the browser/);
+  assert.match(session.last,/resumed in the browser/i);
   reset(); await create();expect(['pause','capture']);
   outcome='offline-resume';
   downloads.get(1).paused=false;

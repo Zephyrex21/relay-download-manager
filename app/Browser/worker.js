@@ -270,7 +270,7 @@ async function browserResumed(id) {
   const current = await currentItem(id);
   if (sameDownload(current, copy) && !current.paused) await chrome.storage.session.remove(key);
   await chrome.storage.session.set({
-    last: "The transfer resumed in the browser. Saved Relay parts were kept.",
+    last: "Resumed in the browser. Saved Relay parts were kept.",
     ...(state.receipt?.requestId === copy.key ? {receipt: null} : {})
   });
 }
