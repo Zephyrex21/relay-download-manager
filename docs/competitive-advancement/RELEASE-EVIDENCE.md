@@ -15,7 +15,7 @@ Use the exact installer packages from a successful Windows x64/x86 and native AR
 
 Generate an incomplete CycloneDX inventory with `python app/tests/release_evidence.py <staged-packages> --commit <tested-commit> --run-url <actions-run-url> --nuget-assets <project.assets.json> --out <separate-evidence.json>`. Repeat `--nuget-assets` for each architecture's exact restore records. The generator verifies the files against the manifest and records the supplied run and commit. The output is unsigned evidence and covers the supplied inputs. Full transitive inventory, complete advisory matching and externally witnessed provenance still need a release gate. Confirm a project-wide license with the maintainer before labeling contributions or releases with a project SPDX identifier.
 
-The competitive development workflows retain per-architecture NuGet restore records and a separate CycloneDX artifact. Native ARM64 includes its framework reference restore. Use the runner's exact inventory for advisory review. OS-supplied components, optional user-installed software and non-NuGet dependencies still require separate inventory and review.
+The competitive development workflows retain per-architecture NuGet restore records and a separate CycloneDX artifact. Native ARM64 includes its framework reference restore. The evidence generator supports both exact version forms emitted by NuGet, including `[version, version]`. Restore records can include packs that were available to the build but absent from the final executable. Use the exact restore records alongside the bundle inventory for advisory review. OS-supplied components, optional user-installed software and non-NuGet dependencies still require separate inventory and review.
 
 ## Authenticode
 

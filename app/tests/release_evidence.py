@@ -46,7 +46,9 @@ def main():
                 packages.add(tuple(identity.rsplit("/", 1)))
         for framework in assets.get("project", {}).get("frameworks", {}).values():
             for dependency in framework.get("downloadDependencies", []):
-                match = re.fullmatch(r"\[([^,\[\]]+)\]", dependency.get("version", ""))
+                # NuGet writes exact runtime packs as [v] or [v, v].
+                # Do not treat an actual version range as a resolved package.
+                match = re.fullmatch(r"\[\s*([^,\[\]\s]+)(?:\s*,\s*\1)?\s*\]", dependency.get("version", ""))
                 if match:
                     packages.add((dependency["name"], match[1]))
     for name, version in sorted(packages):

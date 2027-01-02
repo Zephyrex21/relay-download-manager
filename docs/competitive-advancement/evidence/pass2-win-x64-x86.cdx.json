@@ -1,0 +1,102 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "Relay Download Manager"
+    },
+    "properties": [
+      {
+        "name": "relay:gitCommit",
+        "value": "7784f5a11b156d949b52be187ddd8c618fc433f1"
+      },
+      {
+        "name": "relay:workflowRun",
+        "value": "https://github.com/Zephyrex21/relay-download-manager/actions/runs/53257085583"
+      },
+      {
+        "name": "relay:evidenceScope",
+        "value": "verified asset hashes and supplied NuGet restore data"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "file",
+      "name": "Relay-9.4.0-dev.6-x64-Setup.exe",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7687a788affd45d4ddbe15f030f120596507f92de0b68490c68109f537343d41"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Relay-9.4.0-dev.6-x86-Setup.exe",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3b9eaf0341c0fc75fe167ff006fbac7514a56a6e1c110e2ad84cd99ee4c807c3"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "Relay-Companion-9.4.0-dev.6.zip",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "88a1e90b20da3e565d86eb6692903f4ce80509c0a69a0e3148f151092bc9561d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "Microsoft.AspNetCore.App.Runtime.win-x64",
+      "version": "10.0.16"
+    },
+    {
+      "type": "library",
+      "name": "Microsoft.AspNetCore.App.Runtime.win-x86",
+      "version": "10.0.16"
+    },
+    {
+      "type": "library",
+      "name": "Microsoft.NET.ILLink.Tasks",
+      "version": "10.0.16"
+    },
+    {
+      "type": "library",
+      "name": "Microsoft.NETCore.App.Host.win-x86",
+      "version": "10.0.16"
+    },
+    {
+      "type": "library",
+      "name": "Microsoft.NETCore.App.Runtime.win-x64",
+      "version": "10.0.16"
+    },
+    {
+      "type": "library",
+      "name": "Microsoft.NETCore.App.Runtime.win-x86",
+      "version": "10.0.16"
+    },
+    {
+      "type": "library",
+      "name": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
+      "version": "10.0.16"
+    },
+    {
+      "type": "library",
+      "name": "Microsoft.WindowsDesktop.App.Runtime.win-x86",
+      "version": "10.0.16"
+    }
+  ],
+  "compositions": [
+    {
+      "aggregate": "incomplete"
+    }
+  ]
+}

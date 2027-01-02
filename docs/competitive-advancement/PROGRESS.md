@@ -10,9 +10,9 @@ Baseline is the public 9.4.1 release at `c007b0825de9720d80d996bfae1d9e11d22ae5c
 | 4 · Protocols and media | Focused implementation | Accept a static DASH adaptation-set SegmentList for its single representation. The local Windows media suite passed identical output, ambiguity and origin rejection, and existing HLS recovery checks. Broader protocols still need feasibility review. |
 | 5 · Adoption | Focused implementation | README onboarding, contribution and reporting instructions, and a weighted competitive audit and roadmap. Store submissions and release promotion remain deferred. |
 
-The [benchmark ledger](../../BENCHMARKS.md) records commands, scope and raw samples. Published 9.4.1 installers are unsigned. Native 100% and 200% scaling, Narrator and mounted disposable-disk recovery remain unverified.
+The [benchmark ledger](../../BENCHMARKS.md) records commands, scope and raw samples. Published 9.4.1 installers are unsigned. Native 100% and 200% scaling and actual Narrator remain unverified.
 
-## Validation checkpoint
+## Initial validation checkpoint
 
 - The local media suite and Companion event tests passed. Disposable Edge and Brave profiles passed popup layout, keyboard reachability and progress checks with a mocked queue. The local Chrome automation did not expose the extension worker, so Chrome remains unverified.
 - [x64/x86 CI](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53254275663) and [native ARM64 CI](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53254275378) passed for development code at `cc06e0c75800d463fb0da196abb8e057b1724c0a`, including packaged Edge handoff and bounded media. [x64/x86 development artifacts](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53254275663/artifacts/18448570880) · [Native ARM64 development artifacts](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53254275378/artifacts/18447348866).
@@ -25,4 +25,10 @@ The [benchmark ledger](../../BENCHMARKS.md) records commands, scope and raw samp
 - **Dev 2.** Chrome for Testing 159.0.8154.112 and Brave 159.1.101.68 passed the isolated native-host handoff suite. Companion now retries one transient loss of queue status by request ID, without replaying the download. [Store and Firefox preparation](COMPANION-DISTRIBUTION.md)
 - **Dev 3.** Architecture CI now retains the resolved NuGet evidence and includes a hosted disposable-VHD fixture. Signing eligibility and remaining manual gates are in [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md).
 - **Dev 4.** The local media suite passed authorized same-origin extensionless HLS segment URLs, with MPEG-TS validation retained. Invalid bytes still withhold the output.
-- **Dev 5–6.** New downloadable builds remain private development artifacts. Store approvals, trusted signing, actual Narrator, native 100%/200% scaling, and cold power-loss testing remain open. Keep 9.4.1 as Stable.
+- **Dev 5–6.** Builds remain development artifacts. Store packaging and authorization, trusted signing, actual Narrator, native 100%/200% scaling, and cold power-loss testing remain open. Keep 9.4.1 as Stable.
+
+The executable source under validation is `7784f5a11b156d949b52be187ddd8c618fc433f1`. [Native ARM64 CI](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53257086318) passed. The ARM64 installer and Companion ZIP matched the build manifest after the Actions archive digest was verified. The installer reports ARM64 PE machine `0xAA64` and is unsigned. [ARM64 artifacts](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53257086318/artifacts/18449675465) · [Resolved build inventory](evidence/pass2-win-arm64.cdx.json)
+
+[Windows x64/x86 CI](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53257085583) passed at the same source commit. Packaged native handoff passed in Edge and pinned Chrome for Testing. On a mounted 192 MiB disposable VHD, the real desktop/worker queue refused a low-space resume, preserved the checkpoint bytes, and recovered to the expected SHA-256 after space was freed. The x64/x86 installers and Companion ZIP matched the build manifest after the Actions archive digest was verified. The installers are unsigned, and their PE machine fields match the package labels. [x64/x86 artifacts](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53257085583/artifacts/18448429008) · [Resolved build inventory](evidence/pass2-win-x64-x86.cdx.json)
+
+RC1 remains pending. The [roadmap review](AUDIT.md#pass-2-decisions) records the throughput experiment to pursue next and the remaining boundaries for expiring links, torrents, archive extraction and queue automation.
