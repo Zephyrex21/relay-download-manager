@@ -10,6 +10,7 @@ assert.equal(manifest.incognito, 'not_allowed');
 
 let created, filename, changed, erased, click, command;
 let prefs = {auto: false}, running = true, outcome = 'accept', afterPause, afterPausePrefs;
+let afterBrowserResumeLookup;
 const events = [], session = {}, downloads = new Map();
 const noListener = {addListener() {}};
 global.crypto ??= crypto.webcrypto;
@@ -55,7 +56,10 @@ global.chrome = {
     onDeterminingFilename: {addListener: listener => filename = listener},
     onChanged: {addListener: listener => changed = listener},
     onErased: {addListener: listener => erased = listener},
-    search: async ({id}) => downloads.has(id) ? [downloads.get(id)] : [],
+    search: async ({id}) => {
+      if (afterBrowserResumeLookup && events.includes('stop Relay')) afterBrowserResumeLookup();
+      return downloads.has(id) ? [downloads.get(id)] : [];
+    },
     pause: async id => {events.push('pause');Object.assign(downloads.get(id),{paused:true},afterPause);if(afterPausePrefs)prefs=afterPausePrefs;},
     resume: async id => {events.push('resume');downloads.get(id).paused=false;}
   }
@@ -89,7 +93,7 @@ require('../Browser/worker.js');
     return created(downloads.get(1));
   };
   const expect = list => assert.deepEqual(events.splice(0).map(x=>x.action || x),list);
-  const reset = () => {erased(1);downloads.clear();afterPause=afterPausePrefs=null;};
+  const reset = () => {erased(1);downloads.clear();afterPause=afterPausePrefs=afterBrowserResumeLookup=null;};
   await create();expect([]);
   await click({menuItemId:'relay',linkUrl:url+'?manual=1'},{});expect(['send']);
   prefs = defaultPrefs;
@@ -187,6 +191,12 @@ require('../Browser/worker.js');
   expect(['stop Relay']);
   assert(!session['capture.1'] && !session.receipt);
   assert.match(session.last,/resumed in the browser/i);
+  reset(); await create();expect(['pause','capture']);
+  downloads.get(1).paused=false;
+  afterBrowserResumeLookup=()=>{session.receipt={requestId:'capture:other'};};
+  await changed({id:1,paused:{current:false,previous:true}});
+  expect(['stop Relay']);
+  assert.equal(session.receipt.requestId,'capture:other');
   reset(); await create();expect(['pause','capture']);
   outcome='offline-resume';
   downloads.get(1).paused=false;

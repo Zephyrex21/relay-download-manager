@@ -262,17 +262,17 @@ async function browserResumed(id) {
   const reply = await chrome.runtime.sendNativeMessage(native, {
     action: "pauseCapture", requestId: copy.key
   }).catch(() => null);
+  const current = await currentItem(id);
   const state = await chrome.storage.session.get([key, "receipt"]);
   if (state[key]?.key !== copy.key) return;
   const confirmed = reply?.requestId === copy.key &&
     (reply.ok && ["Paused", "Failed"].includes(reply.state) || reply.code === "missing");
   if (!confirmed) return status("Browser transfer resumed. Check Relay Desktop for an active copy.");
-  const current = await currentItem(id);
-  if (sameDownload(current, copy) && !current.paused) await chrome.storage.session.remove(key);
   await chrome.storage.session.set({
     last: "Resumed in the browser. Saved Relay parts were kept.",
     ...(state.receipt?.requestId === copy.key ? {receipt: null} : {})
   });
+  if (sameDownload(current, copy) && !current.paused) await chrome.storage.session.remove(key);
 }
 chrome.downloads.onChanged.addListener(delta => {
   if (delta.state?.current === "complete") discard(delta.id);

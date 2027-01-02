@@ -200,7 +200,7 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       await page.waitForFunction(()=>document.querySelector('#last').textContent.includes('Resumed in the browser. Saved Relay parts'));
       assert(!(await requestList())[0].paused);
       const captureKey='capture.'+inserted.id;
-      assert.deepEqual(await worker.evaluate(key=>chrome.storage.session.get(key),captureKey),{});
+      await page.waitForFunction(async key=>!(await chrome.storage.session.get(key))[key],captureKey);
       await worker.evaluate(id=>chrome.downloads.cancel(id),inserted.id);
 
       const privateItem=await waitDownload('Private attachment');
