@@ -59,6 +59,12 @@ public static class Tools {
         return Regex.Matches(text,@"(?:https?|ftp)://[^\s""'<>]+",RegexOptions.IgnoreCase).Cast<Match>()
             .Select(m=>m.Value).Where(x=>{try{Engine.Parse(x);return true;}catch{return false;}}).Distinct().Take(501).ToArray();
     }
+    public static string[] ClipboardLinks(string text) {
+        if(String.IsNullOrEmpty(text) || text.Length>65536)return new string[0];
+        return Regex.Matches(text,@"(?:https?|ftp)://[^\s""'<>]+",RegexOptions.IgnoreCase).Cast<Match>()
+            .Select(m=>{try{return Engine.Parse(m.Value).AbsoluteUri;}catch(ArgumentException){return null;}})
+            .Where(x=>x!=null).Distinct(StringComparer.Ordinal).Take(501).ToArray();
+    }
 }
 public partial class Engine {
     public QueueRule Rule(string name){return Data.Queues.FirstOrDefault(q=>q.Name==name)??Data.Queues.First();}

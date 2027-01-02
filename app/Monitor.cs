@@ -21,6 +21,9 @@ public partial class Desktop {
         Window w;var p=Sheet(out w,"Archived transfers");
         var query=Input("");query.Name="ArchiveSearch";query.ToolTip="Search by name, site or note";
         Field(p,"Search by file, site or note",query);
+        Job[] matches=new Job[0];
+        var export=Btn("Export matching links","export",()=>ExportTransfers(w,matches,"Relay-archive-links.json"));
+        export.HorizontalAlignment=HorizontalAlignment.Left;export.Margin=M(0,10,0,0);p.Children.Add(export);
         var summary=T("",13,blue,true);summary.Margin=M(1,12);p.Children.Add(summary);
         var list=Stack();p.Children.Add(list);
         Info(p,"Forget removes the history entry. Your saved file stays on disk.");
@@ -28,7 +31,8 @@ public partial class Desktop {
         render=()=>{
             list.Children.Clear();
             var term=query.Text.Trim();
-            var matches=engine.Data.History.Where(x=>(x.Name+" "+new Uri(x.Url).Host+" "+x.Note).IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
+            matches=engine.Data.History.Where(x=>(x.Name+" "+new Uri(x.Url).Host+" "+x.Note).IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
+            export.IsEnabled=matches.Length>0;
             summary.Text=matches.Length+" of "+engine.Data.History.Count+" archived    ·    "+Size(matches.Sum(x=>Math.Max(0L,x.Total)));
             if(matches.Length==0)Info(list,term.Length>0?"No results. Try a different file or site.":"Archive completed downloads to find them here.");
             foreach(var j in matches){

@@ -100,6 +100,7 @@ public class Library {
     public string DefaultQueue="Main";
     public bool AutoFolders,Dark,Compact,Tray,Notify,ResumeOnOpen,SkipDuplicates,Scan;
     public bool HoldBrowser;
+    [System.ComponentModel.DefaultValue(false)] public bool WatchClipboard;
     public bool FollowSystem, Lightweight, ServerDate, FailureSound, QueueSound;
     public int ReadSeconds=30, MaxNetwork=32, SavedLimit=5120, QuickA=10240, QuickB=2048, QuickC=256;
     public int Volume=50, SuccessTone, ErrorTone=1, QueueTone=2;

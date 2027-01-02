@@ -94,6 +94,7 @@ public partial class Desktop {
         var hint=T("Search settings",13,muted);hint.Margin=M(37);hint.IsHitTestVisible=false;Put(searchGrid,searchBox);Put(searchGrid,hint);var glass=Icon("search",muted,17);glass.Margin=M(12);glass.HorizontalAlignment=HorizontalAlignment.Left;glass.IsHitTestVisible=false;Put(searchGrid,glass);Dock(rail,searchGrid,System.Windows.Controls.Dock.Top);
         rail.Children.Add(new ScrollViewer{Content=left,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         var traySetting=Switch(d.Tray);var notify=Switch(d.Notify);var restart=Switch(d.ResumeOnOpen);
+        var clipboardWatch=Switch(d.WatchClipboard);
         var skip=Switch(d.SkipDuplicates);var scan=Switch(d.Scan);var auto=Switch(d.AutoFolders);
         var compact=Switch(d.Compact);var low=Switch(d.Lightweight);var showMap=Switch(!d.HideMap);var showChart=Switch(!d.HideChart);
         var extensions=Switch(d.ShowExtensions);var hostnames=Switch(d.ShowHost);
@@ -167,13 +168,14 @@ public partial class Desktop {
         pages[2].Children.Add(GroupCard(
             SettingRow("Default queue","For newly added links.",group,155),
             SettingRow("Add new links paused","Applies to the New download window.",paused),
+            SettingRow("Detect copied links","Show a count in More tools while Relay is active. Review links before adding them.",clipboardWatch),
             SettingRow("Skip duplicate links","Ignore exact URL matches in the current library.",skip),
             SettingRow("Use server timestamp","Apply the Last-Modified date to finished web downloads when available.",stamp)));
         var presets=GridOf(92,7,92,7,92);Put(presets,quickA);Put(presets,quickB,2);Put(presets,quickC,4);
         sectionTitle(3,"Global speed limiter");
         pages[3].Children.Add(GroupCard(SettingRow("Limit total download speed","Toggle from the toolbar or press Ctrl+L.",limiter),
             SettingRow("Global limit • KB/s","Relay remembers your limit when you turn it off.",kb,96),
-            SettingRow("Quick limits • KB/s","Choose these presets from the speed menu.",presets,290)));
+            SettingRow("Quick limits • KB/s","Balanced, Streaming and Gaming use these limits in order.",presets,290)));
         sectionTitle(3,"Daily schedule");
         pages[3].Children.Add(GroupCard(
             SettingRow("Scheduled speed limit","Override the global limit during this daily window.",window),
@@ -246,13 +248,14 @@ public partial class Desktop {
             var add=Btn("New category","plus",()=>edit("+ New category"));add.HorizontalAlignment=HorizontalAlignment.Left;categories.Children.Add(add);
             Info(categories,"The first matching rule wins. Saving in the category editor applies immediately.");
         };renderCategories();
-        var repo=Input("");var file=Input("");
+        var repo=Input("");var file=Input("");var revision=Input("main");
         var modelPath=GridOf(0,8,115);Put(modelPath,models);Put(modelPath,Btn("Change","folder",()=>{
             using(var folder=new Forms.FolderBrowserDialog{SelectedPath=models.Text})if(folder.ShowDialog()==Forms.DialogResult.OK)models.Text=folder.SelectedPath;
         }),2);
         sectionTitle(10,"Public repositories");
-        pages[10].Children.Add(GroupCard(FullField("Models folder",modelPath),FullField("Repository URL  ·  https://host/owner/model",repo),FullField("File on the main branch  ·  e.g. config.json",file),
-            SettingRow("Public file","Review the link, queue and destination before downloading.",Btn("Review link","download",()=>Dialog(false,PublicModel(repo.Text,file.Text),null,models.Text.Trim()),true),155)));
+        pages[10].Children.Add(GroupCard(FullField("Models folder",modelPath),FullField("Hugging Face model ID or HTTPS repository URL",repo),
+            FullField("Revision  ·  branch, tag or commit",revision),FullField("Relative file path  ·  e.g. config.json",file),
+            SettingRow("Public file","Review the link, queue and destination before downloading.",Btn("Review link","download",()=>Dialog(false,PublicModel(repo.Text,file.Text,revision.Text),null,models.Text.Trim()),true),155)));
         Info(pages[10],"For other repository formats, paste the direct file URL in New download.");
         sectionTitle(3,"Queues");
         sectionTitle(11,"Weekly schedules");
@@ -456,6 +459,7 @@ public partial class Desktop {
                     d.HideSize=size.IsChecked!=true;d.HideSpeed=speed.IsChecked!=true;d.HideAdded=added.IsChecked!=true;d.HideEta=eta.IsChecked!=true;
                     d.Notify=notify.IsChecked==true;d.Tray=traySetting.IsChecked==true;d.ConfirmExit=confirm.IsChecked==true;
                     d.ResumeOnOpen=restart.IsChecked==true;d.DefaultPaused=paused.IsChecked==true;d.SkipDuplicates=skip.IsChecked==true;
+                    d.WatchClipboard=clipboardWatch.IsChecked==true;
                     d.FollowSystem=mode==2;d.Dark=mode==1;d.CustomColor=custom;d.Lightweight=low.IsChecked==true;
                     d.HoldBrowser=holdWeb.IsChecked==true;d.ModelFolder=models.Text.Trim();
                     d.ScanTypes=types.Text.Trim();d.ServerDate=stamp.IsChecked==true;d.Agent=agent.Text.Trim();d.MaxNetwork=maxNetwork;d.ReadSeconds=readSeconds;
@@ -469,6 +473,7 @@ public partial class Desktop {
                     d.Proxy=host;d.Retries=tries;d.TimeoutSeconds=tt;
                 });
                 if(tray!=null)tray.Visible=d.Tray||d.Notify||d.AlertFailure||d.CloseToTray;
+                UpdateClipboardMonitor();
                 win.Close();Compose();
             }catch(Exception ex){if(section>=0){searchBox.Clear();go(section);}error.Visibility=Visibility.Visible;error.Text=ex.Message;}
         },true);

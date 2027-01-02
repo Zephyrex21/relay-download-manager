@@ -34,6 +34,47 @@ public partial class Desktop {
     }
     string groupFilter="All queues",sort="Newest";
     Forms.NotifyIcon tray;
+    System.Windows.Interop.HwndSource clipboardSource;
+    bool clipboardRegistered;
+    int clipboardLinks;
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool AddClipboardFormatListener(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool RemoveClipboardFormatListener(IntPtr window);
+    void SetupClipboardMonitor(){
+        if(testing)return;
+        SourceInitialized+=(s,e)=>{
+            clipboardSource=System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+            clipboardSource.AddHook(ClipboardChanged);
+            UpdateClipboardMonitor();
+        };
+        Deactivated+=(s,e)=>clipboardLinks=0;
+        Closed+=(s,e)=>{
+            if(clipboardRegistered)RemoveClipboardFormatListener(clipboardSource.Handle);
+            clipboardRegistered=false;
+        };
+    }
+    void UpdateClipboardMonitor(){
+        if(clipboardSource==null || clipboardRegistered==engine.Data.WatchClipboard)return;
+        if(engine.Data.WatchClipboard)clipboardRegistered=AddClipboardFormatListener(clipboardSource.Handle);
+        else if(RemoveClipboardFormatListener(clipboardSource.Handle))clipboardRegistered=false;
+        clipboardLinks=0;
+    }
+    IntPtr ClipboardChanged(IntPtr window,int message,IntPtr wParam,IntPtr lParam,ref bool handled){
+        if(message!=0x031D || !IsActive || !engine.Data.WatchClipboard)return IntPtr.Zero;
+        clipboardLinks=0;
+        try{
+            var text=Clipboard.GetText();
+            if(text.Length<=65536)clipboardLinks=Tools.ClipboardLinks(text).Length;
+        }catch(System.Runtime.InteropServices.ExternalException){}
+        return IntPtr.Zero;
+    }
+    string ClipboardLabel(){return clipboardLinks==0?"Review clipboard":"Review clipboard ("+(clipboardLinks>500?"500+":clipboardLinks.ToString())+")";}
+    void ReviewClipboard(){
+        var links=Tools.ClipboardLinks(Clipboard.GetText());
+        if(links.Length==0 || links.Length>500)throw new ArgumentException("Copy 1–500 distinct direct URLs for review.");
+        Dialog(false,String.Join(Environment.NewLine,links));
+    }
     HashSet<Job> doneBefore=new HashSet<Job>();
     HashSet<Job> failedBefore=new HashSet<Job>();
     void SetupTray(){
@@ -43,6 +84,15 @@ public partial class Desktop {
         Action show=()=>{Show();WindowState=WindowState.Normal;Activate();};
         context.Items.Add("Show Relay",null,(s,e)=>Dispatcher.BeginInvoke(show));
         context.Items.Add("Pause all",null,(s,e)=>Dispatcher.BeginInvoke(new Action(()=>engine.SetState(engine.Data.Items.Where(j=>j.Busy||j.State=="Queued"),"Paused"))));
+        context.Items.Add("Resume paused",null,(s,e)=>Dispatcher.BeginInvoke(new Action(()=>Guard(()=>{
+            engine.SetState(engine.Data.Items.Where(j=>j.State=="Paused"&&!j.Busy),"Queued");Tick();
+        }))));
+        context.Items.Add("Review clipboard",null,(s,e)=>Dispatcher.BeginInvoke(new Action(()=>{show();Guard(ReviewClipboard);})));
+        var modes=context.Items.Add("Bandwidth profile") as Forms.ToolStripMenuItem;
+        foreach(var profile in BandwidthProfiles){
+            var selected=profile;
+            modes.DropDownItems.Add(selected,null,(s,e)=>Dispatcher.BeginInvoke(new Action(()=>Guard(()=>ApplyBandwidthProfile(selected)))));
+        }
         context.Items.Add("Exit",null,(s,e)=>Dispatcher.BeginInvoke(new Action(ExitApp)));
         tray.ContextMenuStrip=context;
         tray.DoubleClick+=(s,e)=>Dispatcher.BeginInvoke(show);
@@ -340,7 +390,7 @@ public partial class Desktop {
         var menu=Flyout(source);
         foreach(var key in labels){
             var item=new MenuItem{Header=key,Padding=new Thickness(8,5,12,5)};
-            string symbol=key=="Statistics"?"stats":key=="Archived transfers"?"history":key=="Archive completed"?"restore":key=="Import links"?"import":key=="Export visible links"?"export":key=="Review clipboard"?"clipboard":key=="Pause visible"?"pause":key=="Resume visible"?"resume":key=="Retry visible errors"?"retry":key=="Remove completed history"?"trash":key=="Category folders"?"folder":key=="Browser integration"?"browser":key=="Preferences"?"settings":null;
+            string symbol=key=="Statistics"?"stats":key=="Archived transfers"?"history":key=="Archive completed"?"restore":key=="Import links"?"import":key=="Export visible links"?"export":key.StartsWith("Review clipboard",StringComparison.Ordinal)?"clipboard":key=="Pause visible"?"pause":key=="Resume visible"?"resume":key=="Retry visible errors"?"retry":key=="Remove completed history"?"trash":key=="Category folders"?"folder":key=="Browser integration"?"browser":key=="Preferences"?"settings":null;
             if(symbol!=null)item.Icon=Icon(symbol,blue,17);
             item.Click+=(s,e)=>Guard(()=>choose(key));menu.Items.Add(item);
         }menu.IsOpen=true;
@@ -359,13 +409,13 @@ public partial class Desktop {
         return list.ToArray();
     }
     void More(string key){
+        if(key.StartsWith("Review clipboard",StringComparison.Ordinal)){ReviewClipboard();return;}
         switch(key){
             case "Statistics":Stats();break;
             case "Archived transfers":ArchiveWindow();break;
             case "Archive completed":engine.Archive(shown);break;
             case "Import links":ImportList();break;
             case "Export visible links":ExportList();break;
-            case "Review clipboard":ImportText(Clipboard.GetText());break;
             case "Pause visible":engine.SetState(shown.Where(j=>j.Busy||j.State=="Queued"),"Paused");break;
             case "Resume visible":engine.SetState(shown.Where(j=>j.State=="Paused"),"Queued");break;
             case "Retry visible errors":engine.SetState(shown.Where(j=>j.State=="Failed"),"Queued");break;
