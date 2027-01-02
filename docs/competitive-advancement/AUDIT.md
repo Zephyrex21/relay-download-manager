@@ -4,7 +4,7 @@ Scope is published Flux Stable `v9.4.1` at `c007b08`. Scores reflect Windows dow
 
 | Area | Weight | Score | Confidence and evidence |
 | --- | ---: | ---: | --- |
-| Throughput and connections | 18% | 7.0 | Medium. Standard supports bounded adaptive HTTP ranges. Hyperion pools connections and uses its own range planner. Historical Prism CLI tests favored Prism. Current desktop and WAN rankings remain unmeasured. |
+| Throughput and connections | 18% | 7.0 | Medium. Standard supports bounded adaptive HTTP ranges. Hyperion pools connections and uses its own range planner. In the current matched CLI trial Prism 1.4.6 led all tested elapsed medians. Desktop and WAN rankings remain unmeasured. |
 | CPU, RAM, disk and network | 10% | 7.0 | Medium-low. Flux Standard used 36.87 MiB median sampled peak in the 64 MiB test. The Hyperion worker peaked at 53.92 MiB in one 10 GiB run. Full desktop process-tree, idle, HDD and network accounting remain open. Standard multipart assembly can require extra disk space. |
 | Scheduler | 10% | 8.5 | High for the fixture. Origin cooldowns, limits, priorities and aging have direct tests. The saturated benchmark covers blocked scans. Mixed real queues need p95 admission latency. |
 | Integrity and recovery | 15% | 8.5 | High for automated scenarios. Hyperion checks ranges, validates saved blocks, flushes checkpoints, verifies output and reserves disk through the desktop. Standard preserves compatible partials and checks representation metadata. Native disk loss, sleep and power failure remain open. |
@@ -50,3 +50,5 @@ Version and feature columns come from public project or vendor sources. They do 
 | Stable | Promote only the validated candidate | Low / medium | Review final tag and assets, resolve release gates, require publication authorization and preserve 9.4.1 for rollback. |
 
 Defer a new platform port, paid distribution, automatic archive extraction and a full torrent subsystem until reliability, trust and install friction improve. Prefer explicit user-provided fresh authorized links and validated checkpoints to automated credential transfer.
+
+For Firefox, first confirm an equivalent filename-resolution event strategy and split its native-host registration from Chromium. Firefox uses an extension identifier and its own native messaging host authorization format. Exercise opt-in permissions, download fallback and restart recovery before shipping an adapter. Direct Chromium ZIPs use the established extension identity. Store submissions need confirmed store IDs, privacy and permission review, and a validation pass against the corresponding desktop registration. No store package or account is assumed approved.

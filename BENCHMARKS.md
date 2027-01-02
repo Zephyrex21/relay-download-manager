@@ -13,6 +13,8 @@ Standard made 33 GETs per run. The saturated scheduler took 1,578.79 ms median f
 
 A separate 10 GiB run with the same released x64 worker completed in 241.496 s (42.4 MiB/s), used 142.406 CPU seconds, peaked at 53.92 MiB and validated all 1,280 expected ranges and the final hash. A 16 MiB job on a separate local origin completed in 0.521 s with 0.562 CPU seconds and a 38.80 MiB peak. This single concurrent observation measures neither forced interruption nor the desktop process tree.
 
+The 4 MiB capped Standard fixture used a 2 MiB/s limit with four configured connections. Five trials gave a 2.153 s median (2.052–2.253 s), 0.796 CPU seconds and a 36.38 MiB sampled peak median. One worker was active at the sampled peak. Guardian seed 941 passed 12 disposable interruption and recovery trials with four connections, including corrupt partial bytes.
+
 ```powershell
 python lab/baseline.py --app <Relay.exe> --out standard-64.csv --mib 64 --latency-ms 35 --adaptive --case range --reps 5
 python lab/baseline.py --app <Relay.exe> --out scheduler.csv --queue-saturated --reps 5
@@ -20,7 +22,22 @@ python lab/large_jobs.py <Relay.Hyperion.exe> --mib 1024
 python lab/compare_stable.py <Relay.Hyperion.exe> <prism-get.exe> --out comparison.csv
 ```
 
-[Standard raw samples](lab/results/stable-941-standard-64.csv) · [Scheduler raw samples](lab/results/stable-941-scheduler.csv). The existing controlled Windows workflow's Stable option extracts the published Relay worker and builds Prism 1.4.6 at an exact source revision. It records warmups, measured trials and failures. Both clients are headless. Historical Prism results below use a different revision.
+[Standard raw samples](lab/results/stable-941-standard-64.csv) · [Capped Standard samples](lab/results/stable-941-standard-capped.csv) · [Scheduler raw samples](lab/results/stable-941-scheduler.csv).
+
+## Published Hyperion worker vs Prism 1.4.6
+
+One Windows 2022 GitHub runner used the exact published Relay worker and Prism's CLI example built at `d23c564209e005a86e151b515910142e4c62a25a`. Every one of 104 outputs, including warmups, matched the fixture SHA-256. The CSVs retain all 1- and 4-connection cases. Elapsed includes startup and client verification. CPU and working set cover the single transfer process. The loopback server and desktop are excluded.
+
+| File, delay, four configured connections | Wall s Relay / Prism | CPU s Relay / Prism | Peak MiB Relay / Prism | GETs Relay / Prism |
+| --- | ---: | ---: | ---: | ---: |
+| 4 MiB, 0 ms | 0.318 / 0.047 | 0.328 / 0.031 | 35.42 / 10.91 | 5 / 4 |
+| 64 MiB, 0 ms | 0.824 / 0.416 | 0.656 / 0.141 | 37.89 / 68.19 | 17 / 10 |
+| 64 MiB, 30 ms | 0.863 / 0.499 | 0.531 / 0.156 | 36.98 / 38.09 | 17 / 13 |
+| 1 GiB, 30 ms | 10.514 / 9.407 | 6.219 / 2.734 | 54.61 / 11.57 | 257 / 27 |
+
+Prism had lower median elapsed and CPU time in every tested case. The 1 GiB median wall gap was 11.8% relative to Prism. Prism used 9 distinct TCP connections over the 1 GiB trial at the four-connection setting, while Relay used 4. These are lifetime connection counts and do not establish concurrency. The streaming server generated 1 GiB data on demand. Validate on a second host with recorded disk I/O, then profile startup and per-block durability before changing engine behavior. No transfer optimization was retained.
+
+[Exact workflow](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53253162794) · [4 and 64 MiB trials](lab/results/stable-941-vs-prism-146-64.csv) · [1 GiB trials](lab/results/stable-941-vs-prism-146-1024.csv).
 
 ## 8.3.0-dev.1 baseline
 
