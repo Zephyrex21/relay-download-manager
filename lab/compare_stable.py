@@ -52,7 +52,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("relay", type=Path)
     parser.add_argument("prism", type=Path)
-    parser.add_argument("--candidate", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--mib", type=int, nargs="+", default=[4, 64])
     parser.add_argument("--latency-ms", type=int, nargs="+", default=[0, 30])
@@ -65,9 +64,6 @@ def main():
     if any(count not in range(1, 9) for count in args.connections) or min(args.latency_ms) < 0:
         parser.error("use 1–8 connections and nonnegative latency")
     relay, prism = args.relay.resolve(), args.prism.resolve()
-    relay_workers = {"Relay": relay}
-    if args.candidate:
-        relay_workers["Relay contiguous"] = args.candidate.resolve()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     rng = random.Random(args.seed)
     with args.out.open("w", newline="", encoding="utf-8") as output:
@@ -80,7 +76,7 @@ def main():
                 peers = set()
                 with serve(mib, latency_ms=latency, streaming=mib > 128, connections=peers) as (base, digest, requests):
                     for count in args.connections:
-                        samples = {client: [] for client in (*relay_workers, "Prism")}
+                        samples = {"Relay": [], "Prism": []}
                         for iteration in range(args.reps + 1):
                             order = list(samples)
                             rng.shuffle(order)
@@ -88,8 +84,8 @@ def main():
                                 peers.clear()
                                 requests.clear()
                                 try:
-                                    if client in relay_workers:
-                                        metrics = measure(relay_workers[client], base, digest, connections=count)
+                                    if client == "Relay":
+                                        metrics = measure(relay, base, digest, connections=count)
                                     else:
                                         metrics = reference(prism, base + "/range", digest, mib, count)
                                     status = "verified"

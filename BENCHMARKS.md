@@ -75,6 +75,20 @@ python lab/profile_worker_stages.py <Relay.Hyperion.exe> --out worker-stages.csv
 
 [Phase samples](lab/results/pass2-worker-stages.csv) · [Provider samples](lab/results/pass2-worker-hash-provider.csv) · [Buffer samples](lab/results/pass2-worker-hash-buffer.csv)
 
+### Pass 3 contiguous-range experiment
+
+The Windows runner interleaved the released Relay worker, the experimental worker at `63f366f` and pinned Prism 1.4.6. Each used four configured connections. The candidate combined adjacent missing checkpoint pieces in one request, with separate hashes, durable flushes and journal commits for every piece. All 84 outputs matched SHA-256, including warmups. The experimental worker passed all eight forced-interruption recovery trials, four of which altered a saved piece.
+
+| Fixture | Wall seconds Relay / candidate / Prism | GETs Relay / candidate / Prism |
+| --- | ---: | ---: |
+| 4 MiB, 0 ms | 0.274 / 0.283 / 0.048 | 5 / 5 / 4 |
+| 4 MiB, 30 ms | 0.340 / 0.341 / 0.110 | 5 / 5 / 5 |
+| 64 MiB, 0 ms | 0.910 / 0.940 / 0.488 | 17 / 9 / 11 |
+| 64 MiB, 30 ms | 0.876 / 0.946 / 0.534 | 17 / 9 / 13 |
+| 1 GiB, 30 ms | 10.919 / 12.939 / 9.644 | 257 / 33 / 27 |
+
+At 1 GiB the candidate cut GETs by 87% and increased median wall time by 18.5%. The wall-time ranges were disjoint across the three timed trials per client. Candidate median CPU fell from 6.922 to 6.672 seconds and peak worker working set changed from 54.879 to 54.379 MiB. Reducing request count alone did not improve throughput. The current policy stays in place. Profile time waiting on serialized journal publication while range streams stay open before another change. [Workflow](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53289227681) · [Raw 4/64 MiB trials](lab/results/pass3-contiguous-64.csv) · [Raw 1 GiB trials](lab/results/pass3-contiguous-1024.csv)
+
 ## Published desktop bridge and process-tree costs
 
 The same two released x64 executables ran on an AMD Ryzen 5 4600H Windows host, with one warmup and four measured trials per cell in seeded interleaved order. Each job used four configured connections, 30 ms added latency, and an independent output checksum. The timer covers queue pump through output publication. A Windows job object counts CPU and peak **committed** memory for the harness and child processes, including worker initialization. The logical file footprint is sampled, including partial and assembled outputs. It measures logical lengths, including any sparse ranges. It does not measure physical allocation or disk write throughput. The WPF interface and loopback server are excluded.

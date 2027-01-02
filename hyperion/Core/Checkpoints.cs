@@ -130,27 +130,6 @@ public sealed partial class HttpTransfer
         var missing=Enumerable.Range(0,count).Where(i=>!map.Pieces.ContainsKey(i)).ToArray();
         desktop?.Reuse(completed,missing.Length);
         using var writer=new SemaphoreSlim(1);
-#if RELAY_LAB_CONTIGUOUS
-        // Coalesce only adjacent missing pieces. Keep at least two waves of work
-        // in a fresh transfer and cap each request independently of journal size.
-        int groupLimit=(int)Math.Clamp(Math.Min(32 * MiB / block, missing.Length / (2 * job.Connections)),1,8);
-        var spans=new List<(int First,int Last)>();
-        foreach (int piece in missing)
-        {
-            if (spans.Count>0 && piece==spans[^1].Last+1 && piece-spans[^1].First<groupLimit)
-                spans[^1]=(spans[^1].First,piece);
-            else spans.Add((piece,piece));
-        }
-        await Parallel.ForEachAsync(spans,new ParallelOptions {
-            MaxDegreeOfParallelism=job.Connections,CancellationToken=token
-        }, async (span,ct) => {
-            using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            long offset=span.First*block,end=span.Last*block+Length(span.Last)-1;
-            await WriteRange(job,budgets,handle,tag,offset,end,total,_=>{},ct,hash,block,
-                next=>SavePiece((int)((next-1)/block),Convert.ToHexString(hash.GetHashAndReset()),ct));
-            await SavePiece(span.Last,Convert.ToHexString(hash.GetHashAndReset()),ct);
-        });
-#else
         await Parallel.ForEachAsync(missing,new ParallelOptions {
             MaxDegreeOfParallelism=job.Connections,CancellationToken=token
         }, async (i,ct) => {
@@ -162,14 +141,6 @@ public sealed partial class HttpTransfer
                 await WriteRange(job,budgets,handle,tag,offset,offset+length-1,total,_=>{},ct,hash);
                 digest=Convert.ToHexString(hash.GetHashAndReset());
             }
-            await SavePiece(i,digest,ct);
-        });
-#endif
-        if (completed!=total || map.Pieces.Count!=count) throw new InvalidDataException("Incomplete checkpoint.");
-        return total;
-
-        async Task SavePiece(int i,string digest,CancellationToken ct)
-        {
             await writer.WaitAsync(ct);
             try
             {
@@ -177,10 +148,12 @@ public sealed partial class HttpTransfer
                 map.Pieces.Add(i,digest);
                 map=map with { Generation=checked(map.Generation+1) };
                 PublishMap(path,map,true);
-                completed+=Length(i);
+                completed+=length;
                 progress?.Report(new(TransferStage.Checkpointed,completed,total));
             }
             finally { writer.Release(); }
-        }
+        });
+        if (completed!=total || map.Pieces.Count!=count) throw new InvalidDataException("Incomplete checkpoint.");
+        return total;
     }
 }

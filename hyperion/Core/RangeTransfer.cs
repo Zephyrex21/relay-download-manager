@@ -90,17 +90,10 @@ public sealed partial class HttpTransfer
 
     private async Task WriteRange(TransferRequest job, RateBudget.Flow budgets, SafeFileHandle handle, EntityTagHeaderValue tag,
         long start, long end, long total, Action<int> report,CancellationToken token,
-        IncrementalHash? checkpoint=null
-#if RELAY_LAB_CONTIGUOUS
-        , long pieceSize=0, Func<long,Task>? savePiece=null
-#endif
-        )
+        IncrementalHash? checkpoint=null)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(65536);
         long position=start;
-#if RELAY_LAB_CONTIGUOUS
-        long boundary = savePiece == null ? end + 1 : Math.Min(end + 1, start + pieceSize);
-#endif
         int remaining=job.Retries;
         try
         {
@@ -130,11 +123,6 @@ public sealed partial class HttpTransfer
                 try
                 {
                     int size=budgets.Limited?RateBudget.Quantum:buffer.Length;
-#if RELAY_LAB_CONTIGUOUS
-                    // At the response end still read once to verify EOF.
-                    if (savePiece != null && position < boundary)
-                        size=(int)Math.Min(size,boundary-position);
-#endif
                     n=await body.ReadAsync(buffer.AsMemory(0,size),idle.Token);
                 }
                 catch (IOException) when (CanRetry()) { return false; }
@@ -152,13 +140,6 @@ public sealed partial class HttpTransfer
                 await RandomAccess.WriteAsync(handle,buffer.AsMemory(0,n),position,token);
                 checkpoint?.AppendData(buffer,0,n);
                 position+=n;
-#if RELAY_LAB_CONTIGUOUS
-                if (savePiece != null && position==boundary && boundary<=end)
-                {
-                    await savePiece(position);
-                    boundary+=Math.Min(pieceSize,end+1-boundary);
-                }
-#endif
                 report(n);
             }
         }
