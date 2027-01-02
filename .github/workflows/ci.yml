@@ -121,6 +121,20 @@ jobs:
           python app/tests/native.py $variant --startup
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python app/tests/native.py $variant --startup --x86
+      - name: Check packaged handoff in pinned Chrome for Testing
+        if: github.ref_name == 'relay/competitive-advancement'
+        shell: pwsh
+        run: |
+          $directory = Join-Path $env:RUNNER_TEMP 'relay-chrome-for-testing'
+          New-Item -ItemType Directory -Path $directory | Out-Null
+          $archive = Join-Path $directory 'chrome.zip'
+          Invoke-WebRequest 'https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/win64/chrome-win64.zip' -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive).Hash -cne '15213AFBF51B58D415731AD42D53FAC7E2151B534C4325C2B14C5899E9CA9F31') { throw 'Chrome for Testing archive hash mismatch' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $directory
+          $env:RELAY_TEST_CHROMIUM = Join-Path $directory 'chrome-win64/chrome.exe'
+          $env:NODE_PATH = "$env:RUNNER_TEMP/relay-edge/node_modules"
+          python app/tests/native.py --dev
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Verify both engines against the repository's pinned public HTTPS fixture
         if: env.RELAY_STABLE94 == 'true'
         run: python app/tests/direct.py --public
@@ -183,4 +197,22 @@ jobs:
         with:
           name: relay-${{ env.RELAY_PACKAGE94 }}-x64-x86
           path: app/bin/dev94/
+          if-no-files-found: error
+      - name: Record resolved x64 and x86 release inventory
+        if: github.ref_name == 'relay/competitive-advancement'
+        shell: pwsh
+        run: |
+          python app/tests/release_evidence.py app/bin/dev94 --commit "$env:GITHUB_SHA" --run-url "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID" --nuget-assets app/bin/sample/x64/project.assets.json --nuget-assets app/bin/sample/x86/project.assets.json --out app/bin/evidence/relay-win-x64-x86.cdx.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item app/bin/sample/x64/project.assets.json app/bin/evidence/x64-project.assets.json
+          Copy-Item app/bin/sample/x86/project.assets.json app/bin/evidence/x86-project.assets.json
+      - name: Verify Hyperion recovery on a disposable mounted disk
+        if: github.ref_name == 'relay/competitive-advancement'
+        shell: pwsh
+        run: ./app/tests/mounted-recovery.ps1
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'relay/competitive-advancement'
+        with:
+          name: relay-windows-x64-x86-release-evidence
+          path: app/bin/evidence/
           if-no-files-found: error

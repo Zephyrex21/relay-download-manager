@@ -15,12 +15,18 @@ Use the exact installer packages from a successful Windows x64/x86 and native AR
 
 Generate an incomplete CycloneDX inventory with `python app/tests/release_evidence.py <staged-packages> --commit <tested-commit> --run-url <actions-run-url> --nuget-assets <project.assets.json> --out <separate-evidence.json>`. Repeat `--nuget-assets` for each architecture's exact restore records. The generator verifies the files against the manifest and records the supplied run and commit. The output is unsigned evidence and covers the supplied inputs. Full transitive inventory, complete advisory matching and externally witnessed provenance still need a release gate. Confirm a project-wide license with the maintainer before labeling contributions or releases with a project SPDX identifier.
 
+The competitive development workflows retain per-architecture NuGet restore records and a separate CycloneDX artifact. Native ARM64 includes its framework reference restore. Use the runner's exact inventory for advisory review. OS-supplied components, optional user-installed software and non-NuGet dependencies still require separate inventory and review.
+
 ## Authenticode
 
 On a controlled Windows release runner, provision an authorized code-signing certificate in the current user's certificate store through the organization's credential process. Install the Windows SDK SignTool. Call `app/sign-installers.ps1` with the verified source folder, a new destination folder, the exact stable version, the certificate thumbprint and the approved RFC 3161 HTTPS timestamp URL. The source packages stay unchanged. The script verifies input hashes, checks signatures and timestamps, and generates a new SHA-256 manifest only for the resulting asset set. A successful run signs the three outer installers. The bundled desktop and worker retain their original signing status.
 
 Run an install, upgrade and rollback smoke test against the signed setups, check the signatures on an independent Windows host, and publish only the signed folder after approval. This branch has no trusted certificate configured. No signature was produced or verified.
 
+The SignPath Foundation offers a free option for eligible projects. Its terms require an OSI-approved project license, a privacy policy, repository controls and distinct signing roles. Relay still needs a maintainer decision on a project-wide license and an authorized application. [SignPath Foundation terms](https://signpath.org/terms)
+
 ## Manual checks
 
 Keep native 100% and 200% scaling, Narrator announcements, mounted-VHD low-storage recovery and sleep or power interruption separate from automated fixture results. Use a disposable Windows profile and storage volume. Record origin, architecture, actual outcome and evidence before crediting a manual test.
+
+The branch's Windows CI fixture can create and verify a new 192 MiB VHD, seed a real paused transfer, fill the volume, check that the saved files survive a low-space refusal, then free space and verify the resumed output. It is restricted to a GitHub-hosted runner. Native display scaling, Narrator and physical power-loss coverage are separate checks.

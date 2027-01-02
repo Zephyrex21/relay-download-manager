@@ -18,6 +18,7 @@ parser.add_argument('--worker-checks',action='store_true',
 parser.add_argument('--mode',action='append',help='Run only the selected direct-transfer fixture(s).')
 parser.add_argument('--rc1-fixture',type=Path,help='Directory containing the validated RC1 installers.')
 parser.add_argument('--rc94-fixture',type=Path,help='Directory containing the exact 9.4 RC1 CI installers.')
+parser.add_argument('--mounted-recovery-root',type=Path,help='Fresh disposable VHD verified by mounted-recovery.ps1.')
 args=parser.parse_args()
 arch='arm64' if args.arm64 else 'x86' if args.x86 else 'x64'
 binary=app if arch=='x64' else app/'bin'/arch
@@ -35,7 +36,39 @@ with tempfile.TemporaryDirectory() as tmp:
         flags=subprocess.CREATE_NO_WINDOW if mode=='utf8' else 0
         subprocess.run([root/'direct.exe',folder,url,mode,*extra],cwd=root,check=True,timeout=90,creationflags=flags)
 
-    if args.migration:
+    if args.mounted_recovery_root:
+        volume = args.mounted_recovery_root.resolve()
+        verified = os.environ.get('RELAY_DISPOSABLE_VHD_ROOT')
+        mib = 1024 * 1024
+        if (os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted' or not verified or
+                not volume.samefile(verified) or volume != Path(volume.anchor) or
+                volume.drive.casefold() == Path(tempfile.gettempdir()).drive.casefold() or
+                not 120 * mib <= shutil.disk_usage(volume).total <= 192 * mib):
+            raise SystemExit('Refusing low-space fixture outside the verified disposable CI VHD')
+        with serve(16) as (base,digest,_), tempfile.TemporaryDirectory(dir=volume) as isolated:
+            path = Path(isolated).resolve()
+            run(path,base+'/range','pause')
+            partials = [file for file in path.rglob('hyperion.bin.partial*') if file.is_file()]
+            assert len(partials) == 2,partials
+            snapshots = {file: hashlib.sha256(file.read_bytes()).hexdigest() for file in partials}
+            filler = path/'fixture-fill.bin'
+            with filler.open('xb') as output:
+                block_size = bytes(mib)
+                count = 0
+                while shutil.disk_usage(volume).free > 3 * mib:
+                    if count >= 192:
+                        raise RuntimeError('Disk allocation did not reduce free space')
+                    output.write(block_size)
+                    count += 1
+                output.flush()
+                os.fsync(output.fileno())
+            run(path,base+'/range','resume-low-space')
+            assert all(hashlib.sha256(file.read_bytes()).hexdigest() == saved for file,saved in snapshots.items())
+            filler.unlink()
+            run(path,base+'/range','resume')
+            assert hashlib.sha256((path/'test.bin').read_bytes()).hexdigest() == digest
+            print('PASS mounted VHD refused low-space resume, retained the checkpoint bytes and recovered after space returned')
+    elif args.migration:
         # Extract the original desktop and its matching worker from the actual
         # release setups. Fixtures use disposable paths and never run setup.
         source=(root/'Extract.cs')

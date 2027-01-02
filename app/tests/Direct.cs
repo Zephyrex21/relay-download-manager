@@ -163,7 +163,7 @@ class Direct {
         }
         if(mode=="reserve")engine.Data.ReserveMB=Int32.MaxValue;
         if(mode=="limited")engine.Data.LimitKB=2048;
-        if(mode=="resume"){
+        if(mode=="resume" || mode=="resume-low-space"){
             var saved=engine.Data.Items.Single();
             Require(saved.Hyperion && saved.Done>0 && saved.Done<saved.Total,"Lost saved progress");
             engine.Data.Connections=2;
@@ -265,6 +265,11 @@ class Direct {
         if(mode=="pause"||mode=="cancel"){
             Require(job.State=="Paused" && !File.Exists(job.Output),"Paused transfer published");
             if(mode=="pause")Require(job.HyperionSaved>0,"No checkpoint");
+        }else if(mode=="resume-low-space"){
+            Require(job.State=="Failed" && !File.Exists(job.Output) &&
+                (job.Error??"").StartsWith("Low disk space."),job.Error??"Expected real low disk space to stop resume");
+            Require(job.HyperionSaved>0 && File.Exists(Path.Combine(job.Temp,"hyperion.bin.partial.json")),
+                "Missing saved checkpoint after refusing resume");
         }else if(mode=="browser-size"||mode=="bad-digest"||mode=="invalid"||mode=="reject"||mode=="reserve"||mode=="corrupt"||mode=="resized"||mode=="missing-part"||mode=="worker-mismatch"){
             Require(job.State=="Failed" && !File.Exists(job.Output),"Unexpected success");
             if(mode=="missing-part"){
