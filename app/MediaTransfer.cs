@@ -104,7 +104,9 @@ internal sealed class MediaPlan {
             if(mime=="")mime=set.GetAttribute("mimeType");
             if((mime!="audio/mp4" && mime!="video/mp4") || tracks.ContainsKey(mime))
                 throw new InvalidDataException("DASH supports one fragmented MP4 video and one AAC/MP4 audio representation.");
-            tracks.Add(mime,Single(representation,"SegmentList"));
+            // A single representation can inherit the explicit list from its adaptation set.
+            var listOwner=Children(representation,"SegmentList").Any()?representation:set;
+            tracks.Add(mime,Single(listOwner,"SegmentList"));
         }
         if(tracks.Count==0)throw new InvalidDataException("DASH has no supported representation.");
         // Concatenate video first. A separate audio track is mapped explicitly by the local muxer.

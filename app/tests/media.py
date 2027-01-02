@@ -20,9 +20,13 @@ mpd = '''<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static">
 <Period><AdaptationSet mimeType="video/mp4"><Representation id="fixture">
 <SegmentList><Initialization sourceURL="init.mp4"/><SegmentURL media="segment.m4s"/></SegmentList>
 </Representation></AdaptationSet></Period></MPD>'''
+inherited = mpd.replace('<Representation id="fixture">\n', '').replace('</Representation>', '<Representation id="fixture"/>')
 hits = dict(revalidated=0, segment2=0)
 payloads = {
     '/vod.m3u8': playlist, '/space.m3u8': playlist, '/item.mpd': mpd,
+    '/inherited.mpd': inherited,
+    '/ambiguous-list.mpd': inherited.replace('</SegmentList>', '</SegmentList><SegmentList/>'),
+    '/external-list.mpd': inherited.replace('segment.m4s', 'http://127.0.0.1:1/forbidden.m4s'),
     '/revision.m3u8': playlist.replace('s1.ts','revision.ts').replace('s2.ts','revision-tail.ts'),
     '/revision.ts': ts, '/revision-tail.ts': ts, '/encrypted.m3u8': playlist.replace('#EXTINF:1,', '#EXT-X-KEY:METHOD=AES-128,URI="key"\n#EXTINF:1,', 1),
     '/external.m3u8': playlist.replace('s1.ts','http://127.0.0.1:1/forbidden.ts'),
