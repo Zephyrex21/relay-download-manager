@@ -17,10 +17,10 @@ class Memory(c.Structure):
                 ("peak", c.c_size_t), ("rest", c.c_size_t * 7)]
 
 
-def measure(worker, base, digest, include_startup=False):
+def measure(worker, base, digest, include_startup=False, *, connections=4):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder).resolve()
-        fields = [base + "/range", str(root), digest, "4", "0", "Relay/Lab", "", "15", "30"]
+        fields = [base + "/range", str(root), digest, str(connections), "0", "Relay/Lab", "", "15", "30"]
         start = time.perf_counter()
         with subprocess.Popen([worker, "--direct"], stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE) as child:

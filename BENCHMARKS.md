@@ -1,5 +1,25 @@
 # Verified download measurements
 
+## Published 9.4.1 Windows baseline
+
+The x64 desktop and worker came from published setup SHA-256 `7ac766e4167beacf41415aa2964925dc38d9b5f25a0218e0186c8b78cf49c00b`. Desktop SHA-256 is `b02be186685e137d8cbfbf80bf687363586c03e964408eff3b569f92b74a06b0`. Worker SHA-256 is `2e35a98b50c289e6537c08788b5c8c8787cf8ad400b66b234794cf90047cfc00`. Local Windows 11 build 26300 ran the loopback fixtures with background activity and disk cache uncontrolled.
+
+| Fixture | Elapsed | Throughput | CPU | Peak working set |
+| --- | ---: | ---: | ---: | ---: |
+| Standard, 64 MiB, 35 ms delay per response, four configured connections and adaptive ranges | 1.959 s median (1.556–2.970 s) | 32.7 MiB/s | 2.187 s median | 36.87 MiB sampled median |
+| Hyperion worker, 1 GiB plus concurrent 16 MiB worker on another origin | 21.249 s (one trial) | 48.2 MiB/s | 17.109 s | 54.63 MiB |
+
+Standard made 33 GETs per run. The saturated scheduler took 1,578.79 ms median for 800 passes over 20,000 blocked entries, with a 1,270.03–1,969.32 ms range. Hyperion used 256 data ranges. Its peer used 16 ranges, took 1.849 s, used 1.375 CPU seconds and peaked at 40.87 MiB. All measured outputs matched SHA-256. Hyperion uses immediate acknowledgments, excluding desktop overhead. The different methods preclude ranking the engines.
+
+```powershell
+python lab/baseline.py --app <Relay.exe> --out standard-64.csv --mib 64 --latency-ms 35 --adaptive --case range --reps 5
+python lab/baseline.py --app <Relay.exe> --out scheduler.csv --queue-saturated --reps 5
+python lab/large_jobs.py <Relay.Hyperion.exe> --mib 1024
+python lab/compare_stable.py <Relay.Hyperion.exe> <prism-get.exe> --out comparison.csv
+```
+
+[Standard raw samples](lab/results/stable-941-standard-64.csv) · [Scheduler raw samples](lab/results/stable-941-scheduler.csv). The existing controlled Windows workflow's Stable option extracts the published Relay worker and builds Prism 1.4.6 at an exact source revision. It records warmups, measured trials and failures. Both clients are headless. Historical Prism results below use a different revision.
+
 ## 8.3.0-dev.1 baseline
 
 Relay commit `3b6e3ba818d4e24e68acea0e8300fb718e6b9bb1`, legacy x64 engine, local build SHA-256 `0c2511405cd74937e6ced9dfa8b3f683d27c8600e70ad154b841a82f1333bd2b`. Windows 11 Home Single Language 10.0.26300 x64, AMD Ryzen 5 4600H, 12 logical processors, 7,730,500 KiB OS-visible memory, system NVMe SSD, .NET Framework release 534296, Python 3.12.10. No cache flush, machine isolation or WAN shaping. System background activity was uncontrolled.
