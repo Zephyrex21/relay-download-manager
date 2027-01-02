@@ -1,5 +1,115 @@
 # Verified download measurements
 
+## Published 9.4.1 Windows baseline
+
+The x64 desktop and worker came from published setup SHA-256 `7ac766e4167beacf41415aa2964925dc38d9b5f25a0218e0186c8b78cf49c00b`. Desktop SHA-256 is `b02be186685e137d8cbfbf80bf687363586c03e964408eff3b569f92b74a06b0`. Worker SHA-256 is `2e35a98b50c289e6537c08788b5c8c8787cf8ad400b66b234794cf90047cfc00`. Local Windows 11 build 26300 ran the loopback fixtures with background activity and disk cache uncontrolled.
+
+| Fixture | Elapsed | Throughput | CPU | Peak working set |
+| --- | ---: | ---: | ---: | ---: |
+| Standard, 64 MiB, 35 ms delay per response, four configured connections and adaptive ranges | 1.959 s median (1.556–2.970 s) | 32.7 MiB/s | 2.187 s median | 36.87 MiB sampled median |
+| Hyperion worker, 1 GiB plus concurrent 16 MiB worker on another origin | 21.249 s (one trial) | 48.2 MiB/s | 17.109 s | 54.63 MiB |
+
+Standard made 33 GETs per run. The saturated scheduler took 1,578.79 ms median for 800 passes over 20,000 blocked entries, with a 1,270.03–1,969.32 ms range. Hyperion used 256 data ranges. Its peer used 16 ranges, took 1.849 s, used 1.375 CPU seconds and peaked at 40.87 MiB. All measured outputs matched SHA-256. Hyperion uses immediate acknowledgments, excluding desktop overhead. The different methods preclude ranking the engines.
+
+A separate 10 GiB run with the same released x64 worker completed in 241.496 s (42.4 MiB/s), used 142.406 CPU seconds, peaked at 53.92 MiB and validated all 1,280 expected ranges and the final hash. A 16 MiB job on a separate local origin completed in 0.521 s with 0.562 CPU seconds and a 38.80 MiB peak. This single concurrent observation measures neither forced interruption nor the desktop process tree.
+
+The 4 MiB capped Standard fixture used a 2 MiB/s limit with four configured connections. Five trials gave a 2.153 s median (2.052–2.253 s), 0.796 CPU seconds and a 36.38 MiB sampled peak median. One worker was active at the sampled peak. Guardian seed 941 passed 12 disposable interruption and recovery trials with four connections, including corrupt partial bytes.
+
+```powershell
+python lab/baseline.py --app <Relay.exe> --out standard-64.csv --mib 64 --latency-ms 35 --adaptive --case range --reps 5
+python lab/baseline.py --app <Relay.exe> --out scheduler.csv --queue-saturated --reps 5
+python lab/large_jobs.py <Relay.Hyperion.exe> --mib 1024
+python lab/compare_stable.py <Relay.Hyperion.exe> <prism-get.exe> --out comparison.csv
+```
+
+[Standard raw samples](lab/results/stable-941-standard-64.csv) · [Capped Standard samples](lab/results/stable-941-standard-capped.csv) · [Scheduler raw samples](lab/results/stable-941-scheduler.csv).
+
+## Published Hyperion worker vs Prism 1.4.6
+
+One Windows 2022 GitHub runner used the exact published Relay worker and Prism's CLI example built at `d23c564209e005a86e151b515910142e4c62a25a`. Every one of 104 outputs, including warmups, matched the fixture SHA-256. The CSVs retain all 1- and 4-connection cases. Elapsed includes startup and client verification. CPU and working set cover the single transfer process. The loopback server and desktop are excluded.
+
+| File, delay, four configured connections | Wall s Relay / Prism | CPU s Relay / Prism | Peak MiB Relay / Prism | GETs Relay / Prism |
+| --- | ---: | ---: | ---: | ---: |
+| 4 MiB, 0 ms | 0.318 / 0.047 | 0.328 / 0.031 | 35.42 / 10.91 | 5 / 4 |
+| 64 MiB, 0 ms | 0.824 / 0.416 | 0.656 / 0.141 | 37.89 / 68.19 | 17 / 10 |
+| 64 MiB, 30 ms | 0.863 / 0.499 | 0.531 / 0.156 | 36.98 / 38.09 | 17 / 13 |
+| 1 GiB, 30 ms | 10.514 / 9.407 | 6.219 / 2.734 | 54.61 / 11.57 | 257 / 27 |
+
+Prism had lower median elapsed and CPU time in every tested case. The 1 GiB median wall gap was 11.8% relative to Prism. Prism used 9 distinct TCP connections over the 1 GiB trial at the four-connection setting, while Relay used 4. These are lifetime connection counts and do not establish concurrency. The streaming server generated 1 GiB data on demand. Validate on a second host with recorded disk I/O, then profile startup and per-block durability before changing engine behavior. No transfer optimization was retained.
+
+[Exact workflow](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53253162794) · [4 and 64 MiB trials](lab/results/stable-941-vs-prism-146-64.csv) · [1 GiB trials](lab/results/stable-941-vs-prism-146-1024.csv).
+
+### Pass 2 independent Windows runner
+
+A fresh hosted Windows job reran the same procedure with the same published Relay worker and pinned Prism source. All 104 outputs, including warmups, again matched the expected SHA-256.
+
+| Four configured connections | Wall s Relay / Prism | CPU s Relay / Prism | Peak MiB Relay / Prism | GETs Relay / Prism |
+| --- | ---: | ---: | ---: | ---: |
+| 4 MiB, 0 ms | 0.192 / 0.042 | 0.156 / 0.016 | 35.37 / 10.02 | 5 / 4 |
+| 64 MiB, 30 ms | 0.768 / 0.574 | 0.297 / 0.141 | 36.47 / 34.83 | 17 / 14 |
+| 1 GiB, 30 ms | 10.075 / 8.469 | 4.453 / 1.781 | 54.92 / 11.60 | 257 / 27 |
+
+The earlier elapsed medians shifted between hosted instances even with identical Relay code. Use within-run comparisons for candidate decisions. Physical host identities are unavailable. [Repeat workflow](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53255956653) · [Raw 4 and 64 MiB repeat](lab/results/pass2-stable-941-vs-prism-146-64.csv) · [Raw 1 GiB repeat](lab/results/pass2-stable-941-vs-prism-146-1024.csv)
+
+### Launch, request, pipe and durability boundaries
+
+The same released worker ran locally with one connection, immediate acknowledgments, no added latency and five measured runs per size. Every output was independently verified. No-argument startup is a separate process and includes exit. The descriptor-to-GET interval combines initialization, parsing and connection setup. The worker's journal is published before each saved notification, so that interval includes the preceding write and durable commit. The verification interval includes final flush and readback hashing. These are observed boundaries rather than isolated internal timers.
+
+| Median phase | 4 MiB | 64 MiB |
+| --- | ---: | ---: |
+| No-argument startup and exit | 224.0 ms | 187.2 ms |
+| Spawn call return | 15.5 ms | 15.1 ms |
+| Descriptor sent to first GET | 499.2 ms | 434.2 ms |
+| First GET to transfer plan | 17.3 ms | 15.2 ms |
+| Harness byte acknowledgment service, summed | 2.8 ms | 43.8 ms |
+| Last byte acknowledgment to durable saved notification, summed over blocks | 36.8 ms | 171.8 ms |
+| Last saved acknowledgment to verified output | 29.4 ms | 217.9 ms |
+
+The isolated worker harness excludes the desktop's verification of the executable and desktop pipe processing. In a separate 11-pair experiment hashing the exact worker under the production read share, the default .NET Framework provider reached 127.8 ms median versus 129.1 ms for CNG and 131.8 ms for the CSP. A 512 KiB streaming buffer reduced median wall time from 127.9 to 120.0 ms with equal sampled CPU. That small isolated shift did not establish an end-to-end benefit.
+
+Four versus one configured connection is not a consistent small-file fast path in the raw data. Standard uses less launch time but a different recovery and staging path. A persistent worker would need explicit per-job lifecycle and state-reset tests, process ownership checks, and a verified-image policy covering the lifetime of the worker. This pass kept current routing and process isolation.
+
+```powershell
+python lab/profile_worker_stages.py <Relay.Hyperion.exe> --out worker-stages.csv
+```
+
+[Phase samples](lab/results/pass2-worker-stages.csv) · [Provider samples](lab/results/pass2-worker-hash-provider.csv) · [Buffer samples](lab/results/pass2-worker-hash-buffer.csv)
+
+### Pass 3 contiguous-range experiment
+
+The Windows runner interleaved the released Relay worker, the experimental worker at `63f366f` and pinned Prism 1.4.6. Each used four configured connections. The candidate combined adjacent missing checkpoint pieces in one request, with separate hashes, durable flushes and journal commits for every piece. All 84 outputs matched SHA-256, including warmups. The experimental worker passed all eight forced-interruption recovery trials, four of which altered a saved piece.
+
+| Fixture | Wall seconds Relay / candidate / Prism | GETs Relay / candidate / Prism |
+| --- | ---: | ---: |
+| 4 MiB, 0 ms | 0.274 / 0.283 / 0.048 | 5 / 5 / 4 |
+| 4 MiB, 30 ms | 0.340 / 0.341 / 0.110 | 5 / 5 / 5 |
+| 64 MiB, 0 ms | 0.910 / 0.940 / 0.488 | 17 / 9 / 11 |
+| 64 MiB, 30 ms | 0.876 / 0.946 / 0.534 | 17 / 9 / 13 |
+| 1 GiB, 30 ms | 10.919 / 12.939 / 9.644 | 257 / 33 / 27 |
+
+At 1 GiB the candidate cut GETs by 87% and increased median wall time by 18.5%. The wall-time ranges were disjoint across the three timed trials per client. Candidate median CPU fell from 6.922 to 6.672 seconds and peak worker working set changed from 54.879 to 54.379 MiB. Reducing request count alone did not improve throughput. The current policy stays in place. Profile time waiting on serialized journal publication while range streams stay open before another change. [Workflow](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53289227681) · [Raw 4/64 MiB trials](lab/results/pass3-contiguous-64.csv) · [Raw 1 GiB trials](lab/results/pass3-contiguous-1024.csv)
+
+## Published desktop bridge and process-tree costs
+
+The same two released x64 executables ran on an AMD Ryzen 5 4600H Windows host, with one warmup and four measured trials per cell in seeded interleaved order. Each job used four configured connections, 30 ms added latency, and an independent output checksum. The timer covers queue pump through output publication. A Windows job object counts CPU and peak **committed** memory for the harness and child processes, including worker initialization. The logical file footprint is sampled, including partial and assembled outputs. It measures logical lengths, including any sparse ranges. It does not measure physical allocation or disk write throughput. The WPF interface and loopback server are excluded.
+
+| File and engine | Median wall | Median tree CPU | Median peak commit | Median peak logical files |
+| --- | ---: | ---: | ---: | ---: |
+| 4 MiB Standard | 0.422 s | 0.594 s | 21.86 MiB | 8.00 MiB |
+| 4 MiB Hyperion | 1.252 s | 1.609 s | 33.44 MiB | 4.01 MiB |
+| 64 MiB Standard | 1.041 s | 1.086 s | 25.46 MiB | 128.00 MiB |
+| 64 MiB Hyperion | 2.177 s | 2.875 s | 35.48 MiB | 64.01 MiB |
+
+The result quantifies the local staging trade-off. Standard used about twice the peak logical storage because of multipart assembly. Hyperion used more CPU and time even with fewer GETs in the 64 MiB fixture (17 instead of 33). This comparison does not assign the gap to one cause. It supports measuring worker verification, startup, durable writes and desktop acknowledgments separately before changing any of those guarantees.
+
+A repeat with three measured trials preserved the staging result. Median elapsed time was 0.457/1.332 s at 4 MiB and 1.420/1.924 s at 64 MiB (Standard/Hyperion). All 36 outputs across both repeats, including warmups, matched SHA-256.
+
+```powershell
+python lab/profile_desktop.py --app <Relay.exe> --worker <Relay.Hyperion.exe> --out desktop-tree.csv
+```
+
+[Raw process-tree trials](lab/results/stable-941-desktop-tree.csv) · [Repeat trials](lab/results/stable-941-desktop-tree-repeat.csv)
+
 ## 8.3.0-dev.1 baseline
 
 Relay commit `3b6e3ba818d4e24e68acea0e8300fb718e6b9bb1`, legacy x64 engine, local build SHA-256 `0c2511405cd74937e6ced9dfa8b3f683d27c8600e70ad154b841a82f1333bd2b`. Windows 11 Home Single Language 10.0.26300 x64, AMD Ryzen 5 4600H, 12 logical processors, 7,730,500 KiB OS-visible memory, system NVMe SSD, .NET Framework release 534296, Python 3.12.10. No cache flush, machine isolation or WAN shaping. System background activity was uncontrolled.

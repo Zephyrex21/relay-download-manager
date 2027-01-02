@@ -51,6 +51,44 @@ public static class Tools {
         using(var s=File.OpenRead(file))using(var sha=SHA256.Create())
             return BitConverter.ToString(sha.ComputeHash(s)).Replace("-","").ToLowerInvariant();
     }
+    internal static string[] SameContent(string original,IEnumerable<string> candidates,CancellationToken token){
+        const long limit=1024L*1024*1024;
+        var source=DuplicateFile(original);
+        if(source==null || source.Length>limit)
+            throw new IOException("Choose a local regular file up to 1 GiB for a duplicate check.");
+        long length=source.Length, remaining=limit;
+        string expected=DuplicateDigest(source.FullName,length);
+        var matches=new List<string>();
+        foreach(var location in candidates.Distinct(StringComparer.OrdinalIgnoreCase).Take(250)){
+            token.ThrowIfCancellationRequested();
+            if(String.Equals(location,source.FullName,StringComparison.OrdinalIgnoreCase))continue;
+            try{
+                var candidate=DuplicateFile(location);
+                if(candidate==null || String.Equals(candidate.FullName,source.FullName,StringComparison.OrdinalIgnoreCase) ||
+                    candidate.Length!=length)continue;
+                if(length>remaining)break;
+                remaining-=length;
+                if(DuplicateDigest(candidate.FullName,length)==expected)matches.Add(candidate.FullName);
+            }catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+        return matches.ToArray();
+    }
+    static string DuplicateDigest(string path,long length){
+        using(var stream=File.OpenRead(path)){
+            if(stream.Length!=length)throw new IOException("File changed during the duplicate check.");
+            using(var sha=SHA256.Create())return Convert.ToBase64String(sha.ComputeHash(stream));
+        }
+    }
+    static FileInfo DuplicateFile(string path){
+        if(!Path.IsPathRooted(path) || path.StartsWith(@"\\",StringComparison.Ordinal))return null;
+        var info=new FileInfo(path);
+        var root=Path.GetPathRoot(info.FullName);
+        if(root.Length!=3 || root[1]!=':' || new DriveInfo(root).DriveType!=DriveType.Fixed ||
+            !info.Exists || (info.Attributes&FileAttributes.ReparsePoint)!=0)return null;
+        for(var folder=info.Directory;folder!=null;folder=folder.Parent)
+            if((folder.Attributes&FileAttributes.ReparsePoint)!=0)return null;
+        return info;
+    }
     public static string[] Expand(string template,int first,int last,int width) {
         if(!template.Contains("*") || first<0 || last<first || last-first>=500 || width<1 || width>9)throw new ArgumentException("Use * and a range of 1–500 files. Digits must be 1–9.");
         return Enumerable.Range(first,last-first+1).Select(i=>Engine.Parse(template.Replace("*",i.ToString("D"+width))).AbsoluteUri).ToArray();
@@ -58,6 +96,12 @@ public static class Tools {
     public static string[] Links(string text) {
         return Regex.Matches(text,@"(?:https?|ftp)://[^\s""'<>]+",RegexOptions.IgnoreCase).Cast<Match>()
             .Select(m=>m.Value).Where(x=>{try{Engine.Parse(x);return true;}catch{return false;}}).Distinct().Take(501).ToArray();
+    }
+    public static string[] ClipboardLinks(string text) {
+        if(String.IsNullOrEmpty(text) || text.Length>65536)return new string[0];
+        return Regex.Matches(text,@"(?:https?|ftp)://[^\s""'<>]+",RegexOptions.IgnoreCase).Cast<Match>()
+            .Select(m=>{try{return Engine.Parse(m.Value).AbsoluteUri;}catch(ArgumentException){return null;}})
+            .Where(x=>x!=null).Distinct(StringComparer.Ordinal).Take(501).ToArray();
     }
 }
 public partial class Engine {

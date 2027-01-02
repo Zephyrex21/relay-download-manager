@@ -1,15 +1,16 @@
 # Contributing to Relay
 
-## Development
+Start with the [stable release](https://github.com/Zephyrex21/relay-download-manager/releases/latest), the [Companion setup guide](docs/companion-2.md), and the [development tracker](docs/competitive-advancement/PROGRESS.md). For a Windows bug, report the Relay version and architecture, Windows version, browser and Companion version when applicable, and the exact steps and result you observed.
 
-Use Windows x64 with .NET Framework 4.8. Build the application with `./app/build.ps1` and run the regression tests described in the README.
+Use a public, authorized test link or a controlled fixture. Replace private URLs, tokens, cookies and local paths with placeholders. Preserve failing checkpoints and work with copies of your library when testing upgrades or recovery. If the browser still holds the original download, leave it available until the handoff and output are confirmed.
 
-Keep changes focused and include reproduction steps for bug fixes. For interface changes, check the light and dark themes, keyboard navigation and narrow window layouts. Update the offline guide if the behavior or layout changes.
+For a code change, add the narrowest regression check that demonstrates the issue. Use the existing fixtures:
 
-## Bug reports
+```powershell
+node app/tests/browser.cjs
+python app/tests/website.py
+```
 
-Include the Relay version, Windows version, steps to reproduce, expected behavior and actual behavior. Use example URLs whenever possible. Remove private download links, account data and personal paths from screenshots or logs.
+The desktop, transfer, recovery and packaging checks are listed in [README](README.md). Run performance comparisons on the same host and include exact binaries, settings, warmups, individual timings, failures and output checksums. See [BENCHMARKS.md](BENCHMARKS.md).
 
-## Pull requests
-
-Describe the change, how you tested it and any known limitations. Keep generated binaries and personal data out of commits. Review the project's contribution and licensing terms with the maintainer before submitting significant changes.
+Use GitHub Issues for reproducible reports. Organize adoption feedback around install friction, browser capture, recovery and accessibility. Publish only observations that can be supported by reports or measurements.

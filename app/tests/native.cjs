@@ -140,10 +140,19 @@ const [root,origin,arch,denied]=process.argv.slice(2);
         await chrome.storage.local.set({overlay:true});
         await scheduleMedia();
         const sendOriginal = chrome.runtime.sendNativeMessage.bind(chrome.runtime);
+        let lostId;
+        let missedStatus = false;
         chrome.runtime.sendNativeMessage = async (host, message) => {
-          const reply = await sendOriginal(host, message);
-          if (message.action === 'capture' && reply.ok) {
+          if (message.action === 'queueStatus' && message.requestId === lostId) {
+            if (!missedStatus) {
+              missedStatus = true;
+              return {ok:false, code:'unavailable'};
+            }
             chrome.runtime.sendNativeMessage = sendOriginal;
+          }
+          const reply = await sendOriginal(host, message);
+          if (message.action === 'capture' && reply.ok && !lostId) {
+            lostId = message.requestId;
             throw Error('Discarded receipt after actual queue acceptance');
           }
           return reply;
@@ -196,6 +205,11 @@ const [root,origin,arch,denied]=process.argv.slice(2);
       const inserted=await waitDownload('Dynamically inserted attachment');
       await page.waitForFunction(()=>document.querySelector('#filename').textContent==='desktop-archive');
       assert((await requestList())[0].paused);
+      await worker.evaluate(id=>chrome.downloads.resume(id),inserted.id);
+      await page.waitForFunction(()=>document.querySelector('#last').textContent.includes('Resumed in the browser. Saved Relay parts'));
+      assert(!(await requestList())[0].paused);
+      const captureKey='capture.'+inserted.id;
+      await page.waitForFunction(async key=>!(await chrome.storage.session.get(key))[key],captureKey);
       await worker.evaluate(id=>chrome.downloads.cancel(id),inserted.id);
 
       const privateItem=await waitDownload('Private attachment');

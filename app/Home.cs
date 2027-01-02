@@ -89,7 +89,7 @@ public partial class Desktop {
             engine.SetState(engine.Data.Items.Where(j=>pause?(j.Busy||j.State=="Queued"):j.State=="Paused"),pause?"Paused":"Queued");Tick();
         },40);toggleText=T("");
         Button more=null;
-        more=Tool("more","More tools",()=>Pop(more,new[]{"Import links","Export visible links","Review clipboard","Pause visible","Resume visible","Retry visible errors","Archive completed","Remove completed history","Category folders","Browser integration","Preferences"},More),40);
+        more=Tool("more","More tools",()=>Pop(more,new[]{"Import links","Export visible links",ClipboardLabel(),"Pause visible","Resume visible","Retry visible errors","Archive completed","Remove completed history","Category folders","Browser integration","Preferences"},More),40);
         foreach(var b in new[]{sideButton,bulk,more}){
             b.Background=B(white);b.BorderBrush=B(Edge());b.Margin=M(0,0,7);right.Children.Add(b);
         }

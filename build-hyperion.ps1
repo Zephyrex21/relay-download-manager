@@ -11,6 +11,7 @@ try {
         $output="app/bin/sample/$arch"
         & $Dotnet publish hyperion/Preview -c Release -r "win-$arch" -o $output --source https://api.nuget.org/v3/index.json --disable-build-servers
         if ($LASTEXITCODE) { throw "Failed to publish $arch sample" }
+        Copy-Item -LiteralPath 'hyperion/Preview/obj/project.assets.json' -Destination "$output/project.assets.json"
         $assets=Get-Content hyperion/Preview/obj/project.assets.json -Raw | ConvertFrom-Json
         $runtime=$assets.project.frameworks.'net10.0'.downloadDependencies | Where-Object { $_.name -eq "Microsoft.NETCore.App.Runtime.win-$arch" }
         $version=($runtime.version -replace '[\[\] ]','').Split(',')[0]

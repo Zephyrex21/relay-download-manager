@@ -34,6 +34,8 @@ Relay 9.4.1 is a branding-only update. [Relay Flux assets](docs/branding.md) · 
 
 ## Relay Companion
 
+Start in **Browser integration → Enable & open folder**. Use **Check connection** after reloading the matching unpacked extension. Keep the browser copy available while the handoff is uncertain. [Installation and rollback](docs/9.4.1.md#install-or-update-companion)
+
 Companion 2.0 shows progress, speed, and pause, resume and cancel controls for the latest accepted transfer. On approved sites, discover eligible direct media, select files in batches, and choose from formats the page offers. Selected, explicitly authorized, unencrypted HLS and DASH video-on-demand links are supported. [Supported formats](docs/9.3.0-dev.2.md). [Installation, migration and rollback guide](docs/9.4.1.md)
 
 The Windows desktop and Chromium extension communicate through a local native messaging host. Automatic capture is off until you enable it. You can choose file groups, opt in to supported HTTPS installers, set a size threshold and exclude domains. Companion keeps recoverable browser copies during handoff and lets you check whether Relay has finished or switch back to the browser.
@@ -51,6 +53,12 @@ Get Companion directly from the [Relay website](https://relay-download-manager.v
 - **Browser integration** — opt-in capture, recoverable browser copies, direct-media overlays and live transfer controls.
 - **Verification** — SHA-256 validation, optional system antivirus scanning and diagnostic exports.
 - **Help center** — 33 illustrated topics, available offline.
+
+### Development branch features
+
+The competitive development branch adds optional clipboard-link detection while Relay is active, four bandwidth profiles in the speed menu and tray, and a tray action to resume paused jobs. It also adds revision selection for public Hugging Face model files and export of matching archived links as a paused-import JSON backup. Link backups contain full URLs and carry up to 500 distinct links per file.
+
+Current development work adds multi-file model review, on-demand SHA-256 matching for completed local library files, and automatic selection of the highest declared bandwidth in supported static DASH tracks. [Development notes](docs/competitive-advancement/PROGRESS.md)
 
 | Light and dark modes | Transfer details |
 | --- | --- |

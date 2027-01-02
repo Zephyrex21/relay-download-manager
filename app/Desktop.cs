@@ -507,7 +507,7 @@ public partial class Desktop:Window {
         filter=engine.Data.OpenView;InstallChrome();
         WindowStartupLocation=WindowStartupLocation.CenterScreen;FontFamily=new FontFamily("Segoe UI");Background=B(paper);
         if(testing){Width=1480;Height=944;ShowInTaskbar=false;WindowStartupLocation=WindowStartupLocation.Manual;Left=-5000;Top=-5000;}
-        Compose();SetupTray();AllowDrop=true;
+        Compose();SetupClipboardMonitor();SetupTray();AllowDrop=true;
         DragOver+=(s,args)=>{args.Effects=args.Data.GetDataPresent(DataFormats.Text)||args.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;args.Handled=true;};
         Drop+=(s,args)=>Guard(()=>{if(args.Data.GetDataPresent(DataFormats.FileDrop))ImportPath(((string[])args.Data.GetData(DataFormats.FileDrop))[0]);else ImportText((string)args.Data.GetData(DataFormats.Text));});
         PreviewKeyDown+=(s,args)=>{
@@ -718,6 +718,14 @@ public partial class Desktop:Window {
         Console.WriteLine("PASS Today, last 7 and 30 days, all time and undated transfers");
         SetLimit(327);ToggleLimit();if(d.LimitKB!=0)throw new Exception("Limiter off");
         ToggleLimit();if(d.LimitKB!=327)throw new Exception("Limiter restore");
+        if(ProfileLimit(d,"Gaming")!=d.QuickC||ProfileLimit(d,"Streaming")!=d.QuickB||
+            ProfileLimit(d,"Balanced")!=d.QuickA||ProfileLimit(d,"Maximum speed")!=0)
+            throw new Exception("Bandwidth profiles");
+        const string candidate="https://example.invalid/file?token=one";
+        if(!Tools.ClipboardLinks("Review "+candidate+"#fragment "+candidate+"\nhttps://user:pass@example.invalid/").SequenceEqual(new[]{candidate}) ||
+            Tools.ClipboardLinks(new string(' ',65537)+candidate).Length!=0 ||
+            Tools.ClipboardLinks(String.Join(" ",Enumerable.Range(0,502).Select(i=>"https://example.invalid/"+i))).Length!=501)
+            throw new Exception("Clipboard URL review");
         var json=Path.Combine(path,"prefs.json");
         File.WriteAllText(json,Profile(d));
         var profile=ReadProfile(json);
@@ -725,7 +733,11 @@ public partial class Desktop:Window {
         File.WriteAllText(json,"{}");
         try{ReadProfile(json);throw new Exception("Invalid profile accepted");}catch(InvalidDataException){}
         File.WriteAllText(json,TransferJson());
-        if(!ReadTransferLinks(json).Select(u=>u.AbsoluteUri).SequenceEqual(d.Items.Select(j=>j.Url)))throw new Exception("Restore links");
+        if(!ReadTransferLinks(json).Select(u=>u.AbsoluteUri).SequenceEqual(d.Items.Select(j=>j.Url).Distinct()))throw new Exception("Restore links");
+        var archived=new Job{Url="https://example.invalid/older",State="Completed"};
+        File.WriteAllText(json,TransferJson(new[]{archived,archived}));
+        if(ReadTransferLinks(json).Single().AbsoluteUri!=archived.Url)throw new Exception("Archive export");
+        try{TransferJson(Enumerable.Range(0,501).Select(i=>new Job{Url="https://example.invalid/"+i}));throw new Exception("Oversized backup accepted");}catch(InvalidDataException){}
         var report=Path.Combine(path,"report.zip");DiagnosticReport(report);
         using(var zip=System.IO.Compression.ZipFile.OpenRead(report))
         using(var input=new StreamReader(zip.GetEntry("summary.json").Open())){
@@ -741,6 +753,18 @@ public partial class Desktop:Window {
 #endif
         }
         if(PublicModel("https://example.invalid/owner/project","some/path.bin")!="https://example.invalid/owner/project/resolve/main/some/path.bin")throw new Exception("Model link");
+        if(PublicModel("owner/model","weights/model.safetensors","rev-1")!="https://huggingface.co/owner/model/resolve/rev-1/weights/model.safetensors")
+            throw new Exception("Versioned model link");
+        var modelBatch=PublicModelBatch("owner/model","config.json\r\nweights/part.bin\nconfig.json","rev-1");
+        if(!modelBatch.SequenceEqual(new[]{"https://huggingface.co/owner/model/resolve/rev-1/config.json",
+            "https://huggingface.co/owner/model/resolve/rev-1/weights/part.bin"}))
+            throw new Exception("Model batch links and revision");
+        try{PublicModelBatch("owner/model","config.json\n../outside","rev-1");throw new Exception("Unsafe model batch accepted");}catch(ArgumentException){}
+        var sampleA=Path.Combine(path,"duplicate-check-a");var sampleB=Path.Combine(path,"duplicate-check-b");var sampleC=Path.Combine(path,"duplicate-check-c");
+        File.WriteAllText(sampleA,"same");File.WriteAllText(sampleB,"same");File.WriteAllText(sampleC,"else");
+        if(!Tools.SameContent(sampleA,new[]{sampleA,sampleC,sampleB,sampleB},System.Threading.CancellationToken.None).SequenceEqual(new[]{sampleB}))
+            throw new Exception("SHA-256 duplicate lookup");
+        try{PublicModel("owner/model","model.bin","../main");throw new Exception("Invalid model revision accepted");}catch(ArgumentException){}
         try{PublicModel("https://example.invalid/bad/name","../secret");throw new Exception("Invalid model path accepted");}catch(ArgumentException){}
         Dispatcher.BeginInvoke(new Action(()=>{
             var w=Application.Current.Windows.OfType<Window>().First(a=>a!=this);
@@ -751,7 +775,7 @@ public partial class Desktop:Window {
         EditCategory("+ New category");
         SelectFilter("Study stuff");if(engine.Category("demo.XYZ").Name!="Study stuff"||filter!="Study stuff")throw new Exception("Category routing");
         SelectFilter("All downloads");
-        Console.WriteLine("PASS custom category, limiter memory, preferences and link JSON, invalid preferences, diagnostics ZIP, public model paths");
+        Console.WriteLine("PASS custom category, limiter memory, bandwidth profiles, clipboard review, preferences and link JSON, diagnostics ZIP, versioned model paths");
     }
     static IEnumerable<TElement> VisualChildren<TElement>(DependencyObject root) where TElement:DependencyObject{
         for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++){

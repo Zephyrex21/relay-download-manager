@@ -108,3 +108,17 @@ jobs:
           name: ${{ env.RELAY_STABLE94 == 'true' && 'relay-9.4.1-arm64' || env.RELAY_RC94 == 'true' && 'relay-9.4.0-rc.1-arm64' || env.RELAY_ARM64_DEV == 'true' && 'relay-windows-arm64-dev' || 'relay-windows-arm64-preview' }}
           path: app/bin/arm64-preview/
           if-no-files-found: error
+      - name: Record resolved native ARM64 release inventory
+        if: github.ref_name == 'relay/competitive-advancement'
+        shell: pwsh
+        run: |
+          python app/tests/release_evidence.py app/bin/arm64-preview --commit "$env:GITHUB_SHA" --run-url "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID" --nuget-assets app/bin/sample/arm64/project.assets.json --nuget-assets app/arm64/obj/project.assets.json --out app/bin/evidence/relay-win-arm64.cdx.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item app/bin/sample/arm64/project.assets.json app/bin/evidence/arm64-project.assets.json
+          Copy-Item app/arm64/obj/project.assets.json app/bin/evidence/arm64-framework-project.assets.json
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'relay/competitive-advancement'
+        with:
+          name: relay-windows-arm64-release-evidence
+          path: app/bin/evidence/
+          if-no-files-found: error

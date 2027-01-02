@@ -117,6 +117,17 @@ public partial class Desktop {
             SettingRow("Lightweight mode","Reduce graph updates and remove the toolbar shadow.",low));
     }
     void ToggleLimit(){SetLimit(engine.Data.LimitKB==0?Math.Max(1,engine.Data.SavedLimit):0);}
+    static readonly string[] BandwidthProfiles={"Gaming","Streaming","Balanced","Maximum speed"};
+    static int ProfileLimit(Library d,string profile){
+        switch(profile){
+            case "Gaming":return d.QuickC;
+            case "Streaming":return d.QuickB;
+            case "Balanced":return d.QuickA;
+            case "Maximum speed":return 0;
+            default:throw new ArgumentException("Choose a bandwidth profile.");
+        }
+    }
+    void ApplyBandwidthProfile(string profile){SetLimit(ProfileLimit(engine.Data,profile));}
     void SetLimit(int value){
         engine.Update(()=>{var d=engine.Data;if(d.LimitKB>0)d.SavedLimit=d.LimitKB;d.LimitKB=value;});
         Tick();
@@ -130,6 +141,11 @@ public partial class Desktop {
         menu.Items.Add(new Separator());
         foreach(int cap in new[]{d.QuickA,d.QuickB,d.QuickC}.Distinct()){
             int v=cap;add(Size(v*1024L)+"/s",()=>SetLimit(v));
+        }
+        menu.Items.Add(new Separator());
+        foreach(var profile in BandwidthProfiles){
+            var selected=profile;int cap=ProfileLimit(d,selected);
+            add(selected+"  ·  "+(cap==0?"No global cap":Size(cap*1024L)+"/s"),()=>ApplyBandwidthProfile(selected));
         }
         menu.Items.Add(new Separator());add("Speed & queues…",()=>SettingsHome(3));menu.IsOpen=true;
     }
@@ -227,14 +243,27 @@ public partial class Desktop {
         var ranks=GridOf(-1.22,15,0);ranks.Margin=M(0,17);Put(ranks,Ranking(jobs,j=>new Uri(j.Url).Host,"Top sites"));Put(ranks,Ranking(jobs,Kind,"By category"),2);page.Children.Add(ranks);
         if(jobs.Any(j=>j.CompletedUtc==DateTime.MinValue))Info(page,"Transfers without completion dates appear only in all-time totals and rankings.");
     }
-    static string PublicModel(string repo,string file){
+    static string PublicModel(string repo,string file,string revision="main"){
+        repo=repo.Trim();
+        if(System.Text.RegularExpressions.Regex.IsMatch(repo,@"\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z"))
+            repo="https://huggingface.co/"+repo;
+        revision=String.IsNullOrWhiteSpace(revision)?"main":revision.Trim();
+        if(revision=="." || revision==".." || !System.Text.RegularExpressions.Regex.IsMatch(revision,@"\A[A-Za-z0-9_.-]{1,128}\z"))
+            throw new ArgumentException("Enter a branch, tag or commit without slashes.");
         var address=Engine.Parse(repo);
         if(address.Scheme!="https"||address.Query!="")throw new ArgumentException("Enter an HTTPS repository address without a query.");
         var parts=address.AbsolutePath.Trim('/').Split('/');
         var path=file.Trim().Split('/');
         if(parts.Length!=2 || parts.Concat(path).Any(p=>p=="."||p==".."||!System.Text.RegularExpressions.Regex.IsMatch(p,@"^[a-zA-Z0-9_.-]+$")))
             throw new ArgumentException("Enter a repository address ending in owner/model and a relative file path.");
-        return address.GetLeftPart(UriPartial.Authority)+"/"+String.Join("/",parts)+"/resolve/main/"+String.Join("/",path);
+        return address.GetLeftPart(UriPartial.Authority)+"/"+String.Join("/",parts)+"/resolve/"+revision+"/"+String.Join("/",path);
+    }
+    static string[] PublicModelBatch(string repo,string files,string revision){
+        if(String.IsNullOrEmpty(files) || files.Length>65536)throw new ArgumentException("Enter a list of up to 500 relative model files.");
+        var paths=files.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)
+            .Select(p=>p.Trim()).Where(p=>p.Length>0).Distinct(StringComparer.Ordinal).Take(501).ToArray();
+        if(paths.Length==0 || paths.Length>500)throw new ArgumentException("Enter 1–500 distinct relative model files.");
+        return paths.Select(p=>PublicModel(repo,p,revision)).ToArray();
     }
     static string SaveAs(Window owner,string filename,string filter){
         var save=new Microsoft.Win32.SaveFileDialog{FileName=filename,Filter=filter};
@@ -262,19 +291,24 @@ public partial class Desktop {
             Read=d.ReadSeconds,d.Retries,d.QuickA,d.QuickB,d.QuickC
         });
     }
-    string TransferJson(){
-        var links=engine.Data.Items.Select(j=>new{url=j.Url,state=j.State,size=j.Total,received=j.Done}).ToArray();
-        return new JavaScriptSerializer().Serialize(links);
+    const int LinkBackupBytes=2000000;
+    string TransferJson(IEnumerable<Job> jobs=null){
+        var links=(jobs??engine.Data.Items).GroupBy(j=>j.Url,StringComparer.Ordinal).Take(501)
+            .Select(g=>g.First()).Select(j=>new{url=j.Url,state=j.State,size=j.Total,received=j.Done}).ToArray();
+        if(links.Length==0||links.Length>500)throw new InvalidDataException("Choose 1–500 distinct links for an importable backup.");
+        var json=new JavaScriptSerializer{MaxJsonLength=LinkBackupBytes}.Serialize(links);
+        if(System.Text.Encoding.UTF8.GetByteCount(json)>LinkBackupBytes)throw new InvalidDataException("Use a smaller selection of links.");
+        return json;
     }
-    void ExportTransfers(Window owner){
-        var path=SaveAs(owner,"Relay-links.json","JSON files|*.json");
-        if(path==null)return;
-        File.WriteAllText(path,TransferJson());
+    void ExportTransfers(Window owner,IEnumerable<Job> jobs=null,string filename="Relay-links.json"){
+        var json=TransferJson(jobs);
+        var save=new Microsoft.Win32.SaveFileDialog{FileName=filename,Filter="JSON files|*.json",Title="Export links • includes private query strings"};
+        if(save.ShowDialog(owner)==true)File.WriteAllText(save.FileName,json);
     }
     static Uri[] ReadTransferLinks(string path){
-        if(new FileInfo(path).Length>2000000)throw new InvalidDataException("Use a JSON file smaller than 2 MB.");
-        var list=new JavaScriptSerializer().Deserialize<Dictionary<string,string>[]>(File.ReadAllText(path));
-        if(list==null||list.Length==0||list.Length>500||list.Any(x=>x==null||!x.ContainsKey("url")))
+        if(new FileInfo(path).Length>LinkBackupBytes)throw new InvalidDataException("Use a JSON file up to 2 MB.");
+        var list=new JavaScriptSerializer{MaxJsonLength=LinkBackupBytes}.Deserialize<Dictionary<string,string>[]>(File.ReadAllText(path));
+        if(list==null||list.Length==0||list.Length>500||list.Any(x=>x==null||!x.ContainsKey("url")||String.IsNullOrWhiteSpace(x["url"])))
             throw new InvalidDataException("Choose a Relay export with 1–500 links.");
         return list.Select(x=>Engine.Parse(x["url"])).ToArray();
     }

@@ -1,0 +1,7 @@
+run,warmup,case,connections,MiB,status,wall_ms,cpu_ms,sampled_peak_bytes,sampled_peak_handles,parts,requests,sha256_ok
+0,1,range,4,64,Completed,2703,2312,40419328,405,32,33,1
+1,0,range,4,64,Completed,2637,2359,39190528,398,32,33,1
+2,0,range,4,64,Completed,2970,2703,38326272,399,32,33,1
+3,0,range,4,64,Completed,1818,2187,39030784,399,32,33,1
+4,0,range,4,64,Completed,1556,1984,38662144,399,32,33,1
+5,0,range,4,64,Completed,1959,1609,38281216,397,32,33,1

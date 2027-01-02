@@ -7,10 +7,16 @@ on:
       - 'lab/**'
       - '.github/workflows/compare.yml'
   workflow_dispatch:
+    inputs:
+      stable:
+        description: Compare published Relay 9.4.1 and pinned Prism 1.4.6
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   compare:
+    if: ${{ !inputs.stable }}
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
@@ -39,4 +45,59 @@ jobs:
       - run: cargo build --locked --release -p prism-engine --example prism-get
         working-directory: reference
       - run: python lab/compare.py worker/Relay.Hyperion.exe reference/target/release/examples/prism-get.exe baseline-worker/Relay.Hyperion.exe
+  stable:
+    if: ${{ inputs.stable }}
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: FortoGraphy/prism-download-manager
+          ref: d23c564209e005a86e151b515910142e4c62a25a
+          path: reference
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Extract the verified Relay release worker without installing
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'Relay-9.4.1-x64-Setup.exe'
+          Invoke-WebRequest 'https://github.com/Zephyrex21/relay-download-manager/releases/download/v9.4.1/Relay-9.4.1-x64-Setup.exe' -OutFile $setup
+          if ((Get-FileHash -LiteralPath $setup).Hash -cne '7AC766E4167BEACF41415AA2964925DC38D9B5F25A0218E0186C8B78CF49C00B') {
+            throw 'Release installer digest mismatch'
+          }
+          Add-Type -AssemblyName System.Reflection.Metadata
+          $reader = [System.Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($setup))
+          try {
+            $metadata = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($reader)
+            $section = $reader.GetSectionData($reader.PEHeaders.CorHeader.ResourcesDirectory.RelativeVirtualAddress)
+            foreach ($handle in $metadata.ManifestResources) {
+              $entry = $metadata.GetManifestResource($handle)
+              if ($metadata.GetString($entry.Name) -ne 'Relay.sample.gz') { continue }
+              $offset = [int]$entry.Offset
+              $blob = $section.GetReader($offset, $section.Length - $offset)
+              $stream = [IO.MemoryStream]::new($blob.ReadBytes($blob.ReadInt32()), $false)
+              $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+              $output = [IO.File]::Create((Join-Path $PWD 'Relay.Hyperion.exe'))
+              try { $gzip.CopyTo($output) } finally { $output.Dispose(); $gzip.Dispose() }
+            }
+          } finally { $reader.Dispose() }
+          if ((Get-FileHash -LiteralPath 'Relay.Hyperion.exe').Hash -cne '2E35A98B50C289E6537C08788B5C8C8787CF8AD400B66B234794CF90047CFC00') {
+            throw 'Release worker digest mismatch'
+          }
+      - run: cargo build --locked --release -p prism-engine --example prism-get
+        working-directory: reference
+      - name: Compare idle runner, same fixture and independent output hashes
+        run: python lab/compare_stable.py Relay.Hyperion.exe reference/target/release/examples/prism-get.exe --out comparison/stable-64.csv
+      - name: Compare 1 GiB downloads at four configured connections
+        run: python lab/compare_stable.py Relay.Hyperion.exe reference/target/release/examples/prism-get.exe --mib 1024 --latency-ms 30 --connections 4 --reps 3 --out comparison/stable-1024.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relay-9.4.1-prism-1.4.6-comparison
+          path: comparison/
 
