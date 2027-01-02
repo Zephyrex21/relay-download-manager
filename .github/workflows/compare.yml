@@ -12,6 +12,10 @@ on:
         description: Compare published Relay 9.4.1 and pinned Prism 1.4.6
         type: boolean
         default: false
+      contiguous:
+        description: Include the laboratory-only contiguous-range worker with stable comparison
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -91,9 +95,28 @@ jobs:
           }
       - run: cargo build --locked --release -p prism-engine --example prism-get
         working-directory: reference
+      - uses: actions/setup-dotnet@v4
+        if: inputs.contiguous
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build experimental worker
+        if: inputs.contiguous
+        run: dotnet publish hyperion/Preview -c Release -r win-x64 -o contiguous-worker -p:DefineConstants=RELAY_LAB_CONTIGUOUS --source https://api.nuget.org/v3/index.json
+      - name: Compare three clients in seeded order
+        if: inputs.contiguous
+        shell: pwsh
+        run: |
+          python lab/compare_stable.py Relay.Hyperion.exe reference/target/release/examples/prism-get.exe --candidate contiguous-worker/Relay.Hyperion.exe --mib 4 64 --connections 4 --out comparison/contiguous-64.csv
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python lab/compare_stable.py Relay.Hyperion.exe reference/target/release/examples/prism-get.exe --candidate contiguous-worker/Relay.Hyperion.exe --mib 1024 --latency-ms 30 --connections 4 --reps 3 --out comparison/contiguous-1024.csv
+      - name: Verify experimental worker after forced interruption
+        if: inputs.contiguous
+        run: python lab/guardian.py contiguous-worker/Relay.Hyperion.exe --coalesced --connections 4 --workers 2 --trials 8 --seed 9071
       - name: Compare idle runner, same fixture and independent output hashes
+        if: '!inputs.contiguous'
         run: python lab/compare_stable.py Relay.Hyperion.exe reference/target/release/examples/prism-get.exe --out comparison/stable-64.csv
       - name: Compare 1 GiB downloads at four configured connections
+        if: '!inputs.contiguous'
         run: python lab/compare_stable.py Relay.Hyperion.exe reference/target/release/examples/prism-get.exe --mib 1024 --latency-ms 30 --connections 4 --reps 3 --out comparison/stable-1024.csv
       - uses: actions/upload-artifact@v4
         if: always()
