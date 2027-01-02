@@ -251,6 +251,29 @@ function discard(id) {
   if (!active.has(id)) chrome.storage.session.remove(slot(id)).catch(() => {});
 }
 chrome.downloads.onErased.addListener(discard);
+async function browserResumed(id) {
+  await active.get(id)?.task;
+  const key = slot(id);
+  const copy = (await chrome.storage.session.get(key))[key];
+  if (!copy) return;
+  const item = await currentItem(id);
+  if (!sameDownload(item, copy) || item.paused || item.state !== "in_progress") return;
+  // The browser Downloads page can resume the original outside Relay's popup.
+  const reply = await chrome.runtime.sendNativeMessage(native, {
+    action: "pauseCapture", requestId: copy.key
+  }).catch(() => null);
+  const state = await chrome.storage.session.get([key, "receipt"]);
+  if (state[key]?.key !== copy.key) return;
+  const confirmed = reply?.requestId === copy.key &&
+    (reply.ok && ["Paused", "Failed"].includes(reply.state) || reply.code === "missing");
+  if (!confirmed) return status("Browser transfer resumed. Check Relay Desktop for an active copy.");
+  const current = await currentItem(id);
+  if (sameDownload(current, copy) && !current.paused) await chrome.storage.session.remove(key);
+  await chrome.storage.session.set({
+    last: "The transfer resumed in the browser. Saved Relay parts were kept.",
+    ...(state.receipt?.requestId === copy.key ? {receipt: null} : {})
+  });
+}
 chrome.downloads.onChanged.addListener(delta => {
   if (delta.state?.current === "complete") discard(delta.id);
   else if (delta.danger?.current && delta.danger.current !== "safe") {
@@ -261,6 +284,8 @@ chrome.downloads.onChanged.addListener(delta => {
       await chrome.runtime.sendNativeMessage(native, {action:"pauseCapture",requestId:copy.key}).catch(() => {});
       await diagnostic("Browser safety check; review the original download");
     }).catch(() => {});
+  } else if (delta.paused?.current === false) {
+    return browserResumed(delta.id).catch(() => {});
   } else if (delta.filename || delta.finalUrl || delta.danger || delta.totalBytes) {
     currentItem(delta.id).then(item => {
       if (item && Date.now() - Date.parse(item.startTime) < 30000) return evaluate(delta.id, item);

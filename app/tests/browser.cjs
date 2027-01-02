@@ -23,7 +23,11 @@ global.chrome = {
         return {ok: true, protocol: 2, running};
       }
       if (msg.action === 'open') {running=true;events.push('open');return {ok: true};}
-      if (msg.action === 'pauseCapture') {events.push('stop Relay');return {ok: true};}
+      if (msg.action === 'pauseCapture') {
+        events.push('stop Relay');
+        if (outcome === 'offline-resume') throw Error('Host unavailable');
+        return {ok: true, requestId: msg.requestId, state: 'Paused'};
+      }
       events.push(msg);
       if (msg.action === 'queueStatus') return outcome === 'lost-accepted'
         ? {ok:true,requestId:msg.requestId,state:'Queued',done:0,total:0}
@@ -41,7 +45,8 @@ global.chrome = {
   permissions: {onAdded: noListener, onRemoved: noListener},
   storage: {
     onChanged: noListener,
-    session: {get: async key => typeof key === 'string' ? {[key]: session[key]} : session,
+    session: {get: async key => typeof key === 'string' ? {[key]: session[key]} : Array.isArray(key)
+        ? Object.fromEntries(key.map(name => [name, session[name]])) : session,
       set: async values => Object.assign(session, values), remove: async key => delete session[key]},
     local: {get: async () => prefs}
   },
@@ -176,5 +181,18 @@ require('../Browser/worker.js');
   assert(!downloads.get(1).paused);
   reset();prefs=defaultPrefs;afterPause={danger:'uncommon'};
   await create();expect(['pause']);
+  reset(); await create();expect(['pause','capture']);
+  downloads.get(1).paused=false;
+  await changed({id:1,paused:{current:false,previous:true}});
+  expect(['stop Relay']);
+  assert(!session['capture.1'] && !session.receipt);
+  assert.match(session.last,/resumed in the browser/);
+  reset(); await create();expect(['pause','capture']);
+  outcome='offline-resume';
+  downloads.get(1).paused=false;
+  await changed({id:1,paused:{current:false,previous:true}});
+  expect(['stop Relay']);
+  assert(session['capture.1'] && session.receipt);
+  assert.match(session.last,/Check Relay Desktop/);
   console.log('PASS capture events, resolved metadata, safe redirect/query policy, bypass, optional launch and recoverable handoff');
 })().catch(e=>{console.error(e); process.exitCode=1;});
