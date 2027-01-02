@@ -30,6 +30,10 @@ global.chrome = {
         return {ok: true, requestId: msg.requestId, state: 'Paused'};
       }
       events.push(msg);
+      if (msg.action === 'queueStatus' && outcome === 'lost-then-reconnected') {
+        outcome = 'lost-accepted';
+        return {ok:false,code:'unavailable'};
+      }
       if (msg.action === 'queueStatus') return outcome === 'lost-accepted'
         ? {ok:true,requestId:msg.requestId,state:'Queued',done:0,total:0}
         : {ok:false,requestId:msg.requestId,code:'missing'};
@@ -177,6 +181,12 @@ require('../Browser/worker.js');
   assert.equal(events[1].requestId,events[2].requestId);
   expect(['pause','capture','queueStatus']);
   assert.equal(session.receipt.name,'archive.zip');
+  assert.equal(session.receipt.state,'Queued');
+  assert(downloads.get(1).paused);
+  reset();outcome='lost-then-reconnected';
+  await create();
+  assert.equal(events[1].requestId,events[3].requestId);
+  expect(['pause','capture','queueStatus','queueStatus']);
   assert.equal(session.receipt.state,'Queued');
   assert(downloads.get(1).paused);
   reset();outcome='accept';afterPausePrefs={auto:false};

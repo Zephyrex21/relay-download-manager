@@ -192,12 +192,18 @@ async function capture(item, retries) {
   }
   // A broken receipt can still mean the desktop persisted the job. Read
   // its state by request ID without sending a second download descriptor.
-  if (receipt.code === "unconfirmed" && (await browserCopy(copy))?.danger === "safe") {
-    const queued = await chrome.runtime.sendNativeMessage(native, {
-      action: "queueStatus", protocol:"2", requestId:copy.key
-    }).catch(() => null);
-    if (queued?.ok === true && queued.requestId === copy.key && typeof queued.state === "string") {
-      receipt = {ok:true, requestId:copy.key, state:queued.state, name:final.name || "Browser download"};
+  if (receipt.code === "unconfirmed") {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if ((await browserCopy(copy))?.danger !== "safe") break;
+      const queued = await chrome.runtime.sendNativeMessage(native, {
+        action: "queueStatus", protocol:"2", requestId:copy.key
+      }).catch(() => null);
+      if (queued?.ok === true && queued.requestId === copy.key && typeof queued.state === "string") {
+        receipt = {ok:true, requestId:copy.key, state:queued.state, name:final.name || "Browser download"};
+        break;
+      }
+      if (attempt || queued?.code !== "unavailable" && queued?.code !== "unconfirmed") break;
+      await new Promise(resolve => setTimeout(resolve, 250));
     }
   }
   if (receipt.code === "conflict") {

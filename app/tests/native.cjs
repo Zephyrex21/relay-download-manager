@@ -140,10 +140,19 @@ const [root,origin,arch,denied]=process.argv.slice(2);
         await chrome.storage.local.set({overlay:true});
         await scheduleMedia();
         const sendOriginal = chrome.runtime.sendNativeMessage.bind(chrome.runtime);
+        let lostId;
+        let missedStatus = false;
         chrome.runtime.sendNativeMessage = async (host, message) => {
-          const reply = await sendOriginal(host, message);
-          if (message.action === 'capture' && reply.ok) {
+          if (message.action === 'queueStatus' && message.requestId === lostId) {
+            if (!missedStatus) {
+              missedStatus = true;
+              return {ok:false, code:'unavailable'};
+            }
             chrome.runtime.sendNativeMessage = sendOriginal;
+          }
+          const reply = await sendOriginal(host, message);
+          if (message.action === 'capture' && reply.ok && !lostId) {
+            lostId = message.requestId;
             throw Error('Discarded receipt after actual queue acceptance');
           }
           return reply;
