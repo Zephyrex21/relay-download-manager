@@ -39,6 +39,42 @@ Prism had lower median elapsed and CPU time in every tested case. The 1 GiB medi
 
 [Exact workflow](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53253162794) · [4 and 64 MiB trials](lab/results/stable-941-vs-prism-146-64.csv) · [1 GiB trials](lab/results/stable-941-vs-prism-146-1024.csv).
 
+### Pass 2 independent Windows runner
+
+A fresh hosted Windows job reran the same procedure with the same published Relay worker and pinned Prism source. All 104 outputs, including warmups, again matched the expected SHA-256.
+
+| Four configured connections | Wall s Relay / Prism | CPU s Relay / Prism | Peak MiB Relay / Prism | GETs Relay / Prism |
+| --- | ---: | ---: | ---: | ---: |
+| 4 MiB, 0 ms | 0.192 / 0.042 | 0.156 / 0.016 | 35.37 / 10.02 | 5 / 4 |
+| 64 MiB, 30 ms | 0.768 / 0.574 | 0.297 / 0.141 | 36.47 / 34.83 | 17 / 14 |
+| 1 GiB, 30 ms | 10.075 / 8.469 | 4.453 / 1.781 | 54.92 / 11.60 | 257 / 27 |
+
+The earlier elapsed medians shifted between hosted instances even with identical Relay code. Use within-run comparisons for candidate decisions. Physical host identities are unavailable. [Repeat workflow](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53255956653) · [Raw 4 and 64 MiB repeat](lab/results/pass2-stable-941-vs-prism-146-64.csv) · [Raw 1 GiB repeat](lab/results/pass2-stable-941-vs-prism-146-1024.csv)
+
+### Launch, request, pipe and durability boundaries
+
+The same released worker ran locally with one connection, immediate acknowledgments, no added latency and five measured runs per size. Every output was independently verified. No-argument startup is a separate process and includes exit. The descriptor-to-GET interval combines initialization, parsing and connection setup. The worker's journal is published before each saved notification, so that interval includes the preceding write and durable commit. The verification interval includes final flush and readback hashing. These are observed boundaries rather than isolated internal timers.
+
+| Median phase | 4 MiB | 64 MiB |
+| --- | ---: | ---: |
+| No-argument startup and exit | 224.0 ms | 187.2 ms |
+| Spawn call return | 15.5 ms | 15.1 ms |
+| Descriptor sent to first GET | 499.2 ms | 434.2 ms |
+| First GET to transfer plan | 17.3 ms | 15.2 ms |
+| Harness byte acknowledgment service, summed | 2.8 ms | 43.8 ms |
+| Last byte acknowledgment to durable saved notification, summed over blocks | 36.8 ms | 171.8 ms |
+| Last saved acknowledgment to verified output | 29.4 ms | 217.9 ms |
+
+The isolated worker harness excludes the desktop's verification of the executable and desktop pipe processing. In a separate 11-pair experiment hashing the exact worker under the production read share, the default .NET Framework provider reached 127.8 ms median versus 129.1 ms for CNG and 131.8 ms for the CSP. A 512 KiB streaming buffer reduced median wall time from 127.9 to 120.0 ms with equal sampled CPU. That small isolated shift did not establish an end-to-end benefit.
+
+Four versus one configured connection is not a consistent small-file fast path in the raw data. Standard uses less launch time but a different recovery and staging path. A persistent worker would need explicit per-job lifecycle and state-reset tests, process ownership checks, and a verified-image policy covering the lifetime of the worker. This pass kept current routing and process isolation.
+
+```powershell
+python lab/profile_worker_stages.py <Relay.Hyperion.exe> --out worker-stages.csv
+```
+
+[Phase samples](lab/results/pass2-worker-stages.csv) · [Provider samples](lab/results/pass2-worker-hash-provider.csv) · [Buffer samples](lab/results/pass2-worker-hash-buffer.csv)
+
 ## Published desktop bridge and process-tree costs
 
 The same two released x64 executables ran on an AMD Ryzen 5 4600H Windows host, with one warmup and four measured trials per cell in seeded interleaved order. Each job used four configured connections, 30 ms added latency, and an independent output checksum. The timer covers queue pump through output publication. A Windows job object counts CPU and peak **committed** memory for the harness and child processes, including worker initialization. The logical file footprint is sampled, including partial and assembled outputs. It measures logical lengths, including any sparse ranges. It does not measure physical allocation or disk write throughput. The WPF interface and loopback server are excluded.

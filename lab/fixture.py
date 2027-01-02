@@ -56,7 +56,7 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response
             path = self.path
             interval = self.headers.get('Range')
             if timeline is not None:
-                timeline.append((path, interval, time.monotonic()))
+                timeline.append((path, interval, time.perf_counter()))
             requests.append((path, interval))
             if connections is not None:
                 connections.add(self.client_address)
@@ -121,7 +121,7 @@ def serve(mib, latency_ms=0, kib_per_second=0, *, timeline=None, before_response
                     if path=='/uneven' and a==0 and b>0:
                         time.sleep(.025)
                         if timeline is not None and pos+len(data)==b+1:
-                            timeline.append((path,'finished-first',time.monotonic()))
+                            timeline.append((path,'finished-first',time.perf_counter()))
                     if path == '/slow':
                         time.sleep(.025)
                     self.wfile.write(bytes(reversed(data)) if changed else data)

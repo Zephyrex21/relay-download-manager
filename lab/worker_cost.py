@@ -17,20 +17,30 @@ class Memory(c.Structure):
                 ("peak", c.c_size_t), ("rest", c.c_size_t * 7)]
 
 
-def measure(worker, base, digest, include_startup=False, *, connections=4):
+def measure(worker, base, digest, include_startup=False, *, connections=4, trace=None):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder).resolve()
         fields = [base + "/range", str(root), digest, str(connections), "0", "Relay/Lab", "", "15", "30"]
         start = time.perf_counter()
+        if trace is not None:
+            trace.append(("launch", start))
         with subprocess.Popen([worker, "--direct"], stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE) as child:
+            if trace is not None:
+                trace.append(("spawned", time.perf_counter()))
             child.stdin.write(base64.b64encode(json.dumps(fields).encode()) + b"\n")
             child.stdin.flush()
+            if trace is not None:
+                trace.append(("descriptor_sent", time.perf_counter()))
             handle = c.c_void_p(int(child._handle))
             mem = Memory()
             mem.size = c.sizeof(mem)
             startup = None
             for msg in child.stdout:
+                verb = None
+                if trace is not None:
+                    verb = msg.split(b" ", 1)[0].decode("ascii", errors="replace")
+                    trace.append((verb, time.perf_counter()))
                 if startup is None:
                     startup = time.perf_counter() - start
                 if msg.startswith(b"done "):
@@ -38,6 +48,8 @@ def measure(worker, base, digest, include_startup=False, *, connections=4):
                         raise c.WinError()
                 child.stdin.write(b"ok\n")
                 child.stdin.flush()
+                if trace is not None:
+                    trace.append((verb + "_ack", time.perf_counter()))
             if child.wait(timeout=30):
                 raise RuntimeError("worker failed")
             elapsed = time.perf_counter() - start
