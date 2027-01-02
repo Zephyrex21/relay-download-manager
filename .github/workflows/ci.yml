@@ -1,7 +1,7 @@
 name: Build and test
 on:
   push:
-    branches: [main, 'hyperion/**', 'release/hyperion-9.0']
+    branches: [main, 'hyperion/**', 'release/hyperion-9.0', 'relay/competitive-advancement']
     paths-ignore:
       - 'website/**'
       - 'app/tests/website.py'
@@ -18,7 +18,7 @@ jobs:
   windows:
     runs-on: windows-2022
     env:
-      RELAY_DEV94: ${{ github.head_ref == 'relay/9.4-dev.5-6' || github.head_ref == 'release/9.4.0-rc.1' || (github.head_ref == 'release/9.4.0' || github.head_ref == 'design/relay-brand-refresh') }}
+      RELAY_DEV94: ${{ github.ref_name == 'relay/competitive-advancement' || github.head_ref == 'relay/competitive-advancement' || github.head_ref == 'relay/9.4-dev.5-6' || github.head_ref == 'release/9.4.0-rc.1' || (github.head_ref == 'release/9.4.0' || github.head_ref == 'design/relay-brand-refresh') }}
       RELAY_RC94: ${{ github.head_ref == 'release/9.4.0-rc.1' }}
       RELAY_STABLE94: ${{ (github.head_ref == 'release/9.4.0' || github.head_ref == 'design/relay-brand-refresh') }}
       RELAY_PACKAGE94: ${{ (github.head_ref == 'release/9.4.0' || github.head_ref == 'design/relay-brand-refresh') && '9.4.1' || github.head_ref == 'release/9.4.0-rc.1' && '9.4.0-rc.1' || '9.4.0-dev.6' }}

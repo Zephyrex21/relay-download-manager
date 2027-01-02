@@ -11,6 +11,8 @@ The x64 desktop and worker came from published setup SHA-256 `7ac766e4167beacf41
 
 Standard made 33 GETs per run. The saturated scheduler took 1,578.79 ms median for 800 passes over 20,000 blocked entries, with a 1,270.03–1,969.32 ms range. Hyperion used 256 data ranges. Its peer used 16 ranges, took 1.849 s, used 1.375 CPU seconds and peaked at 40.87 MiB. All measured outputs matched SHA-256. Hyperion uses immediate acknowledgments, excluding desktop overhead. The different methods preclude ranking the engines.
 
+A separate 10 GiB run with the same released x64 worker completed in 241.496 s (42.4 MiB/s), used 142.406 CPU seconds, peaked at 53.92 MiB and validated all 1,280 expected ranges and the final hash. A 16 MiB job on a separate local origin completed in 0.521 s with 0.562 CPU seconds and a 38.80 MiB peak. This single concurrent observation measures neither forced interruption nor the desktop process tree.
+
 ```powershell
 python lab/baseline.py --app <Relay.exe> --out standard-64.csv --mib 64 --latency-ms 35 --adaptive --case range --reps 5
 python lab/baseline.py --app <Relay.exe> --out scheduler.csv --queue-saturated --reps 5
