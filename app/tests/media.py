@@ -21,6 +21,9 @@ mpd = '''<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static">
 <SegmentList><Initialization sourceURL="init.mp4"/><SegmentURL media="segment.m4s"/></SegmentList>
 </Representation></AdaptationSet></Period></MPD>'''
 inherited = mpd.replace('<Representation id="fixture">\n', '').replace('</Representation>', '<Representation id="fixture"/>')
+variants = mpd.replace('<Representation id="fixture">', '<Representation id="low" bandwidth="500000">'
+    '<SegmentList><Initialization sourceURL="init.mp4"/><SegmentURL media="unused.m4s"/>'
+    '</SegmentList></Representation><Representation id="high" bandwidth="2000000">')
 hits = dict(revalidated=0, segment2=0)
 payloads = {
     '/vod.m3u8': playlist, '/space.m3u8': playlist, '/item.mpd': mpd,
@@ -28,6 +31,9 @@ payloads = {
     '/bad-path-id.m3u8': playlist.replace('s1.ts','bad-segment').replace('s2.ts','segment-2'),
     '/segment-1': ts, '/segment-2': ts, '/bad-segment': fragment,
     '/inherited.mpd': inherited,
+    '/variants.mpd': variants,
+    '/unsafe-variant.mpd': variants.replace('unused.m4s', 'https://example.invalid/forbidden.m4s'),
+    '/invalid-bandwidth.mpd': variants.replace('bandwidth="500000"', 'bandwidth="0"'),
     '/ambiguous-list.mpd': inherited.replace('</SegmentList>', '</SegmentList><SegmentList/>'),
     '/external-list.mpd': inherited.replace('segment.m4s', 'http://127.0.0.1:1/forbidden.m4s'),
     '/revision.m3u8': playlist.replace('s1.ts','revision.ts').replace('s2.ts','revision-tail.ts'),

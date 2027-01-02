@@ -32,14 +32,18 @@ internal sealed class MediaPlan {
         return output=="source"?(url.AbsolutePath.EndsWith(".m3u8",StringComparison.OrdinalIgnoreCase)?".ts":".mp4"):"."+output;
     }
     void Add(Uri origin,string reference){
+        if(Parts.Count>=Job.MaxPieces)throw new InvalidDataException("Too many media segments.");
+        Parts.Add(Segment(origin,reference));
+    }
+    static Uri Segment(Uri origin,string reference){
         Uri url;
-        if(Parts.Count>=Job.MaxPieces || String.IsNullOrWhiteSpace(reference) || reference.Length>4096 ||
+        if(String.IsNullOrWhiteSpace(reference) || reference.Length>4096 ||
            reference.Any(c=>Char.IsControl(c) || c=='\\') || !Uri.TryCreate(origin,reference,out url) ||
            !String.Equals(origin.Scheme,url.Scheme,StringComparison.OrdinalIgnoreCase) ||
            !String.Equals(origin.IdnHost,url.IdnHost,StringComparison.OrdinalIgnoreCase) || origin.Port!=url.Port ||
            url.UserInfo!="" || url.Query!="" || url.Fragment!="")
             throw new InvalidDataException("The stream must use bounded, unsigned, same-origin segment links.");
-        Parts.Add(url);
+        return url;
     }
     internal static MediaPlan Read(Uri origin,byte[] data){
         if(!IsSource(origin))throw new InvalidDataException("Choose an authorized HTTPS VOD manifest without link parameters.");
@@ -104,14 +108,35 @@ internal sealed class MediaPlan {
         var period=Single(mpd,"Period");
         var tracks=new SortedDictionary<string,XmlElement>(StringComparer.Ordinal);
         foreach(var set in Children(period,"AdaptationSet")){
-            var representation=Single(set,"Representation");
-            var mime=representation.GetAttribute("mimeType");
-            if(mime=="")mime=set.GetAttribute("mimeType");
+            var variants=Children(set,"Representation").Take(9).ToArray();
+            if(variants.Length==0 || variants.Length>8)
+                throw new InvalidDataException("DASH supports up to eight variants per track.");
+            string mime=Mime(set,variants[0]);
             if((mime!="audio/mp4" && mime!="video/mp4") || tracks.ContainsKey(mime))
-                throw new InvalidDataException("DASH supports one fragmented MP4 video and one AAC/MP4 audio representation.");
-            // A single representation can inherit the explicit list from its adaptation set.
-            var listOwner=Children(representation,"SegmentList").Any()?representation:set;
-            tracks.Add(mime,Single(listOwner,"SegmentList"));
+                throw new InvalidDataException("DASH supports one fragmented MP4 video track and one AAC/MP4 audio track.");
+            if(variants.Length==1){
+                // Preserve the existing inheritance and checkpoint ordering.
+                var listOwner=Children(variants[0],"SegmentList").Any()?variants[0]:set;
+                tracks.Add(mime,Single(listOwner,"SegmentList"));
+                continue;
+            }
+            if(Children(set,"SegmentList").Any())
+                throw new InvalidDataException("DASH variants require their own explicit segment lists.");
+            XmlElement selected=null;
+            int highest=0;
+            foreach(var variant in variants){
+                int bandwidth;
+                if(Mime(set,variant)!=mime || !Int32.TryParse(variant.GetAttribute("bandwidth"),NumberStyles.None,CultureInfo.InvariantCulture,out bandwidth) || bandwidth<=0)
+                    throw new InvalidDataException("DASH variants require matching track types and valid bandwidths.");
+                var list=Single(variant,"SegmentList");
+                Segment(origin,Single(list,"Initialization").GetAttribute("sourceURL"));
+                var segments=Children(list,"SegmentURL").Take(Job.MaxPieces).ToArray();
+                if(segments.Length==0 || segments.Length>=Job.MaxPieces)
+                    throw new InvalidDataException("DASH variant segment count is out of bounds.");
+                foreach(var part in segments)Segment(origin,part.GetAttribute("media"));
+                if(bandwidth>highest){highest=bandwidth;selected=list;}
+            }
+            tracks.Add(mime,selected);
         }
         if(tracks.Count==0)throw new InvalidDataException("DASH has no supported representation.");
         // Concatenate video first. A separate audio track is mapped explicitly by the local muxer.
@@ -122,6 +147,10 @@ internal sealed class MediaPlan {
             if(pieces.Length==0)throw new InvalidDataException("DASH has no media segments.");
             foreach(var piece in pieces)Add(origin,piece.GetAttribute("media"));
         }
+    }
+    static string Mime(XmlElement set,XmlElement representation){
+        var mime=representation.GetAttribute("mimeType");
+        return mime==""?set.GetAttribute("mimeType"):mime;
     }
     internal bool Init(int index){return !Hls && (index==0 || index==AudioStart);}
     internal static void VerifyPart(string path,bool ts,bool init){
