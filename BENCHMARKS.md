@@ -39,6 +39,27 @@ Prism had lower median elapsed and CPU time in every tested case. The 1 GiB medi
 
 [Exact workflow](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53253162794) · [4 and 64 MiB trials](lab/results/stable-941-vs-prism-146-64.csv) · [1 GiB trials](lab/results/stable-941-vs-prism-146-1024.csv).
 
+## Published desktop bridge and process-tree costs
+
+The same two released x64 executables ran on an AMD Ryzen 5 4600H Windows host, with one warmup and four measured trials per cell in seeded interleaved order. Each job used four configured connections, 30 ms added latency, and an independent output checksum. The timer covers queue pump through output publication. A Windows job object counts CPU and peak **committed** memory for the harness and child processes, including worker initialization. The logical file footprint is sampled, including partial and assembled outputs. It measures logical lengths, including any sparse ranges. It does not measure physical allocation or disk write throughput. The WPF interface and loopback server are excluded.
+
+| File and engine | Median wall | Median tree CPU | Median peak commit | Median peak logical files |
+| --- | ---: | ---: | ---: | ---: |
+| 4 MiB Standard | 0.422 s | 0.594 s | 21.86 MiB | 8.00 MiB |
+| 4 MiB Hyperion | 1.252 s | 1.609 s | 33.44 MiB | 4.01 MiB |
+| 64 MiB Standard | 1.041 s | 1.086 s | 25.46 MiB | 128.00 MiB |
+| 64 MiB Hyperion | 2.177 s | 2.875 s | 35.48 MiB | 64.01 MiB |
+
+The result quantifies the local staging trade-off. Standard used about twice the peak logical storage because of multipart assembly. Hyperion used more CPU and time even with fewer GETs in the 64 MiB fixture (17 instead of 33). This comparison does not assign the gap to one cause. It supports measuring worker verification, startup, durable writes and desktop acknowledgments separately before changing any of those guarantees.
+
+A repeat with three measured trials preserved the staging result. Median elapsed time was 0.457/1.332 s at 4 MiB and 1.420/1.924 s at 64 MiB (Standard/Hyperion). All 36 outputs across both repeats, including warmups, matched SHA-256.
+
+```powershell
+python lab/profile_desktop.py --app <Relay.exe> --worker <Relay.Hyperion.exe> --out desktop-tree.csv
+```
+
+[Raw process-tree trials](lab/results/stable-941-desktop-tree.csv) · [Repeat trials](lab/results/stable-941-desktop-tree-repeat.csv)
+
 ## 8.3.0-dev.1 baseline
 
 Relay commit `3b6e3ba818d4e24e68acea0e8300fb718e6b9bb1`, legacy x64 engine, local build SHA-256 `0c2511405cd74937e6ced9dfa8b3f683d27c8600e70ad154b841a82f1333bd2b`. Windows 11 Home Single Language 10.0.26300 x64, AMD Ryzen 5 4600H, 12 logical processors, 7,730,500 KiB OS-visible memory, system NVMe SSD, .NET Framework release 534296, Python 3.12.10. No cache flush, machine isolation or WAN shaping. System background activity was uncontrolled.
