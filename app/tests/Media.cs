@@ -44,6 +44,11 @@ class MediaCheck {
         Require(File.Exists(original) && File.ReadAllBytes(original+".verified").SequenceEqual(originalProof),
             "Resuming the copy changed the source checkpoint");
         Console.WriteLine("PASS HLS VOD pause, migration, rollback checkpoint, strong-validator reuse, retry and output");
+        var opaque=Add(engine,url+"/path-id.m3u8");
+        Wait(engine,()=>!opaque.Busy && (opaque.State=="Completed" || opaque.State=="Failed"));
+        Require(opaque.State=="Completed" && !Directory.Exists(opaque.Temp) &&
+            File.ReadAllBytes(opaque.Output).SequenceEqual(expected),opaque.Error??"Wrong extensionless HLS output");
+        Console.WriteLine("PASS extensionless HLS segment URLs still verify MPEG-TS content");
         foreach(string path in new[]{"/item.mpd","/inherited.mpd"}){
             var dash=Add(engine,url+path);
             Wait(engine,()=>!dash.Busy && (dash.State=="Completed" || dash.State=="Failed"));
@@ -83,7 +88,7 @@ class MediaCheck {
         engine.Remove(space);
         engine.Data.ReserveMB=0;
         Console.WriteLine("PASS disk exhaustion withholds VOD output");
-        foreach(string path in new[]{"/encrypted.m3u8","/external.m3u8","/live.m3u8","/redirect.m3u8","/coded.mpd","/bad-fragment.mpd","/expired.m3u8","/ambiguous-list.mpd","/external-list.mpd"}){
+        foreach(string path in new[]{"/encrypted.m3u8","/external.m3u8","/live.m3u8","/redirect.m3u8","/coded.mpd","/bad-fragment.mpd","/expired.m3u8","/ambiguous-list.mpd","/external-list.mpd","/bad-path-id.m3u8"}){
             var job=Add(engine,url+path);
             Wait(engine,()=>!job.Busy && (job.State=="Failed" || job.State=="Completed"));
             Require(job.State=="Failed" && !File.Exists(job.Output),"Published unsupported media "+path);

@@ -24,6 +24,9 @@ inherited = mpd.replace('<Representation id="fixture">\n', '').replace('</Repres
 hits = dict(revalidated=0, segment2=0)
 payloads = {
     '/vod.m3u8': playlist, '/space.m3u8': playlist, '/item.mpd': mpd,
+    '/path-id.m3u8': playlist.replace('s1.ts','segment-1').replace('s2.ts','segment-2'),
+    '/bad-path-id.m3u8': playlist.replace('s1.ts','bad-segment').replace('s2.ts','segment-2'),
+    '/segment-1': ts, '/segment-2': ts, '/bad-segment': fragment,
     '/inherited.mpd': inherited,
     '/ambiguous-list.mpd': inherited.replace('</SegmentList>', '</SegmentList><SegmentList/>'),
     '/external-list.mpd': inherited.replace('segment.m4s', 'http://127.0.0.1:1/forbidden.m4s'),

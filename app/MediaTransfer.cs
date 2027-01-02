@@ -65,7 +65,12 @@ internal sealed class MediaPlan {
                 if(!expecting)throw new InvalidDataException("HLS master and implicit segment playlists are unsupported.");
                 var index=Parts.Count;
                 Add(origin,line);
-                if(!Parts[index].AbsolutePath.EndsWith(".ts",StringComparison.OrdinalIgnoreCase))
+                var segmentPath=Parts[index].AbsolutePath;
+                var extension=Path.GetExtension(segmentPath);
+                // Some same-origin CDNs expose segments by ID. The staged
+                // bytes still must pass the MPEG-TS packet validator.
+                if(segmentPath.EndsWith("/",StringComparison.Ordinal) ||
+                   extension!="" && !extension.Equals(".ts",StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("This build supports HLS MPEG-TS segments.");
                 expecting=false;
             }else if(line.StartsWith("#EXT",StringComparison.Ordinal) &&

@@ -18,3 +18,11 @@ The [benchmark ledger](../../BENCHMARKS.md) records commands, scope and raw samp
 - [x64/x86 CI](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53254275663) and [native ARM64 CI](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53254275378) passed for development code at `cc06e0c75800d463fb0da196abb8e057b1724c0a`, including packaged Edge handoff and bounded media. [x64/x86 development artifacts](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53254275663/artifacts/18448570880) · [Native ARM64 development artifacts](https://github.com/Zephyrex21/relay-download-manager/actions/runs/53254275378/artifacts/18447348866).
 - A separate process-tree fixture measured CPU, commit and logical staging space through both released engines. The paired 4 and 64 MiB tests and their repeat verified all 36 outputs. Keep these laboratory measurements separate from WPF working set and physical disk or WAN tests.
 - Keep release candidates off the public download channels. Next, verify Chrome on a supported automation build and isolate Hyperion launch, bridge and durable-write costs on a second host.
+
+## Pass 2 checkpoint
+
+- **Dev 1.** An independent hosted runner repeated the pinned Prism comparison with 104 verified outputs. Local worker boundary timings and executable hashing trials are in [BENCHMARKS.md](../../BENCHMARKS.md). No change to routing, process isolation or checkpoint durability was retained.
+- **Dev 2.** Chrome for Testing 159.0.8154.112 and Brave 159.1.101.68 passed the isolated native-host handoff suite. Companion now retries one transient loss of queue status by request ID, without replaying the download. [Store and Firefox preparation](COMPANION-DISTRIBUTION.md)
+- **Dev 3.** Architecture CI now retains the resolved NuGet evidence and includes a hosted disposable-VHD fixture. Signing eligibility and remaining manual gates are in [RELEASE-EVIDENCE.md](RELEASE-EVIDENCE.md).
+- **Dev 4.** The local media suite passed authorized same-origin extensionless HLS segment URLs, with MPEG-TS validation retained. Invalid bytes still withhold the output.
+- **Dev 5–6.** New downloadable builds remain private development artifacts. Store approvals, trusted signing, actual Narrator, native 100%/200% scaling, and cold power-loss testing remain open. Keep 9.4.1 as Stable.
